@@ -8,8 +8,9 @@ import pytest
 
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import DocxLocation, ExtractLimits, ExtractResult
-from backend.extraction.formats.docx.extractor import CFB_MAGIC, MAX_PART_BYTES, extract_docx
+from backend.extraction.formats.docx.extractor import extract_docx
 from backend.extraction.formats.docx.handler import DocxHandler
+from backend.extraction.ooxml import CFB_MAGIC, MAX_PART_BYTES
 from backend.extraction.registry import describe, detect, locate
 from backend.extraction.sandbox import run_sandboxed
 from backend.grounding.validator import EvidenceBlock, validate_segment

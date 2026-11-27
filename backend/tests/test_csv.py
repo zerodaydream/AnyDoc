@@ -8,21 +8,22 @@ import pytest
 
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractLimits
-from backend.extraction.formats.csv.extractor import MAX_CELL_CHARS, extract_csv
+from backend.extraction.formats.csv.extractor import extract_csv
 from backend.extraction.formats.csv.locate import label_csv, locate_csv
-from backend.extraction.formats.csv.query import COMPUTED_SECTION, CSV_QUERIES, run_plan
-from backend.extraction.formats.csv.table import (
+from backend.extraction.formats.csv.query import CSV_QUERIES, run_plan
+from backend.extraction.formats.csv.table import parse, sniff
+from backend.extraction.registry import describe, detect, locate
+from backend.extraction.sandbox import run_sandboxed
+from backend.extraction.tabular.blocks import MAX_CELL_CHARS
+from backend.extraction.tabular.query import COMPUTED_SECTION
+from backend.extraction.tabular.table import (
     column_letter,
     column_names,
     decimals,
     find_header,
     has_header,
-    parse,
-    sniff,
     to_number,
 )
-from backend.extraction.registry import describe, detect, locate
-from backend.extraction.sandbox import run_sandboxed
 from backend.grounding.validator import EvidenceBlock, validate_segment
 from backend.tests.csvgen import EDGE_FILES, eval_cases, parity_expectations, sample_orders
 
@@ -159,7 +160,7 @@ def test_to_number(text: str, value: float | None) -> None:
 
 
 def test_number_format_keeps_source_decimals() -> None:
-    from backend.extraction.formats.csv.query import fmt
+    from backend.extraction.tabular.query import fmt
 
     assert [fmt(1250.0, 2, 2), fmt(302.0, 0, 0), fmt(81.39655, 4, 2), fmt(81.4, 4, 2), fmt(-0.0001, 2)] == [
         "1250.00",

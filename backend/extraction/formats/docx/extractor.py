@@ -8,81 +8,29 @@ Paragraph order mirrors the viewer (docx-preview 0.4.1, `parseBodyElements` / `p
   (`w:fldChar`/`w:instrText`) are skipped, as the viewer skips them; the field's result runs are kept.
 Headers, footers, footnotes, comments and text boxes are not read (documented limitation).
 
-Uploaded files are untrusted: parts are size- and ratio-capped before reading, DTDs are refused (OOXML never has
-one), and nothing is extracted to disk. Runs inside the parsing sandbox: pure function, no DB, no network.
+Uploaded files are untrusted: the package is read through extraction/ooxml.py (size and ratio caps, no DTDs,
+nothing extracted to disk). Runs inside the parsing sandbox: pure function, no DB, no network.
 """
 
 import contextlib
 import hashlib
 import re
-import zipfile
-from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import BlockType, ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.formats.docx.locate import locate_docx
+from backend.extraction.ooxml import attr as _attr
+from backend.extraction.ooxml import child as _child
+from backend.extraction.ooxml import local as _local
+from backend.extraction.ooxml import open_package
 from backend.extraction.split import MAX_BLOCK_CHARS, cut
 
 MAIN_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
-MAX_PART_BYTES = 64 * 1024 * 1024  # uncompressed size of one XML part we read
-MAX_RATIO = 200  # uncompressed / compressed, above 1 MB: a decompression bomb, not a document
-CFB_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # password-protected .docx files are OLE compound files
 _HEADING = re.compile(r"^heading\s*([1-9])$")
-
-
-def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
-
-
-def _attr(el: ET.Element, name: str) -> str | None:
-    """Attribute by local name: transitional (w:) and strict OOXML use different namespaces."""
-    for k, v in el.attrib.items():
-        if k == name or k.endswith("}" + name):
-            return v
-    return None
-
-
-def _child(el: ET.Element, name: str) -> ET.Element | None:
-    return next((c for c in el if _local(c.tag) == name), None)
-
-
-def _read(zf: zipfile.ZipFile, name: str) -> ET.Element | None:
-    try:
-        info = zf.getinfo(name)
-    except KeyError:
-        return None
-    big = f"Part of this Word file is too large to read ({info.file_size // (1024 * 1024):,} MB unpacked)."
-    if info.file_size > MAX_PART_BYTES:
-        raise InvalidFile("too_large", big)
-    if info.file_size > 1024 * 1024 and info.file_size > MAX_RATIO * max(1, info.compress_size):
-        raise InvalidFile("unsafe_file", "This Word file unpacks to far more data than it holds; it was not opened.")
-    with zf.open(info) as f:
-        data = f.read(MAX_PART_BYTES + 1)
-    if len(data) > MAX_PART_BYTES:  # the header lied about the size
-        raise InvalidFile("too_large", big)
-    if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
-        raise InvalidFile("unsafe_file", "This Word file has XML declarations Word never writes; it was not opened.")
-    try:
-        return ET.fromstring(data)  # noqa: S314 - DTDs refused above; expat >= 2.4.1 also caps entity expansion
-    except ET.ParseError:
-        raise InvalidFile("parse_failed", "This Word file is damaged (its XML can't be read).") from None
-
-
-def _rels(zf: zipfile.ZipFile, part: str) -> dict[str, str]:
-    """Relationship type suffix -> target part path, for `part` (e.g. "word/document.xml")."""
-    p = PurePosixPath(part)
-    root = _read(zf, str(p.parent / "_rels" / f"{p.name}.rels") if part else "_rels/.rels")
-    out: dict[str, str] = {}
-    for r in root if root is not None else []:
-        target, kind = _attr(r, "Target"), (_attr(r, "Type") or "").rsplit("/", 1)[-1]
-        if target and _attr(r, "TargetMode") != "External" and kind not in out:
-            path = target.lstrip("/") if target.startswith("/") else str(p.parent / target) if part else target
-            out[kind] = str(PurePosixPath(path))
-    return out
 
 
 @dataclass(slots=True)
@@ -257,25 +205,13 @@ def _slice(segments: list[Segment], a: int, b: int) -> list[Segment]:
 
 
 def extract_docx(path: Path, limits: ExtractLimits) -> ExtractResult:
-    with path.open("rb") as f:
-        if f.read(8) == CFB_MAGIC:
-            raise InvalidFile("encrypted", "This Word file is password-protected. Remove the password, then upload it.")
-    try:
-        zf = zipfile.ZipFile(path)
-    except zipfile.BadZipFile:
-        raise InvalidFile("parse_failed", "This Word file is damaged (it isn't a valid .docx package).") from None
-    with zf:
-        main = _rels(zf, "").get("officeDocument", "word/document.xml")
-        types = _read(zf, "[Content_Types].xml")
-        overrides: Iterable[ET.Element] = types if types is not None else []
-        declared = next((_attr(o, "ContentType") for o in overrides if _attr(o, "PartName") == f"/{main}"), None)
-        if declared != MAIN_TYPE:
-            raise InvalidFile("type_mismatch", "This file is named .docx, but it isn't a Word document (.docx).")
-        doc = _read(zf, main)
+    with open_package(path, "Word file", ".docx") as pkg:
+        main = pkg.main_part((MAIN_TYPE,), "This file is named .docx, but it isn't a Word document (.docx).")
+        doc = pkg.read(main)
         if doc is None:
             raise InvalidFile("parse_failed", "This Word file is damaged (its main document is missing).")
-        styles_part = _rels(zf, main).get("styles")
-        styles = _styles(_read(zf, styles_part) if styles_part else None)
+        styles_part = pkg.rels(main).get("styles")
+        styles = _styles(pkg.read(styles_part) if styles_part else None)
 
     body = _child(doc, "body")
     walker = _Walker(styles)

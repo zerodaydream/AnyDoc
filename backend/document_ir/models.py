@@ -53,9 +53,9 @@ class DocxLocation(BaseModel):
     row_end: int | None = None
 
 
-class CsvRegion(BaseModel):
-    # A rectangle of cells. Rows are 1-based record numbers in the file (the header is row 1 when there is one;
-    # blank lines count), columns 0-based and inclusive. See formats/csv/table.py.
+class CellRegion(BaseModel):
+    # A rectangle of cells. Rows are 1-based as the file shows them (CSV records, spreadsheet rows; header, title
+    # lines and blank rows count), columns 0-based and inclusive. See extraction/tabular/table.py.
     row_start: int
     row_end: int
     col_start: int
@@ -64,14 +64,27 @@ class CsvRegion(BaseModel):
 
 class CsvLocation(BaseModel):
     kind: Literal["csv"] = "csv"
-    regions: list[CsvRegion]
+    regions: list[CellRegion]
     rows: int  # distinct rows covered (a computed result can cover rows far apart)
     columns: list[str] = []  # names of the columns covered; empty = whole rows
     truncated: bool = False  # more cells were read than the regions list (capped for size)
 
 
+class XlsxLocation(BaseModel):
+    # Cells of one worksheet. Rows and columns as the spreadsheet numbers them (row 1-based, column 0 = A).
+    kind: Literal["xlsx"] = "xlsx"
+    sheet: int  # 0-based position among the workbook's sheets (hidden ones included)
+    sheet_name: str
+    regions: list[CellRegion]
+    rows: int
+    columns: list[str] = []
+    truncated: bool = False
+
+
 # New formats add a variant here; consumers switch on `kind`.
-SourceLocation = Annotated[PdfLocation | TextLocation | DocxLocation | CsvLocation, Field(discriminator="kind")]
+SourceLocation = Annotated[
+    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation, Field(discriminator="kind")
+]
 
 BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]
 

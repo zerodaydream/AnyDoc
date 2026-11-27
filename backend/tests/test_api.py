@@ -268,7 +268,7 @@ async def test_rename_and_delete_session(client: Any) -> None:
     r = await client.delete(f"/api/sessions/{doc['sid']}")
     assert r.status_code == 200 and r.json() == {"document_deleted": False}
     assert (await client.get(f"/api/sessions/{doc['sid']}/messages")).status_code == 404
-    assert (await client.get(f"/api/documents/{doc["id"]}")).json()["status"] == "ready"  # the other one uses it
+    assert (await client.get(f"/api/documents/{doc['id']}")).json()["status"] == "ready"  # the other one uses it
 
 
 async def test_deleting_the_last_conversation_erases_the_document(client: Any) -> None:
