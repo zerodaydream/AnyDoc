@@ -16,7 +16,7 @@ from backend.core.config import get_settings
 from backend.grounding.validator import match_quote, numbers_in
 from backend.llm.base import LLMProvider, WebResult, WebSegment, WebSource
 from backend.llm.prompts import WEB_SYSTEM, build_web_prompt
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 from backend.websearch.base import SearchHit, SearchUnavailable, WebSearch
 
 log = logging.getLogger(__name__)
@@ -58,7 +58,15 @@ def verify(answer: WebAnswerOut, hits: list[SearchHit], fuzzy_min: float) -> lis
     return kept
 
 
-@traced("web_lookup")
+@traced(
+    "web_lookup",
+    inputs=lambda question, query, model, **_: {
+        "question": Content(question),
+        "query": Content(query),
+        "answer_model": model,
+    },
+    outputs=lambda r: {"status": r.status, "engine": r.engine, "sources": len(r.sources), "segments": len(r.segments)},
+)
 async def web_lookup(
     llm: LLMProvider,
     engine: WebSearch,

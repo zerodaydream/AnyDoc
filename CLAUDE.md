@@ -8,7 +8,7 @@ Full brief: `docs/MASTER_PROMPT.md`. Memory between sessions: `PROGRESS.md` (rea
 - Never claim a feature works unless implemented AND tested. Rendering is not done.
 - Never invent benchmarks, library capabilities, model IDs or API behaviour. Verify; say what was not verified.
 - Decide technical questions yourself. Ask only for keys, sample docs, product decisions, irreversible choices.
-- Small focused commits, ask for approval before committing any change. No secrets. Keep `.env.example` current.
+- Small focused commits, ask for approval before committing any change. No secrets. Keep `.env.example` current. Do not commit any change without approval.
 - No new dependency or technology change without evidence recorded in `docs/TECHNOLOGY_EVALUATION.md`.
 
 ## Non-negotiable

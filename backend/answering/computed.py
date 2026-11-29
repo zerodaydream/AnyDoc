@@ -17,13 +17,22 @@ from backend.document_ir.models import ExtractLimits
 from backend.extraction.registry import QueryTool
 from backend.extraction.sandbox import run_sandboxed
 from backend.llm.base import LLMProvider
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 from backend.storage.local import get_storage
 
 log = logging.getLogger(__name__)
 
 
-@traced("compute")
+@traced(
+    "compute",
+    inputs=lambda version, question, model, **_: {
+        "format": version.detected_format,
+        "document_version_id": str(version.id),
+        "question": Content(question),
+        "answer_model": model,
+    },
+    outputs=lambda blocks: {"results": len(blocks), "block_ids": [b.block_id for b in blocks]},
+)
 async def computed_blocks(
     llm: LLMProvider,
     tool: QueryTool,

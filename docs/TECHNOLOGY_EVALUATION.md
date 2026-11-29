@@ -146,7 +146,12 @@ Sources: <https://ai.google.dev/gemini-api/docs/models> · <https://ai.google.de
 - `@traceable(client=...)` works on non-LangChain code; per-function `process_inputs` / `process_outputs` override client-level processors.
 - `langsmith.wrappers.wrap_gemini` exists and is marked **BETA**.
 
-**Selection.** Our `@traced` wrapper over `@traceable` with a client configured `hide_inputs=True, hide_outputs=True` unless `TRACE_CONTENT=true`, plus `create_secret_anonymizer` always on. Do not use `wrap_gemini` (beta; would capture prompts). Metadata we attach is IDs, scores, timings, token counts — never content.
+**Selection.** Our `@traced` wrapper over `@traceable`, plus `create_secret_anonymizer` always on. *Updated
+2026-11-29:* instead of hiding all inputs/outputs, each step declares its inputs and outputs (`process_inputs`, and
+`process_outputs` or `reduce_fn` for generators); document and user text is wrapped in `Content` and dropped unless
+`TRACE_CONTENT=true`, and a step that declares nothing sends nothing. Top-level traces are named `run_<n>` from the
+Postgres sequence `trace_runs` (migration 0006), with the operation in metadata and tags; verified against a mocked
+client (`backend/tests/test_tracing.py`), not yet in the LangSmith UI. Do not use `wrap_gemini` (beta; would capture prompts). Metadata we attach is IDs, scores, timings, token counts — never content.
 
 Sources: <https://docs.langchain.com/langsmith/mask-inputs-outputs> · <https://docs.langchain.com/langsmith/redact-secrets>
 

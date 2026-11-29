@@ -38,7 +38,7 @@ from backend.indexing.embeddings import get_embedder
 from backend.llm.base import AnswerOut, UnsupportedOption, WebResult
 from backend.llm.factory import get_llm
 from backend.llm.prompts import SYSTEM, build_prompt
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 from backend.retrieval.retriever import Retrieved, closest_blocks, retrieve
 from backend.security.auth import Principal
 from backend.websearch.factory import get_web_search
@@ -166,7 +166,32 @@ _ERRORS: dict[str, dict[str, str]] = {
 }
 
 
-@traced("answer")
+def _answer_summary(events: list[Event]) -> dict[str, Any]:
+    """What a trace shows for one answer: outcome, route, citation counts, and the text (content, opt-in)."""
+    done: dict[str, Any] = next((e["data"] for e in reversed(events) if e["event"] in ("done", "error")), {})
+    meta: dict[str, Any] = next((e["data"] for e in events if e["event"] == "meta"), {})
+    text = "".join(e["data"]["text"] for e in events if e["event"] == "text_delta")
+    return {
+        "status": done.get("status", "error" if "code" in done else "incomplete"),
+        "route": meta.get("route"),
+        "model": meta.get("model"),
+        "citations": sum(1 for e in events if e["event"] == "citation"),
+        "retracted_segments": sum(1 for e in events if e["event"] == "segment_retracted"),
+        "web": next((e["data"].get("status") for e in events if e["event"] == "web"), None),
+        "answer": Content(text),
+    }
+
+
+@traced(
+    "answer",
+    inputs=lambda session_id, question, model=None, thinking=None, **_: {
+        "session_id": str(session_id),
+        "question": Content(question),
+        "model": model,
+        "thinking": thinking,
+    },
+    outputs=_answer_summary,
+)
 async def answer_stream(
     principal: Principal,
     session_id: uuid.UUID,

@@ -65,7 +65,7 @@ async def set_state(db: AsyncSession, version_id: uuid.UUID, state: str, **field
     await db.commit()
 
 
-@traced("ingest")
+@traced("ingest", inputs=lambda version_id, **_: {"document_version_id": str(version_id)})
 async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambda: False) -> None:
     s = get_settings()
     async with get_sessionmaker()() as db:

@@ -42,6 +42,12 @@ Read this first every session. Update it last.
     turns such failures into document questions (safe, but small talk then gets a normal answer path).
   - Owner (2026-11-29): keep these completed runs; no more reruns while rate limited. CSV/XLSX/JSON planning on
     flash-lite still not measured live.
+- Tracing (owner, 2026-11-29): top-level traces are named `run_<n>` (Postgres sequence `trace_runs`, migration 0006;
+  operation in metadata + tags); steps keep their names (intent, retrieve, compute, web_lookup). Each step shows clean
+  inputs/outputs (ids, model, counts, status, route, citations); question/answer/reply text only with
+  TRACE_CONTENT=true. The many root "intent" traces came from the eval runner calling the router directly; it is now
+  one `eval_intent` trace per run. Known (pre-existing): langsmith's generator wrapper doesn't forward aclose(), so a
+  stopped answer's cleanup runs when the event loop finalises the generator. Migration 0006 is applied to the dev DB.
 - Config (owner, 2026-11-29): `.env` holds secrets only (DATABASE_URL, ADMIN_TOKEN, *_API_KEY). Everything else is in
   `backend/config.json`, grouped in sections (CORE, LANGSMITH, LIMITS, LLM, GROQ, WEB_SEARCH, EMBEDDINGS) and
   flattened on load; `{APP_ENV}` in any text setting is filled with the final APP_ENV (`LANGSMITH_AGENT_ID:

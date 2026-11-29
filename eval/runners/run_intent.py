@@ -18,11 +18,24 @@ from typing import Any
 from backend.answering.intent import route_intent
 from backend.core.config import get_settings
 from backend.llm.factory import get_llm
+from backend.observability.tracing import flush_tracing, traced
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@traced(
+    "eval_intent",
+    inputs=lambda cases, model, concurrency, **_: {
+        "cases": len(cases),
+        "answer_model": model,
+        "concurrency": concurrency,
+    },
+    outputs=lambda r: {
+        k: r[k] for k in ("accuracy", "questions_routed_as_small_talk", "small_talk_routed_as_question")
+    },
+)
 async def run(meta: dict[str, Any], cases: list[dict[str, Any]], model: str, concurrency: int) -> dict[str, Any]:
+    """One trace for the whole run: each message's routing is a step inside it."""
     llm, gate = get_llm(), asyncio.Semaphore(concurrency)
 
     async def one(c: dict[str, Any]) -> dict[str, Any]:
@@ -83,6 +96,7 @@ def main() -> None:
     meta = json.loads(args.dataset.with_suffix(".meta.json").read_text())
     cases = [json.loads(line) for line in args.dataset.read_text().splitlines() if line.strip()]
     report = asyncio.run(run(meta, cases, model, args.concurrency))
+    flush_tracing()
     out = ROOT / "results" / f"{args.dataset.stem}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.json"
     out.write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
     summary = {k: v for k, v in report.items() if k not in ("rows", "wrong")}

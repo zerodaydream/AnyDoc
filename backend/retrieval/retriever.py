@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.models import Block, Chunk
 from backend.indexing.embeddings import Embedder
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 from backend.security.auth import Principal
 
 RRF_K = 60
@@ -71,7 +71,17 @@ def rrf(*rankings: list[int]) -> list[int]:
     return sorted(scores, key=lambda c: -scores[c])
 
 
-@traced("retrieve", run_type="retriever")
+@traced(
+    "retrieve",
+    run_type="retriever",
+    inputs=lambda version_id, question, budget_tokens, top_k, **_: {
+        "document_version_id": str(version_id),
+        "question": Content(question),
+        "budget_tokens": budget_tokens,
+        "top_k": top_k,
+    },
+    outputs=lambda r: {"route": r.route, "blocks": len(r.blocks), "ranked_block_ids": r.ranked_block_ids[:20]},
+)
 async def retrieve(
     session: AsyncSession,
     principal: Principal,

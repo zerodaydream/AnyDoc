@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from backend.core.config import get_settings
 from backend.llm.base import LLMProvider
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 
 log = logging.getLogger(__name__)
 
@@ -90,7 +90,20 @@ def _intent(out: IntentOut, question: str, title: str, has_history: bool) -> Int
     return Intent("document_question", question)
 
 
-@traced("intent")
+@traced(
+    "intent",
+    inputs=lambda question, history, about, model, **_: {
+        "question": Content(question),
+        "earlier_user_messages": sum(1 for role, _ in history if role == "user"),
+        "document": about,
+        "answer_model": model,
+    },
+    outputs=lambda r: {
+        "intent": r.kind,
+        "search_question": Content(r.search_question),
+        **({"reply": Content(r.reply)} if r.reply else {}),
+    },
+)
 async def route_intent(
     llm: LLMProvider,
     question: str,
