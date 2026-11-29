@@ -163,7 +163,7 @@ describe('waiting for the answer', () => {
 describe('AnyDoc mark beside the answer', () => {
   const mark = (c: HTMLElement) => c.querySelector('svg.ad-mark')!
 
-  it('thinks before text, streams with text, rests when done', async () => {
+  it('thinks before text, streams with text, rests when done', { timeout: 20_000 }, async () => {
     const { container, rerender } = render(<AssistantMessage id="m" status="streaming" segments={[]} live />)
     expect(mark(container).getAttribute('data-state')).toBe('thinking')
     expect(mark(container).hasAttribute('data-enter')).toBe(true)
@@ -171,19 +171,23 @@ describe('AnyDoc mark beside the answer', () => {
     expect(mark(container).getAttribute('data-state')).toBe('streaming')
     rerender(<AssistantMessage id="m" status="answered" segments={[{ text: 'Q3 revenue.', citations: [] }]} live />)
     // The mark rests once the text on screen has caught up with the text received.
-    await waitFor(() => expect(mark(container).getAttribute('data-state')).toBe('idle'), { timeout: 4000 })
+    await waitFor(() => expect(mark(container).getAttribute('data-state')).toBe('idle'), { timeout: 9000 })
     expect(container.querySelector('article')).toHaveTextContent('Q3 revenue.')
   })
 
-  it('reveals streamed text smoothly: a burst is not painted at once, citations wait for their segment', async () => {
+  it('reveals streamed text at reading pace, whole words fading in, citations after their sentence', { timeout: 20_000 }, async () => {
     const burst = 'Revenue grew to 4.2 million in the third quarter, driven by new contracts.'
     const cite = { block_id: 'b1', quote: '4.2 million', page: 3, ref: 'page 3', location: { kind: 'pdf', regions: [] }, match: 'exact', score: 100, flags: [] } as unknown as Citation
     const { container, rerender } = render(<AssistantMessage id="smooth" status="streaming" segments={[]} live />)
     rerender(<AssistantMessage id="smooth" status="streaming" segments={[{ text: burst, citations: [cite] }]} live />)
     const shown = () => container.querySelector('article p')?.textContent ?? ''
     expect(shown().length).toBeLessThan(burst.length) // not all at once
+    await waitFor(() => expect(shown().trim().length).toBeGreaterThan(0))
+    const partial = shown().trim()
+    if (partial.length < burst.length) expect(burst.startsWith(partial) && /\s/.test(burst[partial.length] ?? ' ')).toBe(true) // whole words only
+    expect(container.querySelector('.ad-word')).not.toBeNull() // new words fade in
     expect(container.querySelector('[aria-label^="Citation 1"]')).toBeNull()
-    await waitFor(() => expect(shown()).toContain(burst), { timeout: 4000 }) // animation frames are slow under load
+    await waitFor(() => expect(shown()).toContain(burst), { timeout: 9000 }) // animation frames are slow under load
     await waitFor(() => expect(container.querySelector('[aria-label^="Citation 1"]')).not.toBeNull())
   })
 

@@ -19,7 +19,7 @@ export function ThinkingBlock({
   ms?: number | null
 }) {
   // Thought summaries arrive a paragraph at a time: reveal them at the same steady pace as the answer.
-  const text = received.slice(0, useRevealed(`thinking:${useId()}`, received.length, live))
+  const text = received.slice(0, useRevealed(`thinking:${useId()}`, received.length, live, live))
   const [open, setOpen] = useState(false)
   const [tick, setTick] = useState(0)
   const [now, setNow] = useState(() => Date.now())

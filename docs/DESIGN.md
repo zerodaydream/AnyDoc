@@ -136,9 +136,12 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   While text streams, it twinkles softly. Once done, it is still. All of this motion answers the user's question.
   Reduced motion: no animation.
 - Smooth streaming (2026-11-29, owner request): models send text in bursts, so the screen never paints a burst at once.
-  The visible text follows the received text frame by frame (`features/chat/smoothReveal.ts`): it drains any backlog in
-  about 250 ms, never slower than 90 characters a second, and never goes backwards (the saved message continues from
-  the live one). Citation pills appear once their sentence is fully shown. Thought summaries use the same pace. The
+  Revised the same day (owner: "too fast to follow with the eyes"): text is revealed at reading pace, a whole word at a
+  time, each word fading in from a slight blur over 420 ms (`.ad-word`, `features/chat/Words.tsx`). Pace
+  (`features/chat/smoothReveal.ts`): ~60 characters (~12 words) a second, speeding up gently only when the model is far
+  ahead (backlog worked off over ~4 s, never above 180 characters a second). It never goes backwards, a live answer
+  reveals from its start even if it arrived whole, and the saved message continues from the live one without
+  replaying the fade. Citation pills appear once their sentence is fully shown. Thought summaries use the same pace. The
   caret pulses softly instead of blinking. The chat follows the growing answer only while the reader is at the
   bottom; scrolling up stops it. Reduced motion: text appears as it arrives.
 

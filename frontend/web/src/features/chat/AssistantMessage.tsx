@@ -5,6 +5,7 @@ import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../
 import { CitationMark, SourceQuote } from '../citations/Citations'
 import { numbered, type LiveAnswer } from './answerReducer'
 import { revealSegments, useRevealed } from './smoothReveal'
+import { Words } from './Words'
 import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
 import { WebAnswer } from './WebAnswer'
@@ -42,15 +43,18 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
   const total = segments.reduce((n, s) => n + s.text.length, 0)
-  const revealed = useRevealed(id, total, live && received)
+  const revealed = useRevealed(id, total, live, live && received) // a live answer reveals from its start, even if it arrived whole
   const streaming = received || revealed < total
+  const animating = live || revealed < total // saved answers render still
+  const [firstShown] = useState(revealed) // already on screen when mounted: no fade-in replay
+  const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i ? acc[i - 1] + segments[i - 1].text.length : 0], [])
   const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
   const sources = segs.flatMap((s) => (s.retracted ? [] : s.numbered))
   const hasText = segs.some((s) => s.text && !s.retracted)
   const webStarted = !!(webSearching || web)
   // The server only searches the web after the document answer is final, so an empty answer then is an abstention.
   const abstained = status === 'insufficient_evidence' || (webStarted && !hasText)
-  const waiting = streaming && !segs.some((s) => s.text) && !webStarted
+  const waiting = streaming && !segments.some((s) => s.text) && !webStarted // nothing received yet (not: nothing shown yet)
   const thinkingLive = streaming && !!reasoning && thinkingMs == null
   const answering = segments.some((s) => s.text) && !webSearching // text received, even if not on screen yet
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
@@ -59,7 +63,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
     <div className="flex gap-3.5">
       {/* Claude-style: the AnyDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
-      <article className="min-w-0 flex-1 font-serif text-[17px] leading-[29px] text-fg" aria-busy={streaming}>
+      <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px] text-fg" aria-busy={streaming}>
         {reasoning && <ThinkingBlock text={reasoning} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}
         {waiting && !reasoning && <WaitingLine />}
 
@@ -76,14 +80,15 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
                   </span>
                 ) : (
                   <span key={i}>
-                    {/* Last word + its pills never wrap apart, so a pill can't look like it starts the next sentence. */}
-                    {s.text.slice(0, s.text.trimEnd().lastIndexOf(' ') + 1)}
-                    <span className="whitespace-nowrap">
-                      {s.text.trimEnd().slice(s.text.trimEnd().lastIndexOf(' ') + 1)}
-                      {s.numbered.map(({ n, c }) => (
+                    {/* Words fade in as they're revealed; the last word + its pills never wrap apart. */}
+                    <Words
+                      text={s.text}
+                      animate={animating}
+                      stillBefore={firstShown - (starts[i] ?? 0)}
+                      tail={s.numbered.map(({ n, c }) => (
                         <CitationMark key={n} id={id} n={n} citation={c} />
                       ))}
-                    </span>{' '}
+                    />
                   </span>
                 ),
               )}

@@ -21,17 +21,17 @@ describe('thinking in the answer stream', () => {
 })
 
 describe('ThinkingBlock', () => {
-  it('shows a live state, then a collapsed summary that expands to the reasoning', async () => {
+  it('shows a live state, then a collapsed summary that expands to the reasoning', { timeout: 20_000 }, async () => {
     const { rerender } = render(<ThinkingBlock text={'Step one.\nStep two.'} live startedAt={Date.now()} />)
     expect(screen.getByText('Thinking')).toBeInTheDocument()
     // The latest line is previewed while live, revealed at the answer's steady pace (smoothReveal.ts).
-    expect(await screen.findByText('Step two.', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('Step two.', {}, { timeout: 9000 })).toBeInTheDocument()
 
     rerender(<ThinkingBlock text={'Step one.\nStep two.'} live={false} ms={4_200} />)
     expect(screen.getByText('for 4.2s')).toBeInTheDocument()
     expect(screen.queryByText(/Step one/)).toBeNull() // collapsed by default
     await userEvent.click(screen.getByRole('button', { expanded: false }))
-    expect(await screen.findByText(/Step one\.\s+Step two\./, {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText(/Step one\.\s+Step two\./, {}, { timeout: 9000 })).toBeInTheDocument()
     expect(screen.getByText(/Only the answer below is checked/)).toBeInTheDocument()
   })
 

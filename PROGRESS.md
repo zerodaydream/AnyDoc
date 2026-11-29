@@ -14,6 +14,15 @@ Read this first every session. Update it last.
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
 
+## Reading-pace streaming (2026-11-29, owner request: "too fast to follow")
+- Reveal slowed to reading pace: ~60 chars/s (~12 words/s), backlog worked off over ~4 s, capped at 180 chars/s.
+  Whole words only, each fading in (420 ms, slight blur; `features/chat/Words.tsx`, `.ad-word`); no fade replay at the
+  live→saved handover; a live answer that arrived whole still reveals. Fixed on the way: a negative first frame delta
+  (frame clock vs `performance.now()`) could push the reveal below zero and stall it.
+- Verified in Brave (fake model): a 79-char answer appears word by word over ~1.6 s (was one frame). One ~0.5 s pause
+  seen mid-reveal in headless Brave, not diagnosed. Frontend 129 tests, three green runs. **Not yet watched with live
+  Gemini/Groq streams; the pace constants are at the top of `smoothReveal.ts`.**
+
 ## Page shift fix (2026-11-29, owner bug report)
 - The whole app moved up after an answer, leaving a blank band under it. Cause: the chat's autoscroll used
   `scrollIntoView`, which also scrolls every ancestor, the page root included. Fix: the chat sets its own panel's
