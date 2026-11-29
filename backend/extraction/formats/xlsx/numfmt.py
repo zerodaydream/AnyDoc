@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from functools import lru_cache
 
 # ECMA-376 §18.8.30 built-in formats (the ones that matter for display; locale-specific ids map to near equivalents).
 BUILTIN: dict[int, str] = {
@@ -70,23 +71,32 @@ class Shown:
     exact: float | None = None  # the number in display units when the text alone doesn't give it back exactly
 
 
-def split_sections(code: str) -> list[str]:
+@lru_cache(maxsize=1024)
+def _tokens(text: str) -> tuple[str, ...]:
+    """A format section's tokens. Workbooks reuse a handful of formats over many cells: parse each once."""
+    return tuple(_TOKEN.findall(text))
+
+
+@lru_cache(maxsize=512)
+def split_sections(code: str) -> tuple[str, ...]:
     out, cur = [], ""
-    for tok in _TOKEN.findall(code):
+    for tok in _tokens(code):
         if tok == ";":
             out.append(cur)
             cur = ""
         else:
             cur += tok
     out.append(cur)
-    return out
+    return tuple(out)
 
 
+@lru_cache(maxsize=1024)
 def _bare(section: str) -> str:
     """The section without literals, escapes, spacing, fills and bracketed parts, lowercased (for classifying)."""
-    return "".join(t for t in _TOKEN.findall(section) if len(t) == 1 and t not in '"\\').lower()
+    return "".join(t for t in _tokens(section) if len(t) == 1 and t not in '"\\').lower()
 
 
+@lru_cache(maxsize=512)
 def is_date_format(code: str) -> bool:
     first = split_sections(code)[0]
     if re.search(r"\[(h+|m+|s+)\]", first, re.I):
@@ -172,7 +182,7 @@ def _literal(tok: str) -> str:
 
 def _number_text(x: float, section: str) -> tuple[str, float] | None:
     """Format |x| (sign handled by the caller) with one section. Returns (text, scaled value) or None to fall back."""
-    toks = _TOKEN.findall(section)
+    toks = _tokens(section)
     digits = [i for i, t in enumerate(toks) if t in ("0", "#", "?")]
     if any(t == "/" for t in toks) and digits:
         return None  # fractions: General
@@ -193,7 +203,7 @@ def _number_text(x: float, section: str) -> tuple[str, float] | None:
         dot = body.index(".")
         int_part, frac_part = body[:dot], body[dot + 1 :]
     else:
-        int_part, frac_part = body, []
+        int_part, frac_part = body, ()
     places = sum(1 for t in frac_part if t in ("0", "#", "?"))
     min_places = sum(1 for t in frac_part if t == "0")
     min_int = sum(1 for t in int_part if t == "0")
@@ -233,9 +243,10 @@ def _number_text(x: float, section: str) -> tuple[str, float] | None:
     return prefix + number + suffix, value
 
 
+@lru_cache(maxsize=1024)
 def _general_parts(section: str) -> tuple[str, str] | None:
     """Literal text before and after a `General` placeholder inside a section, or None if it has none."""
-    toks = _TOKEN.findall(section)
+    toks = _tokens(section)
     for i in range(len(toks) - 6):
         if "".join(toks[i : i + 7]).lower() == "general":
             return "".join(map(_literal, toks[:i])), "".join(map(_literal, toks[i + 7 :]))
@@ -246,7 +257,8 @@ def format_number(x: float, code: str, date1904: bool = False) -> Shown:
     """How a number shows under format `code`. `exact` is the number in display units (x * 100 for a percentage)."""
     if not math.isfinite(x):
         return Shown("#NUM!", "e")
-    code = code or "General"
+    if not code or code == "General":
+        return Shown(general(x), "n", x)
     sections = split_sections(code)
     if is_date_format(code):
         text = _date_text(x, sections[0], date1904)

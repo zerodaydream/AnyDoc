@@ -266,9 +266,10 @@ class Engine:
                 result = Computed(None, "the formula is nested too deeply")
             self.done[k] = result
 
-    def run(self) -> dict[Key, Computed]:
+    def run(self, sheets: set[int] | None = None) -> dict[Key, Computed]:
+        """Compute every pending cell, or only those on `sheets` (and whatever they depend on)."""
         try:
-            for key in sorted(self.pending):
+            for key in sorted(k for k in self.pending if sheets is None or k[0] in sheets):
                 if key not in self.done:
                     self.compute(key)
         except _OutOfSteps:
@@ -277,6 +278,8 @@ class Engine:
         return self.done
 
 
-def compute_workbook(book: Workbook) -> dict[Key, Computed]:
-    """Results for every formula cell without a saved value, keyed (sheet, row, col)."""
-    return Engine(book).run() if any(not c.cached for s in book.sheets for c in s.cells.values()) else {}
+def compute_workbook(book: Workbook, sheets: set[int] | None = None) -> dict[Key, Computed]:
+    """Results for formula cells without a saved value, keyed (sheet, row, col): all of them, or those on `sheets`
+    plus the cells they need (a query reads one sheet; other sheets' formulas it doesn't use aren't computed)."""
+    pending = any(not c.cached for s in book.sheets for c in s.cells.values())
+    return Engine(book).run(sheets) if pending else {}

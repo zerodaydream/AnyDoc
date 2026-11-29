@@ -10,7 +10,7 @@ from backend.document_ir.models import ExtractLimits, IRBlock
 from backend.extraction.formats.xlsx.evaluate import compute_workbook
 from backend.extraction.formats.xlsx.extractor import _shown_cells, _table
 from backend.extraction.formats.xlsx.locate import locate_xlsx
-from backend.extraction.formats.xlsx.workbook import read_workbook
+from backend.extraction.formats.xlsx.workbook import Workbook, read_workbook
 from backend.extraction.tabular.query import (
     TableQuery,
     Target,
@@ -37,20 +37,26 @@ one sheet only (no lookups across sheets). Sheets marked state="hidden" are part
 
 def run_plan(path: Path, plan: dict[str, Any], limits: ExtractLimits) -> list[IRBlock]:
     book = read_workbook(path)
-    computed = compute_workbook(book)
+    queries = WorkbookPlan.model_validate(plan).queries
+    wanted = {i for q in queries if (i := _sheet(book, q)) is not None}
+    computed = compute_workbook(book, wanted)
     tables: dict[int, Table] = {}
 
     def resolve(query: TableQuery) -> tuple[Table, Target]:
-        name = getattr(query, "sheet", "") or book.sheets[0].name
-        i = book.sheet_index(name.strip())
+        i = _sheet(book, query)
         if i is None:
-            raise LookupError(name)
+            raise LookupError(getattr(query, "sheet", ""))
         if i not in tables:
             tables[i] = _table(book.sheets[i], _shown_cells(book, i, computed))
         meta = {"sheet": i, "sheet_name": book.sheets[i].name}
         return tables[i], Target(f"xlsxq:{i}", locate_xlsx, meta)
 
-    return run_queries(WorkbookPlan.model_validate(plan).queries, resolve)
+    return run_queries(queries, resolve)
+
+
+def _sheet(book: Workbook, query: TableQuery) -> int | None:
+    """The sheet a query names (case-insensitive); an unnamed query reads the first sheet."""
+    return book.sheet_index((getattr(query, "sheet", "") or book.sheets[0].name).strip())
 
 
 class XlsxQueryTool:

@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]  # comma-separated in env
 
-    local_owner_id: UUID = UUID("00000000-0000-0000-0000-000000000001")
-    local_workspace_id: UUID = UUID("00000000-0000-0000-0000-000000000001")
+    local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
+    local_workspace_id: UUID = UUID("62671d53-cf13-438b-84f9-02f008942491")
     admin_token: str = ""  # enables /api/admin/* (sent as X-Admin-Token); empty = admin endpoints don't exist
 
     max_upload_mb: int = 100
