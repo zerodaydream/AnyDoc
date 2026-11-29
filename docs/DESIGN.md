@@ -114,6 +114,18 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   the toolbar stepper walks those regions. Find washes matches in warn; the current one is outlined.
 - Only rows and columns in view are in the DOM (`role=grid` with row/column indexes for screen readers).
 
+## Spreadsheet viewer (M6, XLSX)
+- Same sheet as CSV (shared `viewers/grid`), with Excel's landmarks kept quiet: column letters (muted, centred) pinned
+  on top, the spreadsheet's own row numbers in the gutter, the table's header row in weight 600, merged ranges drawn
+  as one cell, number and date cells right-aligned, errors in `--danger`.
+- A 32 px formula bar on `--surface` above the grid: cell reference, an fx glyph, the formula (mono, 12 px) or value,
+  and a pill when the result is AnyDoc's — "Computed by AnyDoc" (evidence wash) or "Not computed" (warn wash, reason
+  on hover). In the grid the same facts are a 7 px corner triangle: clay = computed, warn = not computed.
+- Hidden rows and columns stay visible with a faint diagonal hatch and muted text ("Hidden in Excel" on hover).
+- Sheet tabs along the bottom on `--surface`: the open sheet has a 2 px clay top rule, weight 600 and the page
+  background; hidden sheets are italic with an eye-off glyph; a clay dot marks sheets holding evidence.
+- Citations open their sheet; wash, pin and stepper behave as in CSV. Find searches every sheet (current sheet first).
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.

@@ -2,14 +2,59 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
 - **M3 — TXT/Markdown: built and tested; live Gemini eval baseline still to run.** Owner chose (2026-11-26) to do
   M3 ahead of M2 because M2 is blocked.
 - **M4 — DOCX: built and tested, committed on `feature/m4-docx`; live-model eval baseline still to run.**
-- **M5 — CSV: built and tested on branch `feature/m5-csv` (uncommitted); live-model eval baseline still to run.**
+- **M5 — CSV: built and tested, committed on `feature/m5-csv`; live-model eval baseline still to run.**
+- **M6 — XLSX: built and tested, committed on `feature/m6-xlsx` (branched from m5); live-model eval baseline still
+  to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
+  hidden sheets/rows/columns are read and labelled.
+
+## M6 — XLSX (2026-11-29, ADR-0007, evidence D14)
+- Refactor first (no behaviour change, CSV/DOCX suites green): `extraction/ooxml.py` (package safety, shared by
+  DOCX and XLSX) and `extraction/tabular/` (header rules, row blocks, cell locator, table query engine, shared by CSV
+  and XLSX; `Table.exact` keeps the number behind a rounded display). Frontend: `viewers/grid/Grid.tsx` (shared
+  virtualised grid, now with merged cells); CsvViewer rebuilt on it.
+- Format module `backend/extraction/formats/xlsx/`: `workbook.py` (reader, streamed sheets, shared formulas
+  expanded), `formula.py` (parser), `functions.py` (~95 functions, Excel value rules), `evaluate.py` (computes only
+  formulas with no saved result; cycles, volatile/unknown functions, table/external refs → "not computed: reason";
+  5 M step budget), `numfmt.py` (display formats, ISO dates, half-away rounding), `extractor.py`, `locate.py`,
+  `query.py` (`WorkbookPlan`: each query names its sheet), `handler.py`. No new dependency.
+- Blocks: one table per sheet, section `Sheet <name>` (+ hidden), `Row 20 (hidden row):`, `X (hidden column)`;
+  `Formula in D5: =SUM(D2:D4) (no saved result; computed by AnyDoc)` under its row (cached formulas only listed on
+  sheets with ≤ 500 formulas). `XlsxLocation{sheet, sheet_name, regions, rows, columns, truncated}`, label
+  `Summary!A6:B6` / `Sales, 47 rows, Region`. Extent "3 sheets, 72 rows".
+- Generic renditions hook: `ExtractResult.renditions` → stored content-addressed (`Storage.put_bytes`), keys in
+  version metadata, `GET /api/documents/{id}/renditions/{name}` (gzip, owner-scoped), `DocumentOut.renditions_url`,
+  purged with the document. XLSX emits `workbook.json` + `sheet-N.json`.
+- Viewer `viewers/xlsx/XlsxViewer.tsx`: sheet tabs (hidden marked, evidence dot), column letters, spreadsheet rows,
+  merges, hidden rows/columns hatched, formula bar with "Computed by AnyDoc" / "Not computed", computed-cell corner
+  marks, workbook-wide find, citations open their sheet. Lazy chunk 6.6 KB / 3.0 KB gzip.
+- Eval: `eval/datasets/fernleaf_xlsx_synthetic.jsonl` (13 answerable + 2 unanswerable) on a generated fictional
+  sales workbook (`backend/tests/xlsxgen.py`: saved results on Sales, unsaved on Summary, hidden Notes sheet, a
+  defined name, TODAY()). Gold computed with `Decimal`; `check_gold.py` (now CSV + XLSX) ok. `gold_rows` per sheet.
+  **Not run against Gemini/Groq yet.**
+- Tests: backend 366 (100 XLSX unit + 3 API: upload→renditions→ask→computed citation, delete purges renditions,
+  password file), frontend 127 (14 XLSX). E2E `frontend/web/e2e/xlsx-smoke.mjs` and `csv-smoke.mjs` green in Brave
+  on an isolated stack (own DB, ports 8001/5174, fake model); dark, light, zoomed, mobile screenshots reviewed.
+- Measured (M2 CPU, generated sheets): 20k rows / 20k unsaved formulas → extract 2.9 s (sandbox), 198 MB peak;
+  100k rows / 100k unsaved formulas → extract 13.1 s, one query 8.0 s, 744 MB peak, renditions 1.6 MB gzipped.
+
+### M6 known limitations
+- Not tested on real Excel / Google Sheets / LibreOffice files — all fixtures are generated. Needs owner samples.
+- Formula coverage: ~95 functions; others, volatile functions, structured (Table[Col]) and external references,
+  array constants/dynamic arrays, unions and 3-D references are reported as not computed. Our results are not yet
+  compared with Excel's on a shared corpus. Stale saved results are shown as saved (never recomputed).
+- Dates always show in ISO form, whatever the cell's format; fractions show in General form.
+- Charts, images, pivot tables, comments/notes, data validation, conditional formatting, rich-text styling and
+  cell colours are not read or shown. Chart sheets are skipped.
+- Queries read one sheet each (no lookups across sheets); ≤ 3 queries per question, as CSV.
+- Each question re-reads the workbook and recomputes the queried sheet's unsaved formulas (8 s at 100k rows).
+- Sheets wider than 1,000 columns are refused; ≤ 2 M filled cells per workbook.
 
 ## Web search as a separate tool (2026-11-28, owner request, D13, uncommitted)
 - Google Search grounding removed (Gemini `web_answer`, `grounded_result`, the sandboxed Google chip). Providers no
@@ -310,6 +355,6 @@ Read this first every session. Update it last.
 1. Run the TXT/MD baselines against Gemini:
    `uv run python -m eval.runners.run_eval eval/datasets/apache_txt_synthetic.jsonl` and `…/zustand_md_synthetic.jsonl`,
    and re-run `attention_synthetic.jsonl` for PDF regressions (prompt now says `location=` instead of `page=`).
-2. Run the CSV baseline: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`; try real
-   CSV exports. 3. Owner review of M1 + M3 + M4 + M5. 4. M2 once evaluation documents arrive. 5. M6 XLSX (reuses the
-   QueryTool hook, `csv` grid and location shape).
+2. Run the CSV and XLSX baselines: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`
+   and `…/fernleaf_xlsx_synthetic.jsonl`; try real CSV exports and Excel workbooks. 3. Owner review of M1 + M3–M6.
+   4. M2 once evaluation documents arrive. 5. M7 JSON.

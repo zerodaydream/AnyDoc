@@ -440,3 +440,39 @@ is never affected.
 understudy." citing en.wikipedia.org, quote verified (search 8.3 s, answer 0.9 s, 797 input tokens); `ddgs` +
 qwen/qwen3.8-27b (Groq) → same answer citing 2 sources (search 4.1 s). **Not verified:** Tavily live, hit quality
 over many queries, how often `ddgs` is throttled over a day.
+
+## D14. XLSX (M6) — added 2026-11-29
+
+**Problem.** Read workbooks exactly (several sheets, number formats, merged and hidden cells), cite cells, answer
+aggregate questions, and — owner decision 2026-11-28 — compute formulas whose result the file didn't save.
+
+**Reading: stdlib only, no new backend dependency.** zipfile + ElementTree, worksheets streamed with `iterparse`,
+through the package-safety module shared with DOCX (`extraction/ooxml.py`). Not chosen: `openpyxl` 3.1.5 (MIT,
+verified on PyPI; pure Python, but loads whole sheets into its object model and adds a dependency for what ~300 lines
+of our own reader do); `python-calamine` 0.10.0 (MIT on PyPI, Rust wheel; fast, but gives values only — no formulas,
+styles or hidden flags, which we need).
+
+**Formula engine: our own.** Candidates checked on PyPI (2026-11-28, `pypi.org/pypi/<name>/json`; xlcalculator's
+dependencies read from its sdist `setup.py`):
+| Library | Version | Licence | Dependencies | Verdict |
+|---|---|---|---|---|
+| `formulas` | 1.3.4 | EUPL 1.1+ (copyleft) | numpy, scipy, schedula, regex, numpy-financial… | rejected: copyleft for a hosted service, heavy |
+| `pycel` | 1.0b30 | GPLv3 | openpyxl, networkx<2.7, numpy, ruamel.yaml | rejected: GPL, pinned old networkx |
+| `xlcalculator` | 0.5.0 (last upload 2023-02-06) | MIT | pandas, numpy, scipy, openpyxl, jsonpickle, mock… | rejected: ~100 MB of deps on an 8 GB machine, unmaintained, jsonpickle |
+| own parser + evaluator | — | ours | none | **selected** |
+Ours: a precedence-climbing parser to tuple trees (no `eval`, nothing executed), Excel value rules, ~95 functions,
+lazy IF/IFERROR/CHOOSE, cycle detection, a step budget, and "not computed: <reason>" for anything outside the list.
+Saved results are never recomputed. Not benchmarked against the libraries above (none was installed).
+
+**Viewer: renditions + the shared grid, no new frontend dependency.** Parsing XLSX in the browser would need a zip
+reader and a second copy of the formula engine; instead extraction emits per-sheet JSON (gzipped, stored next to the
+original) and the CSV grid was generalised into `viewers/grid/Grid.tsx`. XLSX lazy chunk 6.6 KB / 3.0 KB gzip
+(`vite build`). SheetJS was not considered (its current builds are not distributed through npm).
+
+**Measured / verified (Apple M2, CPU).** Backend 100 XLSX tests + 3 API tests; frontend 14 XLSX tests (+ CSV suite
+unchanged on the shared grid); e2e `frontend/web/e2e/xlsx-smoke.mjs` green in Brave on an isolated stack (fake
+model). Generated workbook, 20k rows × 5 columns, 20k formulas without saved results: extraction 2.9 s in the sandbox
+(incl. process spawn), peak RSS 198 MB, renditions 320 KB gzipped. 100k rows (500k cells, 100k unsaved formulas):
+extraction 13.1 s, one table query 8.0 s, peak RSS 744 MB, renditions 1.6 MB. **Not verified:** real Excel/Sheets/
+LibreOffice files (all fixtures generated), strict-OOXML files, live-model planning over several sheets, our results
+against Excel's on a shared corpus.
