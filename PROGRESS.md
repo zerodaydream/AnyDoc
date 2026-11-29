@@ -14,6 +14,17 @@ Read this first every session. Update it last.
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
 
+## Smooth streaming (2026-11-29, owner request)
+- Owner: streaming felt jerky. Cause: providers send text in bursts (Gemini: a sentence every few hundred ms) and the
+  UI painted each burst in one frame; autoscroll jumped per event; the caret blinked hard.
+- Fix (frontend only): `features/chat/smoothReveal.ts` reveals received text per animation frame (backlog drained in
+  ~250 ms, ≥ 90 chars/s, monotonic, continues across the live→saved handover by message id); citation pills wait for
+  their segment; thinking text uses it too; chat sticks to the bottom via ResizeObserver unless the reader scrolled
+  up; caret pulses. Reduced motion: no animation.
+- Verified in Brave (isolated stack, fake model): before, a 49-character burst landed in one frame; now the answer
+  grows ~2 characters per frame over ~550 ms with no backwards steps. Tests: frontend 128 (new reveal test; mark and
+  thinking tests wait for the reveal). **Not yet watched with live Gemini/Groq streams.**
+
 ## M6 — XLSX (2026-11-29, ADR-0007, evidence D14)
 - Refactor first (no behaviour change, CSV/DOCX suites green): `extraction/ooxml.py` (package safety, shared by
   DOCX and XLSX) and `extraction/tabular/` (header rules, row blocks, cell locator, table query engine, shared by CSV

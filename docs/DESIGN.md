@@ -135,6 +135,12 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   page in, then pops the sparkle. While thinking, the sparkle shrinks, swells and turns, and the lines are read in turn.
   While text streams, it twinkles softly. Once done, it is still. All of this motion answers the user's question.
   Reduced motion: no animation.
+- Smooth streaming (2026-11-29, owner request): models send text in bursts, so the screen never paints a burst at once.
+  The visible text follows the received text frame by frame (`features/chat/smoothReveal.ts`): it drains any backlog in
+  about 250 ms, never slower than 90 characters a second, and never goes backwards (the saved message continues from
+  the live one). Citation pills appear once their sentence is fully shown. Thought summaries use the same pace. The
+  caret pulses softly instead of blinking. The chat follows the growing answer only while the reader is at the
+  bottom; scrolling up stops it. Reduced motion: text appears as it arrives.
 
 ## The one bold thing: margin notes
 The evidence jump is the product. Clicking citation *n* paints the clay wash over the exact lines **and pins a

@@ -4,6 +4,7 @@ import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
 import { CitationMark, SourceQuote } from '../citations/Citations'
 import { numbered, type LiveAnswer } from './answerReducer'
+import { revealSegments, useRevealed } from './smoothReveal'
 import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
 import { WebAnswer } from './WebAnswer'
@@ -38,8 +39,12 @@ const SHOWN = 3
 
 export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false }: Props) {
   const [expanded, setExpanded] = useState(false)
-  const streaming = status === 'streaming'
-  const segs = numbered(segments)
+  // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
+  const received = status === 'streaming'
+  const total = segments.reduce((n, s) => n + s.text.length, 0)
+  const revealed = useRevealed(id, total, live && received)
+  const streaming = received || revealed < total
+  const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
   const sources = segs.flatMap((s) => (s.retracted ? [] : s.numbered))
   const hasText = segs.some((s) => s.text && !s.retracted)
   const webStarted = !!(webSearching || web)
@@ -47,7 +52,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   const abstained = status === 'insufficient_evidence' || (webStarted && !hasText)
   const waiting = streaming && !segs.some((s) => s.text) && !webStarted
   const thinkingLive = streaming && !!reasoning && thinkingMs == null
-  const answering = segs.some((s) => s.text) && !webSearching
+  const answering = segments.some((s) => s.text) && !webSearching // text received, even if not on screen yet
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
 
   return (

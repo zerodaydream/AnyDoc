@@ -20,19 +20,34 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const stick = useRef(true) // the reader is at the bottom: keep following the answer as it grows
   const activate = useUi((s) => s.activate)
   const busy = live?.status === 'streaming'
   const choice = useModelChoice()
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' }) // newer Chromium returns a Promise: never return it as cleanup
+    if (stick.current) end.current?.scrollIntoView({ block: 'end' }) // newer Chromium returns a Promise: never return it
   }, [history.data, live])
+  // The answer grows a few characters per frame (smoothReveal.ts): follow it on every size change, not per event.
+  useEffect(() => {
+    const el = scroller.current
+    const body = content.current
+    if (!el || !body || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight
+    })
+    ro.observe(body)
+    return () => ro.disconnect()
+  }, [])
   useEffect(() => () => abort.current?.abort(), [session.id])
 
   async function ask(question: string) {
     const q = question.trim()
     if (!q || busy || !ready) return
     setDraft('')
+    stick.current = true
     setLive(startAnswer(q))
     abort.current = new AbortController()
     try {
@@ -86,8 +101,15 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-bg" aria-label="Conversation">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+        }}
+      >
+        <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
           {empty && (
             <div className="pt-[12vh]">
               <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[13px] text-muted">

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Citation } from '../../lib/api'
@@ -163,14 +163,28 @@ describe('waiting for the answer', () => {
 describe('AnyDoc mark beside the answer', () => {
   const mark = (c: HTMLElement) => c.querySelector('svg.ad-mark')!
 
-  it('thinks before text, streams with text, rests when done', () => {
+  it('thinks before text, streams with text, rests when done', async () => {
     const { container, rerender } = render(<AssistantMessage id="m" status="streaming" segments={[]} live />)
     expect(mark(container).getAttribute('data-state')).toBe('thinking')
     expect(mark(container).hasAttribute('data-enter')).toBe(true)
     rerender(<AssistantMessage id="m" status="streaming" segments={[{ text: 'Q3 revenue', citations: [] }]} live />)
     expect(mark(container).getAttribute('data-state')).toBe('streaming')
     rerender(<AssistantMessage id="m" status="answered" segments={[{ text: 'Q3 revenue.', citations: [] }]} live />)
-    expect(mark(container).getAttribute('data-state')).toBe('idle')
+    // The mark rests once the text on screen has caught up with the text received.
+    await waitFor(() => expect(mark(container).getAttribute('data-state')).toBe('idle'), { timeout: 4000 })
+    expect(container.querySelector('article')).toHaveTextContent('Q3 revenue.')
+  })
+
+  it('reveals streamed text smoothly: a burst is not painted at once, citations wait for their segment', async () => {
+    const burst = 'Revenue grew to 4.2 million in the third quarter, driven by new contracts.'
+    const cite = { block_id: 'b1', quote: '4.2 million', page: 3, ref: 'page 3', location: { kind: 'pdf', regions: [] }, match: 'exact', score: 100, flags: [] } as unknown as Citation
+    const { container, rerender } = render(<AssistantMessage id="smooth" status="streaming" segments={[]} live />)
+    rerender(<AssistantMessage id="smooth" status="streaming" segments={[{ text: burst, citations: [cite] }]} live />)
+    const shown = () => container.querySelector('article p')?.textContent ?? ''
+    expect(shown().length).toBeLessThan(burst.length) // not all at once
+    expect(container.querySelector('[aria-label^="Citation 1"]')).toBeNull()
+    await waitFor(() => expect(shown()).toContain(burst), { timeout: 4000 }) // animation frames are slow under load
+    await waitFor(() => expect(container.querySelector('[aria-label^="Citation 1"]')).not.toBeNull())
   })
 
   it('does not replay the arrival for saved answers', () => {

@@ -151,11 +151,13 @@ body {
   margin-left: 2px;
   vertical-align: -0.15em;
   background: var(--accent);
-  animation: ad-blink 1s steps(2) infinite;
+  border-radius: 1px;
+  /* A soft pulse, not a hard blink: the text itself is what moves. */
+  animation: ad-blink 1.1s ease-in-out infinite;
 }
 @keyframes ad-blink {
   50% {
-    opacity: 0;
+    opacity: 0.2;
   }
 }
 
