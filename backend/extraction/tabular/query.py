@@ -161,11 +161,13 @@ def _runs(rows: list[int]) -> list[list[int]]:
 
 @dataclass(frozen=True, slots=True)
 class Target:
-    """Where a computed block points: block id prefix, the format's locator, metadata copied into the block."""
+    """Where a computed block points: block id prefix, the format's locator, metadata copied into the block, and how
+    a listed row is named ("Row 12: ", or a JSON element's path)."""
 
     prefix: str
     locate: Locate
     meta: dict[str, Any] = field(default_factory=dict)
+    row_label: Callable[[int], str] = lambda n: f"Row {n}: "
 
 
 Row = tuple[int, list[str]]
@@ -464,7 +466,7 @@ class _Run:
             return
         self.content = header_line(self.table, self.segments, self.content)
         for n, r in shown:
-            self.content = add_line(self.content, self.segments, f"Row {n}: ", row_cells(n, r))
+            self.content = add_line(self.content, self.segments, self.target.row_label(n), row_cells(n, r))
 
     def grouped(
         self,

@@ -17,6 +17,9 @@ from backend.extraction.formats.csv.locate import label_csv, locate_csv
 from backend.extraction.formats.csv.query import CSV_QUERIES
 from backend.extraction.formats.docx.handler import DocxHandler
 from backend.extraction.formats.docx.locate import label_docx, locate_docx
+from backend.extraction.formats.json.handler import JSON, JSONL
+from backend.extraction.formats.json.locate import label_json, locate_json
+from backend.extraction.formats.json.query import JSON_QUERIES, JSONL_QUERIES
 from backend.extraction.formats.pdf.handler import PdfHandler
 from backend.extraction.formats.pdf.locate import label_pdf, locate_pdf
 from backend.extraction.formats.text.handler import MARKDOWN, TXT
@@ -52,6 +55,10 @@ class QueryTool(Protocol):
     plan_schema: type[BaseModel]
     plan_system: str
 
+    def wanted(self, meta: dict[str, Any]) -> bool:
+        """Whether this document has anything to compute over (a JSON file may hold no arrays of objects)."""
+        ...
+
     def plan_prompt(self, meta: dict[str, Any], question: str, history: list[tuple[str, str]]) -> str:
         """Schema of the document (from extraction metadata, no file read) + the question, for the planning call."""
         ...
@@ -61,8 +68,22 @@ class QueryTool(Protocol):
         ...
 
 
-HANDLERS: tuple[FormatHandler, ...] = (PdfHandler(), TXT, MARKDOWN, DocxHandler(), CsvHandler(), XlsxHandler())
-_QUERY_TOOLS: dict[str, QueryTool] = {"csv": CSV_QUERIES, "xlsx": XLSX_QUERIES}
+HANDLERS: tuple[FormatHandler, ...] = (
+    PdfHandler(),
+    TXT,
+    MARKDOWN,
+    DocxHandler(),
+    CsvHandler(),
+    XlsxHandler(),
+    JSON,
+    JSONL,
+)
+_QUERY_TOOLS: dict[str, QueryTool] = {
+    "csv": CSV_QUERIES,
+    "xlsx": XLSX_QUERIES,
+    "json": JSON_QUERIES,
+    "jsonl": JSONL_QUERIES,
+}
 
 
 def supported() -> str:
@@ -96,6 +117,7 @@ _LOCATORS: dict[str, Locator] = {
     "docx": locate_docx,
     "csv": locate_csv,
     "xlsx": locate_xlsx,
+    "json": locate_json,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -103,6 +125,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "docx": label_docx,
     "csv": label_csv,
     "xlsx": label_xlsx,
+    "json": label_json,
 }
 
 

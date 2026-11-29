@@ -512,6 +512,8 @@ async def test_formats_endpoint(client: Any) -> None:
         ("docx", [".docx"]),
         ("csv", [".csv", ".tsv"]),
         ("xlsx", [".xlsx"]),
+        ("json", [".json", ".jsonc"]),
+        ("jsonl", [".jsonl", ".ndjson"]),
     ]
 
 
@@ -892,3 +894,54 @@ async def test_admin_delete_refuses_a_document_still_processing(client: Any, mon
     doc = await _upload(client, sample_report())
     r = await client.delete(f"/api/admin/documents/{doc['id']}", headers={"X-Admin-Token": "s3cret"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "still_processing"
+
+
+async def _ready(client: Any, data: bytes, name: str, fmt: str) -> dict[str, Any]:
+    doc = await _upload(client, data, name)
+    assert doc["format"] == fmt
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "ready", doc
+    return {**doc, "sid": await _session(client, doc["id"])}
+
+
+async def test_json_upload_ingest_ask_cites_computed_result(client: Any) -> None:
+    from backend.tests.jsongen import sample_store
+
+    data = sample_store()
+    doc = await _ready(client, data, "store.json", "json")
+    assert doc["page_count"] is None and doc["extent"] == "83 lines"
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"].startswith("application/json") and r.content == data
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the total stock of Tents?"}
+    )
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("jsonq:") and cite["location"]["kind"] == "json"
+    assert cite["ref"].startswith("$.products[") and cite["location"]["regions"][0]["keys"] == ["category", "stock"]
+    assert events[-1][1]["usage"]["computed"]["queries"] == 1
+
+
+async def test_json_config_without_arrays_skips_planning(client: Any) -> None:
+    data = b'{\n  // app settings\n  "theme": {"mode": "dark", "accent": "teal"},\n  "retries": 3,\n}\n'
+    doc = await _ready(client, data, "settings.jsonc", "json")
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Which accent colour (teal?)"})
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("json:") and cite["ref"].startswith("$.theme")
+    assert "computed" not in events[-1][1]["usage"]  # no arrays of objects: no planning call
+
+
+async def test_jsonl_upload_and_malformed_json(client: Any) -> None:
+    lines = b"".join(b'{"id": %d, "ms": %d}\n' % (i, i * 10) for i in range(5))
+    doc = await _ready(client, lines, "log.jsonl", "jsonl")
+    assert doc["extent"] == "5 records"
+    doc = await _upload(client, b'{"a": [1, 2,, 3]}', "broken.json")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "malformed_json"
+    assert "line 1, column 13" in doc["error"]["message"]
+    r = await client.post("/api/documents", params={"filename": "photo.json"}, content=b"\x89PNG\r\n\x1a\n\x00\x00")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "type_mismatch"

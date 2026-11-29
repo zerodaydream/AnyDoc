@@ -476,3 +476,33 @@ model). Generated workbook, 20k rows × 5 columns, 20k formulas without saved re
 extraction 13.1 s, one table query 8.0 s, peak RSS 744 MB, renditions 1.6 MB. **Not verified:** real Excel/Sheets/
 LibreOffice files (all fixtures generated), strict-OOXML files, live-model planning over several sheets, our results
 against Excel's on a shared corpus.
+
+## D15. JSON and JSON Lines (M7) — added 2026-11-29
+
+**Problem.** Read JSON exactly (including JSONC and JSON Lines, owner decision 2026-11-29), cite single values by
+JSONPath and exact span, answer aggregate questions over arrays of records, show a tree people can read.
+
+**Parsing: our own span-tracking parser on the stdlib, no new dependency.** Citations need each value's exact
+offsets in the file; stdlib `json.loads` returns values only, no positions. Not chosen: `orjson` (already in the
+lock as a transitive dependency; fast, but values only, no spans, no comments); `ijson` (streaming events, no
+character offsets; adds a dependency); `json5`/`commentjson`-style parsers (accept far more than JSONC: unquoted keys,
+single quotes, hex numbers — not what the owner asked for). Ours: an iterative recursive-descent loop (depth cap 256,
+2 M node cap) that hands strings to the stdlib's C `json.decoder.scanstring` (verified present in CPython 3.13.5; not
+listed in typeshed, so it is typed locally). Mirrored in TypeScript for the viewer; parity test over 8 fixtures (comments,
+trailing commas, `\u` escapes, an astral emoji for code-point vs UTF-16 offsets, duplicate keys, deep nesting, a root
+scalar, BOM + CRLF, mixed JSON Lines) compares every node's path, kind, span, parent and key.
+
+**Queries: the existing declarative table plan (D12), over arrays of 2+ objects.** No JSONPath/JMESPath query
+language from the model: a filter expression is executable syntax that would need its own sandboxing, and the table
+plan already covers filter / group / aggregate / top-N. Each query names its array by path.
+
+**Viewer: hand-written virtualised tree + the TXT viewer for Raw; no new frontend dependency.** Not chosen:
+`react-json-view` / `@uiw/react-json-view` style components (render every node, no virtualisation for large files,
+and highlight by path rather than by the backend's spans). Lazy chunk 15.9 KB / 6.4 KB gzip (`vite build`).
+
+**Measured / verified (Apple M2, CPU).** Backend 46 JSON tests + 3 API tests; frontend 20 JSON tests; e2e
+`frontend/web/e2e/json-smoke.mjs` green in Brave on an isolated stack (fake model), CSV/XLSX smokes still green.
+Generated 1.8 MB files: `.json` with 15k records → extraction 0.63 s in process (1.2 s in the sandbox incl. spawn),
+one grouped query 0.48 s, peak RSS 153 MB; `.jsonl` with 20k records → 1.09 s, query 0.92 s, peak RSS 222 MB. Files
+are capped by `MAX_TEXT_CHARS` (2 M chars). **Not verified:** real-world exports (API dumps, logs, configs from
+other tools), live-model planning quality (no eval run against Gemini/Groq yet).

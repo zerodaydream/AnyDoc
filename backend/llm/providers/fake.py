@@ -30,7 +30,8 @@ _COMPUTE = (
 
 def _table_plan(prompt: str) -> dict[str, Any]:
     """A table query plan from keywords: compute word + a number column named in the question + one example value.
-    With several tables (a workbook's sheets), the first table that has the column, named by its sheet."""
+    With several tables (a workbook's sheets, a JSON file's arrays), the first table that has the column, named by its
+    sheet or path."""
     q = _QUESTION.search(prompt)
     question = (q.group(1) if q else "").lower()
     compute = next((op for word, op in _COMPUTE if word in question), None)
@@ -49,6 +50,8 @@ def _table_plan(prompt: str) -> dict[str, Any]:
         query: dict[str, Any] = {"compute": compute, "column": column, "where": where}
         if sheet := re.search(r'sheet="([^"]*)"', table[1]):
             query["sheet"] = unescape(sheet.group(1))
+        if path := re.search(r'path="([^"]*)"', table[1]):  # a JSON array of objects
+            query["table"] = unescape(path.group(1))
         return {"queries": [query]}
     return {"queries": []}
 
@@ -77,7 +80,7 @@ class FakeProvider:
                 }
             yield ("text", json.dumps(web))
             return
-        if schema.__name__ in ("TablePlan", "WorkbookPlan"):
+        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan"):
             raw = json.dumps(_table_plan(prompt))
             usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
             yield ("text", raw)

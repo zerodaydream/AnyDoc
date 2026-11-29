@@ -13,6 +13,40 @@ Read this first every session. Update it last.
 - **M6 — XLSX: built and tested, committed on `feature/m6-xlsx` (branched from m5); live-model eval baseline still
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
+- **M7 — JSON / JSON Lines: built and tested on `feature/m7-json` (branched from m6), uncommitted; live-model eval
+  baseline still to run.** Owner decisions (2026-11-29): JSON Lines included; comments and trailing commas accepted
+  (labelled JSONC); viewer opens as a tree, Raw as a toggle, "make the viewer understand everything clearly".
+
+## M7 — JSON / JSON Lines (2026-11-29, ADR-0008, evidence D15)
+- Format module `backend/extraction/formats/json/`: `parse.py` (own iterative parser, exact spans, stdlib C
+  `scanstring`; JSONC tolerated, JSON Lines as a virtual root array), `extractor.py` (arrays of 2+ objects → tables via
+  `extraction/tabular`, rows `$.orders[4]: …`; everything else path-value lines; long nested cells → `{12 keys}` + own
+  lines), `locate.py`, `query.py` (`JsonPlan`: each query names its array path), `handler.py` (`json`: .json/.jsonc,
+  `jsonl`: .jsonl/.ndjson). No new dependency.
+- `JsonLocation{regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}`; label = JSONPath;
+  computed runs are slice paths `$.products[3:51]['category','stock']`.
+- Shared changes (format-free): tabular `Target.row_label`; `QueryTool.wanted(meta)` + one engine line, so a JSON with
+  no arrays of objects skips the planning call; fake provider plans `JsonPlan`; check_gold handles JSON.
+- Viewer `viewers/json/`: TS mirror parser (parity fixture), virtualised tree (line numbers, names/indices, typed
+  values, sizes, "N records" + table icon, previews), selected-value bar (path, type, full value, syntax, expand/collapse
+  all), Raw = TXT viewer. Regions matched to nodes by span; citations expand branches, wash exact values, pin, carry to
+  Raw. Keyboard: arrows, Enter. Fixed in shared chrome: the "1 of 12" evidence pager no longer wraps.
+- Eval: `eval/datasets/kestrel_json_synthetic.jsonl` (12 answerable + 2 unanswerable) on a generated fictional shop
+  export (`backend/tests/jsongen.py`, JSONC). check_gold ok. **Not run against Gemini/Groq yet.**
+- Tests: backend 415 (46 JSON + 3 API), frontend 149 (20 JSON). E2E `frontend/web/e2e/json-smoke.mjs` green in Brave
+  on an isolated stack (DB anydoc_e2e, ports 8001/5174, fake model, `ANYDOC_ENV_FILE= ANYDOC_CONFIG_FILE=` — without
+  these the `.env` key wins); CSV + XLSX smokes still green. Dark, light, find, zoom, mobile screenshots reviewed.
+- Measured (M2 CPU, generated 1.8 MB): 15k-record .json extract 0.63 s, grouped query 0.48 s, 153 MB; 20k-record
+  .jsonl 1.09 s, 0.92 s, 222 MB.
+
+### M7 known limitations
+- Not tested on real-world JSON (API dumps, logs, configs). Needs owner samples.
+- Arrays nested in records (orders[*].items) are separate small tables; no flattening or joins across arrays.
+- Null and missing members are both empty cells in tables (lines still show `null`); duplicate keys: table keeps last.
+- Strings in path-value lines have whitespace runs collapsed (quote matching normalises whitespace anyway).
+- Raw view has no syntax colouring. Toolbar can clip the Tree/Raw toggle when the find box is open on narrow panels.
+- Pre-existing, not from M7: `npx tsc -b` fails at HEAD in `features/chat/AssistantMessage.tsx` and `ChatPanel.tsx`
+  (`findLast` needs lib es2023; a stale `complete` property). `vite build` itself succeeds.
 
 ## New question opens at the top (2026-11-29, owner request)
 - On send, the conversation smooth-scrolls so the new question sits at the top of the panel (24 px); earlier turns
@@ -390,6 +424,6 @@ Read this first every session. Update it last.
 1. Run the TXT/MD baselines against Gemini:
    `uv run python -m eval.runners.run_eval eval/datasets/apache_txt_synthetic.jsonl` and `…/zustand_md_synthetic.jsonl`,
    and re-run `attention_synthetic.jsonl` for PDF regressions (prompt now says `location=` instead of `page=`).
-2. Run the CSV and XLSX baselines: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`
-   and `…/fernleaf_xlsx_synthetic.jsonl`; try real CSV exports and Excel workbooks. 3. Owner review of M1 + M3–M6.
-   4. M2 once evaluation documents arrive. 5. M7 JSON.
+2. Run the CSV, XLSX and JSON baselines: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`,
+   `…/fernleaf_xlsx_synthetic.jsonl`, `…/kestrel_json_synthetic.jsonl`; try real exports. 3. Owner review of M1 + M3–M7.
+   4. M2 once evaluation documents arrive. 5. M8 XML.

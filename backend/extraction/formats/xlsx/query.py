@@ -63,6 +63,9 @@ class XlsxQueryTool:
     plan_schema: type[BaseModel] = WorkbookPlan
     plan_system: str = plan_system(SHEETS)
 
+    def wanted(self, meta: dict[str, Any]) -> bool:
+        return True
+
     def plan_prompt(self, meta: dict[str, Any], question: str, history: list[tuple[str, str]]) -> str:
         schema: list[str] = []
         for s in meta.get("sheets") or []:

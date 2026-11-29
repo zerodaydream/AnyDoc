@@ -2,7 +2,7 @@
 
 Open a document, ask it questions, and click any answer to see the exact evidence highlighted in the original file.
 
-**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV) and M6 (XLSX) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`. See `PROGRESS.md`.
+**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX) and M7 (JSON) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`. See `PROGRESS.md`.
 
 ## Run locally (default: Postgres in Docker, API + worker native)
 

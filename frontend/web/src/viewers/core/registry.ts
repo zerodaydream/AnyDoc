@@ -2,6 +2,7 @@ import { lazy } from 'react'
 import type { ViewerAdapter } from './contract'
 
 const TextViewer = lazy(() => import('../text/TextViewer'))
+const JsonViewer = lazy(() => import('../json/JsonViewer'))
 
 // Keyed by the backend's validated `format`, never the file extension. New format = one line here.
 export const adapters: Partial<Record<string, ViewerAdapter>> = {
@@ -11,4 +12,6 @@ export const adapters: Partial<Record<string, ViewerAdapter>> = {
   docx: lazy(() => import('../docx/DocxViewer')),
   csv: lazy(() => import('../csv/CsvViewer')),
   xlsx: lazy(() => import('../xlsx/XlsxViewer')),
+  json: JsonViewer,
+  jsonl: JsonViewer,
 }

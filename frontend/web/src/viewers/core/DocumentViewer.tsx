@@ -113,11 +113,11 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
         ) : null}
 
         {regions > 1 && (
-          <div className="ml-2 flex items-center rounded-md border border-line text-[13px]" aria-label="Evidence locations">
+          <div className="ml-2 flex shrink-0 items-center rounded-md border border-line text-[13px]" aria-label="Evidence locations">
             <button className={btn} onClick={() => stepRegion(-1)} aria-label="Previous evidence location">
               <ChevronLeft size={15} />
             </button>
-            <span className="tabular-nums text-fg">
+            <span className="whitespace-nowrap tabular-nums text-fg">
               {region + 1} of {regions}
             </span>
             <button className={btn} onClick={() => stepRegion(1)} aria-label="Next evidence location">

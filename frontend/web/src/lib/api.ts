@@ -41,7 +41,11 @@ export type XlsxLocation = {
   columns?: string[]
   truncated?: boolean
 }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation
+/** A JSON value or a run of array elements: code-point span + lines, as in TextRegion. `path` is a JSONPath for
+ * people; `keys`: only these members of each element in the run (empty = whole values). */
+export type JsonRegion = TextRegion & { path: string; keys?: string[] }
+export type JsonLocation = { kind: 'json'; regions: JsonRegion[]; nodes: number; truncated?: boolean }
+export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {

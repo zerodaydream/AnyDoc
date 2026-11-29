@@ -21,6 +21,9 @@ class CsvQueryTool:
     plan_schema: type[BaseModel] = TablePlan
     plan_system: str = plan_system("ONE table from a CSV file. ")
 
+    def wanted(self, meta: dict[str, Any]) -> bool:
+        return True
+
     def plan_prompt(self, meta: dict[str, Any], question: str, history: list[tuple[str, str]]) -> str:
         return plan_prompt(table_schema(meta), question, history)
 

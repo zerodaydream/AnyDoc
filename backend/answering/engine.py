@@ -255,7 +255,7 @@ async def answer_stream(
             tool = query_tool(version.detected_format)
             computed = (
                 await computed_blocks(llm, tool, version, question, history, usage, model or llm.model_id, thinking)
-                if tool
+                if tool and tool.wanted(version.meta or {})
                 else []
             )
             # Model sees b0, b1, ...: it truncated long ids like pdf:8:7:38b2d058 in live tests.

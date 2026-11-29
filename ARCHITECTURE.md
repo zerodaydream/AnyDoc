@@ -118,6 +118,7 @@ class Block(BaseModel):
 - `DocxLocation{kind:"docx", regions:[{para, char_start, char_end}], paragraph_start/end | table, row_start/end}` — `para` is the paragraph's index in the order the viewer (docx-preview) renders them; offsets are code points into its text (ADR-0005)
 - `CsvLocation{kind:"csv", regions:[{row_start, row_end, col_start, col_end}], rows, columns, truncated}` — rows are file records from 1 (header = row 1), columns from 0; a computed result covers the cells it read (ADR-0006)
 - `XlsxLocation{kind:"xlsx", sheet, sheet_name, regions:[CellRegion], rows, columns, truncated}` — one worksheet's cells, rows and columns as the spreadsheet numbers them; labelled `Summary!A6:B6` (ADR-0007)
+- `JsonLocation{kind:"json", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — JSON / JSON Lines values by JSONPath and exact code-point span; a computed run is a slice path with the member names read in `keys` (ADR-0008)
 - later: `JsonLocation{pointer/jsonpath}`, `XmlLocation{xpath}`, `SlideLocation{slide, element, rects}`, `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
@@ -147,7 +148,7 @@ worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings �
 1. **Router.** If the whole document's IR ≤ `FULL_CONTEXT_TOKEN_BUDGET` (default 120k tokens, config), send all blocks labelled by `block_id`. Otherwise retrieve.
 2. **Hybrid retrieval.** Postgres FTS (`websearch_to_tsquery`, `ts_rank_cd`) + pgvector cosine (HNSW) over local embeddings (document text is not sent anywhere for indexing; only blocks used for an answer go to Gemini) → reciprocal rank fusion (k=60) → top-k chunks → expand to their blocks + neighbours.
 3. **Exact-match boost** for numbers, dates and quoted strings in the question (FTS phrase query).
-4. **Table queries (CSV ADR-0006, XLSX ADR-0007).** Formats with a `QueryTool` get one planning call (schema + question → declarative `TablePlan`; for workbooks each query names its sheet), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by AnyDoc") that cite the cells read. Failure degrades to row blocks only.
+4. **Table queries (CSV ADR-0006, XLSX ADR-0007, JSON ADR-0008).** Formats with a `QueryTool` get one planning call when `wanted(meta)` (schema + question → declarative `TablePlan`; for workbooks each query names its sheet, for JSON its array path), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by AnyDoc") that cite the cells read. Failure degrades to row blocks only.
 5. Reranker, contextual enrichment, query decomposition, hierarchical summaries: **not in M1**. Each is added in M2 only if it wins on the eval set.
 
 ## 8. Citation and grounding protocol

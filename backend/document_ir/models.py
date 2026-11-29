@@ -81,9 +81,28 @@ class XlsxLocation(BaseModel):
     truncated: bool = False
 
 
+class JsonRegion(BaseModel):
+    # One value of a JSON / JSON Lines file, or a run of array elements. Offsets are code points into the decoded,
+    # newline-normalised text (decoded as TXT is), lines 1-based inclusive. `path` is a JSONPath (RFC 9535):
+    # normalised for one value ("$.orders[3].total"), a slice for a run ("$.orders[3:51]").
+    path: str
+    char_start: int
+    char_end: int
+    line_start: int
+    line_end: int
+    keys: list[str] = []  # a run of objects: only these members of each element; empty = whole elements
+
+
+class JsonLocation(BaseModel):
+    kind: Literal["json"] = "json"
+    regions: list[JsonRegion]
+    nodes: int  # values covered (elements x keys for runs)
+    truncated: bool = False
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
-    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation, Field(discriminator="kind")
+    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation, Field(discriminator="kind")
 ]
 
 BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]
