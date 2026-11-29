@@ -53,7 +53,7 @@ def _table_plan(prompt: str) -> dict[str, Any]:
         query: dict[str, Any] = {"compute": compute, "column": column, "where": where}
         if sheet := re.search(r'sheet="([^"]*)"', table[1]):
             query["sheet"] = unescape(sheet.group(1))
-        if path := re.search(r'path="([^"]*)"', table[1]):  # a JSON array of objects
+        if path := re.search(r'path="([^"]*)"', table[1]):  # a JSON array of objects or an XML element group
             query["table"] = unescape(path.group(1))
         return {"queries": [query]}
     return {"queries": []}
@@ -97,7 +97,7 @@ class FakeProvider:
                 }
             yield ("text", json.dumps(web))
             return
-        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan", "IntentOut"):
+        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan", "XmlPlan", "IntentOut"):
             raw = json.dumps(_intent(prompt) if schema.__name__ == "IntentOut" else _table_plan(prompt))
             usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
             yield ("text", raw)

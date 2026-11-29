@@ -1,4 +1,5 @@
 """Format registry. Adding a format = one new handler module + one entry in HANDLERS (and its kind below).
+ENABLED_FEATURES in config.json turns uploads of a format off by its name; unlisted formats stay on.
 
 Tabular formats may also register a QueryTool: the answer engine then lets the model plan exact computations over
 the whole file before answering (ADR-0006). The engine knows only this protocol, never the format.
@@ -10,6 +11,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
+from backend.core.config import get_settings
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.formats.csv.handler import CsvHandler
@@ -27,6 +29,9 @@ from backend.extraction.formats.text.locate import label_text, locate_text
 from backend.extraction.formats.xlsx.handler import XlsxHandler
 from backend.extraction.formats.xlsx.locate import label_xlsx, locate_xlsx
 from backend.extraction.formats.xlsx.query import XLSX_QUERIES
+from backend.extraction.formats.xml.handler import XmlHandler
+from backend.extraction.formats.xml.locate import label_xml, locate_xml
+from backend.extraction.formats.xml.query import XML_QUERIES
 
 
 class FormatHandler(Protocol):
@@ -77,24 +82,45 @@ HANDLERS: tuple[FormatHandler, ...] = (
     XlsxHandler(),
     JSON,
     JSONL,
+    XmlHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
     "csv": CSV_QUERIES,
     "xlsx": XLSX_QUERIES,
     "json": JSON_QUERIES,
     "jsonl": JSONL_QUERIES,
+    "xml": XML_QUERIES,
 }
 
 
+def enabled_handlers() -> tuple[FormatHandler, ...]:
+    """Formats that may be uploaded now. Documents already stored keep working when their format is turned off."""
+    flags = get_settings().enabled_features
+    return tuple(h for h in HANDLERS if flags.get(h.name, True))
+
+
+def unknown_features() -> list[str]:
+    """ENABLED_FEATURES keys that name no format (a typo would otherwise be ignored silently)."""
+    names = {h.name for h in HANDLERS}
+    return sorted(k for k in get_settings().enabled_features if k not in names)
+
+
 def supported() -> str:
-    return ", ".join(h.label for h in HANDLERS[:-1]) + f" or {HANDLERS[-1].label}"
+    on = enabled_handlers()
+    if not on:
+        return "nothing: every format is turned off on this server"
+    return on[0].label if len(on) == 1 else ", ".join(h.label for h in on[:-1]) + f" or {on[-1].label}"
 
 
 def detect(filename: str, head: bytes) -> FormatHandler:
-    """Extension and magic bytes must agree. The parse test happens in extract()."""
+    """Extension and magic bytes must agree, and the format must be enabled. The parse test happens in extract()."""
     ext = Path(filename).suffix.lower()
+    on = {h.name for h in enabled_handlers()}
     for h in HANDLERS:
         if ext in h.extensions:
+            if h.name not in on:
+                msg = f"{h.label} uploads are turned off on this server. Upload {supported()}."
+                raise InvalidFile("format_disabled", msg)
             if not h.sniff(head):
                 raise InvalidFile("type_mismatch", f"This file is named {ext}, but its contents aren't {h.label}.")
             return h
@@ -118,6 +144,7 @@ _LOCATORS: dict[str, Locator] = {
     "csv": locate_csv,
     "xlsx": locate_xlsx,
     "json": locate_json,
+    "xml": locate_xml,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -126,6 +153,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "csv": label_csv,
     "xlsx": label_xlsx,
     "json": label_json,
+    "xml": label_xml,
 }
 
 

@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     parse_memory_mb: int = 1024
     query_timeout_s: int = 30  # one table query plan (CSV), run in the parsing sandbox
     worker_concurrency: int = 2
+    enabled_features: dict[str, bool] = {}
 
     llm_provider: str = "gemini"  # default picker tab: gemini | groq; "fake" forces the offline model
     gemini_api_key: str = ""

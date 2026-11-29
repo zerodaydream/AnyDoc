@@ -126,9 +126,9 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
           </div>
         )}
 
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="ml-auto flex min-w-0 items-center gap-0.5">
           <form
-            className="mr-1 hidden h-8 items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent/70 sm:flex"
+            className="mr-1 hidden h-8 min-w-0 items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent/70 sm:flex"
             role="search"
             onSubmit={(e) => {
               e.preventDefault()
@@ -147,7 +147,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               }}
               placeholder="Find"
               aria-label="Find in document"
-              className="h-full w-28 bg-transparent px-2 text-[13px] text-fg outline-none placeholder:text-muted lg:w-40"
+              className="h-full w-28 min-w-10 shrink bg-transparent px-2 text-[13px] text-fg outline-none placeholder:text-muted lg:w-40"
             />
             {query && (
               <>
@@ -163,15 +163,15 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
           <button className={btn} onClick={() => handle.current?.zoom('out')} aria-label="Zoom out">
             <Minus size={15} />
           </button>
-          <span className="w-11 text-center text-[13px] tabular-nums text-muted">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
+          <span className="hidden w-11 text-center text-[13px] tabular-nums text-muted sm:inline">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
           <button className={btn} onClick={() => handle.current?.zoom('in')} aria-label="Zoom in">
             <Plus size={15} />
           </button>
-          <button className={btn} onClick={() => handle.current?.zoom('fit-width')} aria-label="Fit to width" title="Fit to width">
+          <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} aria-label="Fit to width" title="Fit to width">
             <Maximize2 size={14} />
           </button>
           {state.modes && (
-            <div role="radiogroup" aria-label="View" className="ml-2 flex h-8 items-center gap-0.5 rounded-lg p-0.5 text-[13px]">
+            <div role="radiogroup" aria-label="View" className="ml-2 flex h-8 shrink-0 items-center gap-0.5 rounded-lg p-0.5 text-[13px]">
               {state.modes.map((m) => (
                 <button
                   key={m.id}

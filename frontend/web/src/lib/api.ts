@@ -45,7 +45,11 @@ export type XlsxLocation = {
  * people; `keys`: only these members of each element in the run (empty = whole values). */
 export type JsonRegion = TextRegion & { path: string; keys?: string[] }
 export type JsonLocation = { kind: 'json'; regions: JsonRegion[]; nodes: number; truncated?: boolean }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation
+/** An XML element, attribute or text, or a run of same-name elements: code-point span + lines. `path` is an XPath for
+ * people; `keys`: only these children / attributes ("@id") of each element in the run. */
+export type XmlRegion = TextRegion & { path: string; keys?: string[] }
+export type XmlLocation = { kind: 'xml'; regions: XmlRegion[]; nodes: number; truncated?: boolean }
+export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {

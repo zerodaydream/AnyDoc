@@ -126,6 +126,18 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   background; hidden sheets are italic with an eye-off glyph; a clay dot marks sheets holding evidence.
 - Citations open their sheet; wash, pin and stepper behave as in CSV. Find searches every sheet (current sheet first).
 
+## XML viewer (M8)
+- Three views in the toolbar toggle: **Tree**, **Reading**, **Raw**. Prose-heavy files (prose share ≥ 0.5) open in
+  Reading; data files open in Tree; only a chosen Raw is remembered.
+- Tree = the JSON tree's rows and bar. A row reads like the tag: muted `<` `>`, the name in medium weight, attributes as
+  chips (`name` muted, `"value"` in `--accent-strong`), then the text in the interface face. Repeated records carry
+  the table pill ("48 records"). Clicking a chip selects the attribute; the bar shows its XPath.
+- Reading = the Markdown page (serif 16/1.7, 860 px). Headings from title/head elements, paragraphs with inline
+  emphasis/strong/code/link, short fields as a muted mono label + value. Cited paragraphs get the Markdown wash and a
+  pin in the left margin.
+- Toolbar: the view toggle never shrinks, and the Find box gives up width first. Below `sm`, the zoom percentage and
+  fit-width are hidden so three modes fit at 390 px.
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.

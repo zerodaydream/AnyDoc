@@ -2,7 +2,7 @@
 
 Open a document, ask it questions, and click any answer to see the exact evidence highlighted in the original file.
 
-**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX) and M7 (JSON) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`. See `PROGRESS.md`.
+**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX), M7 (JSON) and M8 (XML) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`, XML (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`). See `PROGRESS.md`.
 
 ## Run locally (default: Postgres in Docker, API + worker native)
 
@@ -23,7 +23,8 @@ cd frontend/web && npm install && npm run dev   # http://localhost:5173
 Configuration: secrets and machine-specific values (`GEMINI_API_KEY`, `GROQ_API_KEY`, `LANGSMITH_API_KEY`, `DATABASE_URL`, …) go in
 `.env`; product settings live in `backend/config.json`. That includes `MODELS_ENABLED` (model →
 `"low,medium*,high"`, where `*` marks the default thinking level), `LLM_ANSWER_MODEL` (the default model),
-`WEB_SEARCH_ENABLED`, limits, and tracing on/off. A key set in `.env` or the environment overrides `config.json`.
+`WEB_SEARCH_ENABLED`, limits, tracing on/off, and `ENABLED_FEATURES` (uploads per format by name, e.g.
+`"xml": false`; unlisted formats stay on, stored documents keep working). A key set in `.env` or the environment overrides `config.json`.
 Restart the API and worker after editing.
 
 Groq: set `GROQ_API_KEY` in `.env` and the model picker gets a Groq tab next to Gemini (`LLM_PROVIDER=groq` makes it

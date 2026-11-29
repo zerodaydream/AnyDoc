@@ -1,6 +1,6 @@
 """Check a line- or paragraph-located dataset: every gold answer must appear inside its gold lines (text) or
 gold paragraphs (DOCX, by rendered paragraph index). CSV and XLSX: each case's reference `gold_plan` is run through
-the query engine and the gold answer must appear in its result, cited inside the gold rows. JSON: cases with a
+the query engine and the gold answer must appear in its result, cited inside the gold rows. JSON and XML: cases with a
 `gold_plan` are checked that way (inside the gold lines), the others by their gold lines.
 
 Usage: uv run python -m eval.runners.check_gold eval/datasets/<name>.jsonl
@@ -25,7 +25,8 @@ def main() -> None:
         units, key, base = _paragraph_texts(path.read_bytes()), "gold_paras", 0
     else:
         units, key, base = path.read_text(encoding="utf-8").split("\n"), "gold_lines", 1
-    bad = _check_table(dataset, path, "json", only_planned=True) if meta.get("format") == "json" else 0
+    fmt = meta.get("format")
+    bad = _check_table(dataset, path, fmt, only_planned=True) if fmt in ("json", "xml") else 0
     for line in dataset.read_text().splitlines():
         case = json.loads(line)
         if not case["answerable"] or "gold_plan" in case:

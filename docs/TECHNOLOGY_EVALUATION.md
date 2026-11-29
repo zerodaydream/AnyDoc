@@ -511,3 +511,34 @@ Generated 1.8 MB files: `.json` with 15k records → extraction 0.63 s in proces
 one grouped query 0.48 s, peak RSS 153 MB; `.jsonl` with 20k records → 1.09 s, query 0.92 s, peak RSS 222 MB. Files
 are capped by `MAX_TEXT_CHARS` (2 M chars). **Not verified:** real-world exports (API dumps, logs, configs from
 other tools), live-model planning quality (no eval run against Gemini/Groq yet).
+
+## D16. XML (M8) — added 2026-11-30
+
+**Problem.** Read generic XML exactly (owner list: `.xml .xsd .xsl .rss .atom .gpx .kml .plist`), refuse entity
+attacks, cite elements/attributes by XPath and exact span, answer aggregates over repeated records, and read prose
+XML comfortably (owner: Reading view, opened by default for prose).
+
+**Parsing: our own span-tracking parser on the stdlib, no new dependency.** Citations need each node's exact offsets.
+Not chosen: `xml.etree` / `xml.dom.minidom` (no end offsets; stdlib docs warn they are not secure against maliciously
+constructed data); `defusedxml` (PSF, safe wrappers over the same stdlib parsers, still no spans; adds a dependency);
+`lxml` (BSD, has `sourceline` but no character offsets, plus a large native wheel); stdlib `expat` directly
+(`CurrentByteIndex` gives start positions only; end tags would need re-scanning, and the browser needs a mirror anyway).
+Ours never resolves entities. A DOCTYPE is skipped, never fetched, and refused when it declares `<!ENTITY`, so
+billion-laughs, external-entity and parameter-entity inputs fail before any expansion (tested). Mirrored in
+TypeScript; parity test over 8 fixtures (references, CDATA, astral characters, mixed content with comments,
+namespaces, BOM + CRLF + DOCTYPE + PIs, an empty root, non-ASCII names). It compares each node's path, kind, span,
+parent, name, value, every element's reading text and the prose share.
+
+**Queries: the existing table plan (D12) over repeated record elements.** No XPath from the model, for the same reason
+as JSONPath in D15.
+
+**Viewer: hand-written virtualised tree + a Reading view on the Markdown page styles + the TXT viewer for Raw; no new
+frontend dependency.** Reading view uses CSS `content-visibility: auto` on paragraphs (not on cited ones, whose pin and
+wash sit outside the box) instead of virtualising variable-height text.
+
+**Measured / verified (Apple M2, CPU).** Backend 44 XML tests + 3 API tests (incl. the `ENABLED_FEATURES` flag);
+frontend 20 XML tests; e2e `frontend/web/e2e/xml-smoke.mjs` green in Brave on an isolated stack (fake model), JSON
+smoke still green. Generated 1.82 MB `.xml` with 15k records (2 attributes + 4 children each): extraction 2.12 s in
+process, one grouped sum 1.65 s, peak RSS 197 MB. Cost is spread over parsing (~0.8 s), table building and the
+shared column profiling; no single hot spot. **Not verified:** real-world XML (feeds, GPX/KML, plists, DocBook/TEI),
+non-UTF-8 files that rely on their `encoding=` declaration, live-model planning quality.
