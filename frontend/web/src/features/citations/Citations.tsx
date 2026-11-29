@@ -51,7 +51,7 @@ export function SourceQuote({ id, n, citation }: { id: string; n: number; citati
         {n}
       </span>
       <span className={`min-w-0 flex-1 border-l-2 pl-3 ${low ? 'border-warn/60' : 'border-accent/50'}`}>
-        <span className="line-clamp-2 font-serif text-[15px] italic leading-[23px] text-fg/90">{citation.quote}</span>
+        <span className="line-clamp-2 font-serif text-[14px] italic leading-[22px] text-fg/90">{citation.quote}</span>
         <span className="mt-0.5 block font-sans text-[12px] text-muted">
           {whereLabel(citation, true)}
           {citation.location.regions.length > 1 && `, ${citation.location.regions.length} places`}
