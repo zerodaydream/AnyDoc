@@ -14,6 +14,7 @@ _BLOCK = re.compile(r'<document_block id="([^"]+)"[^>]*>\n?(.*?)\n?</document_bl
 _QUESTION = re.compile(r"<question>\n?(.*?)\n?</question>", re.S)
 _WORD = re.compile(r"[^\W_]{3,}")
 _SOURCE = re.compile(r'<source n="(\d+)"[^>]*>\n?(.*?)\n?</source>', re.S)
+_TABLE = re.compile(r"<table([^>]*)>(.*?)</table>", re.S)
 _COLUMN = re.compile(r'<column name="([^"]*)" type="([^"]*)"[^>]*? examples="([^"]*)"/>')
 _COMPUTE = (
     ("total", "sum"),
@@ -28,22 +29,28 @@ _COMPUTE = (
 
 
 def _table_plan(prompt: str) -> dict[str, Any]:
-    """A table query plan from keywords: compute word + a number column named in the question + one example value."""
+    """A table query plan from keywords: compute word + a number column named in the question + one example value.
+    With several tables (a workbook's sheets), the first table that has the column, named by its sheet."""
     q = _QUESTION.search(prompt)
     question = (q.group(1) if q else "").lower()
-    cols = [(unescape(n), t, [unescape(e) for e in ex.split("; ") if e]) for n, t, ex in _COLUMN.findall(prompt)]
     compute = next((op for word, op in _COMPUTE if word in question), None)
-    column = next((n for n, t, _ in cols if t == "number" and n.lower() in question), "")
-    if compute is None or (compute != "count" and not column):
-        return {"queries": []}
-    where = [
-        {"column": n, "op": "equals", "value": e}
-        for n, t, ex in cols
-        if t == "text"
-        for e in ex
-        if e.lower() in question
-    ][:1]
-    return {"queries": [{"compute": compute, "column": column, "where": where}]}
+    for table in _TABLE.finditer(prompt):
+        cols = [(unescape(n), t, [unescape(e) for e in ex.split("; ") if e]) for n, t, ex in _COLUMN.findall(table[2])]
+        column = next((n for n, t, _ in cols if t == "number" and n.lower() in question), "")
+        if compute is None or (compute != "count" and not column):
+            continue
+        where = [
+            {"column": n, "op": "equals", "value": e}
+            for n, t, ex in cols
+            if t == "text"
+            for e in ex
+            if e.lower() in question
+        ][:1]
+        query: dict[str, Any] = {"compute": compute, "column": column, "where": where}
+        if sheet := re.search(r'sheet="([^"]*)"', table[1]):
+            query["sheet"] = unescape(sheet.group(1))
+        return {"queries": [query]}
+    return {"queries": []}
 
 
 class FakeProvider:
@@ -70,7 +77,7 @@ class FakeProvider:
                 }
             yield ("text", json.dumps(web))
             return
-        if schema.__name__ == "TablePlan":
+        if schema.__name__ in ("TablePlan", "WorkbookPlan"):
             raw = json.dumps(_table_plan(prompt))
             usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
             yield ("text", raw)

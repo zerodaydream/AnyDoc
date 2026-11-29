@@ -1,6 +1,6 @@
 """Check a line- or paragraph-located dataset: every gold answer must appear inside its gold lines (text) or
-gold paragraphs (DOCX, by rendered paragraph index). CSV: each case's reference `gold_plan` is run through the query
-engine and the gold answer must appear in its result, cited inside the gold rows.
+gold paragraphs (DOCX, by rendered paragraph index). CSV and XLSX: each case's reference `gold_plan` is run through
+the query engine and the gold answer must appear in its result, cited inside the gold rows.
 
 Usage: uv run python -m eval.runners.check_gold eval/datasets/<name>.jsonl
 """
@@ -16,8 +16,8 @@ def main() -> None:
     dataset = Path(sys.argv[1])
     meta = json.loads(dataset.with_suffix(".meta.json").read_text())
     path = fetch_document(meta["document"])
-    if meta.get("format") == "csv":
-        raise SystemExit(_check_csv(dataset, path))
+    if meta.get("format") in ("csv", "xlsx"):
+        raise SystemExit(_check_table(dataset, path, meta["format"]))
     if meta.get("format") == "docx":
         from backend.tests.docxgen import _paragraph_texts
 
@@ -38,9 +38,13 @@ def main() -> None:
     raise SystemExit(1 if bad else 0)
 
 
-def _check_csv(dataset: Path, path: Path) -> int:
+def _check_table(dataset: Path, path: Path, fmt: str) -> int:
     from backend.document_ir.models import ExtractLimits
-    from backend.extraction.formats.csv.query import run_plan
+    from backend.extraction.registry import query_tool
+
+    tool = query_tool(fmt)
+    assert tool is not None
+    run_plan = tool.run
     from eval.runners.run_eval import at_gold
 
     bad = 0

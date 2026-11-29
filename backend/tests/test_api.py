@@ -511,6 +511,7 @@ async def test_formats_endpoint(client: Any) -> None:
         ("markdown", [".md", ".markdown"]),
         ("docx", [".docx"]),
         ("csv", [".csv", ".tsv"]),
+        ("xlsx", [".xlsx"]),
     ]
 
 
@@ -637,6 +638,71 @@ async def test_malformed_csv_fails_gracefully(client: Any) -> None:
     doc = (await client.get(f"/api/documents/{doc['id']}")).json()
     assert doc["status"] == "failed" and doc["error"]["code"] == "malformed_csv"
     assert "never closed" in doc["error"]["message"]
+
+
+async def test_xlsx_upload_renditions_ask_cites_computed_formula_result(client: Any) -> None:
+    import gzip
+
+    from backend.tests.xlsxgen import sample_workbook
+
+    data = sample_workbook()
+    doc = await _upload(client, data, "fernleaf.xlsx")
+    assert doc["format"] == "xlsx"
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "ready" and doc["extent"] == "3 sheets, 72 rows"
+    assert doc["renditions_url"] == f"/api/documents/{doc['id']}/renditions"
+
+    r = await client.get(f"{doc['renditions_url']}/sheet-1.json")
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip"
+    sheet = json.loads(gzip.decompress(r.content)) if r.content[:2] == b"\x1f\x8b" else r.json()
+    assert sheet["name"] == "Summary" and "4:1" in sheet["computed"]
+    assert (await client.get(f"{doc['renditions_url']}/nope.json")).status_code == 404
+
+    sid = await _session(client, doc["id"])
+    r = await client.post(f"/api/sessions/{sid}/messages", json={"question": "What is the total Revenue for West?"})
+    events = _sse(r.text)
+    cites = [d["citation"] for k, d in events if k == "citation"]
+    assert cites and all(c["location"]["kind"] == "xlsx" for c in cites)
+    done = events[-1][1]
+    computed = done["usage"]["computed"]
+    assert done["status"] == "answered" and (computed["queries"], computed["results"]) == (1, 1)
+
+
+async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
+    from sqlalchemy import select
+
+    from backend.core.db import get_sessionmaker
+    from backend.core.models import DocumentVersion
+    from backend.storage.local import get_storage
+    from backend.tests.xlsxgen import XSheet, build
+
+    s = XSheet("S")
+    s.set("A1", "Name")
+    s.set("B1", "Value")
+    s.set("A2", "only this test")
+    s.set("B2", uuid.uuid4().int % 10_000)  # bytes (and renditions) no other test stores
+    doc = await _upload(client, build([s]), "erase.xlsx")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    sid = await _session(client, doc["id"])
+    async with get_sessionmaker()() as db:
+        meta = await db.scalar(select(DocumentVersion.meta).where(DocumentVersion.document_id == doc["id"]))
+    assert meta is not None
+    keys = list(meta["renditions"].values())
+    assert keys and all(get_storage().local_path(k).__enter__().exists() for k in keys)
+    r = await client.delete(f"/api/sessions/{sid}")
+    assert r.json() == {"document_deleted": True}
+    assert not any(get_storage().local_path(k).__enter__().exists() for k in keys)
+
+
+async def test_password_protected_xlsx_fails_gracefully(client: Any) -> None:
+    from backend.extraction.ooxml import CFB_MAGIC
+
+    doc = await _upload(client, CFB_MAGIC + b"\x00" * 1024, "locked.xlsx")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "encrypted"
+    assert "password" in doc["error"]["message"]
 
 
 async def test_stopped_answer_is_recorded_without_unverified_text(client: Any) -> None:

@@ -51,8 +51,8 @@ class Package:
             return False
         return True
 
-    def read(self, name: str) -> ET.Element | None:
-        """Parsed XML of one part, or None when the package doesn't have it."""
+    def raw(self, name: str) -> bytes | None:
+        """Checked bytes of one XML part (size, ratio, no DTD), or None when the package doesn't have it."""
         try:
             info = self.zf.getinfo(name)
         except KeyError:
@@ -72,8 +72,15 @@ class Package:
             raise InvalidFile(
                 "unsafe_file", f"This {self.noun} has XML declarations Office never writes; it was not opened."
             )
+        return data
+
+    def read(self, name: str) -> ET.Element | None:
+        """Parsed XML of one part, or None when the package doesn't have it."""
+        data = self.raw(name)
+        if data is None:
+            return None
         try:
-            return ET.fromstring(data)  # noqa: S314 - DTDs refused above; expat >= 2.4.1 also caps entity expansion
+            return ET.fromstring(data)  # noqa: S314 - DTDs refused by raw(); expat >= 2.4.1 also caps entity expansion
         except ET.ParseError:
             raise InvalidFile("parse_failed", f"This {self.noun} is damaged (its XML can't be read).") from None
 

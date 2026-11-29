@@ -99,6 +99,10 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                     mem_mb=s.parse_memory_mb,
                 )
             check()
+            # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
+            storage = get_storage()
+            renditions = {name: storage.put_bytes(data).key for name, data in result.renditions.items()}
+            meta = {**result.metadata, **({"renditions": renditions} if renditions else {})}
 
             # Retry-safe: wipe partial output of an earlier attempt.
             await db.execute(delete(Chunk).where(Chunk.version_id == version_id))
@@ -128,7 +132,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 progress=0.5,
                 stage_detail="Indexing",
                 page_count=result.page_count,
-                meta=result.metadata,
+                meta=meta,
             )
 
             drafts = chunk_blocks(result.blocks)

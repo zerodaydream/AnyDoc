@@ -9,7 +9,7 @@ Nothing is soft-deleted. The audit log keeps that the deletion happened (ids and
 import logging
 import uuid
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Text, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errors import Conflict
@@ -35,13 +35,16 @@ async def ensure_not_busy(db: AsyncSession, p: Principal, document_id: uuid.UUID
 
 async def purge_document(db: AsyncSession, p: Principal, document_id: uuid.UUID, reason: str) -> None:
     """Delete the caller's document for good and commit. The caller checks ownership and `ensure_not_busy` first."""
-    keys = set(
-        await db.scalars(
-            select(DocumentVersion.storage_key).where(
+    rows = (
+        await db.execute(
+            select(DocumentVersion.storage_key, DocumentVersion.meta).where(
                 DocumentVersion.document_id == document_id, DocumentVersion.owner_id == p.owner_id
             )
         )
-    )
+    ).all()
+    keys = {key for key, _ in rows}
+    # Viewer renditions are stored the same way (content-addressed, possibly shared with an identical upload).
+    derived = {k for _, meta in rows for k in ((meta or {}).get("renditions") or {}).values() if isinstance(k, str)}
     await db.execute(
         delete(Document).where(
             Document.id == document_id, Document.owner_id == p.owner_id, Document.workspace_id == p.workspace_id
@@ -54,14 +57,18 @@ async def purge_document(db: AsyncSession, p: Principal, document_id: uuid.UUID,
             actor=p.actor,
             action="document.delete",
             target=str(document_id),
-            details={"versions": len(keys), "reason": reason},
+            details={"versions": len(rows), "reason": reason},
         )
     )
     await db.commit()
     # Files go after the rows are gone, so a failure here leaves an orphan file, never a document without its file.
-    for key in keys:
+    for key in keys | derived:
         # Storage-level reference check across all owners: the bytes are shared, nothing about them is returned.
-        uses = select(func.count()).select_from(DocumentVersion).where(DocumentVersion.storage_key == key)
+        uses = (
+            select(func.count())
+            .select_from(DocumentVersion)
+            .where((DocumentVersion.storage_key == key) | cast(DocumentVersion.meta, Text).contains(key))
+        )
         if not await db.scalar(uses):
             try:
                 get_storage().delete(key)

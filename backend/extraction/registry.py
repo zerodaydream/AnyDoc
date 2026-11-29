@@ -21,6 +21,9 @@ from backend.extraction.formats.pdf.handler import PdfHandler
 from backend.extraction.formats.pdf.locate import label_pdf, locate_pdf
 from backend.extraction.formats.text.handler import MARKDOWN, TXT
 from backend.extraction.formats.text.locate import label_text, locate_text
+from backend.extraction.formats.xlsx.handler import XlsxHandler
+from backend.extraction.formats.xlsx.locate import label_xlsx, locate_xlsx
+from backend.extraction.formats.xlsx.query import XLSX_QUERIES
 
 
 class FormatHandler(Protocol):
@@ -58,8 +61,8 @@ class QueryTool(Protocol):
         ...
 
 
-HANDLERS: tuple[FormatHandler, ...] = (PdfHandler(), TXT, MARKDOWN, DocxHandler(), CsvHandler())
-_QUERY_TOOLS: dict[str, QueryTool] = {"csv": CSV_QUERIES}
+HANDLERS: tuple[FormatHandler, ...] = (PdfHandler(), TXT, MARKDOWN, DocxHandler(), CsvHandler(), XlsxHandler())
+_QUERY_TOOLS: dict[str, QueryTool] = {"csv": CSV_QUERIES, "xlsx": XLSX_QUERIES}
 
 
 def supported() -> str:
@@ -87,12 +90,19 @@ def query_tool(name: str | None) -> QueryTool | None:
 
 # Keyed by SourceLocation.kind (several formats may share one kind, as TXT and Markdown do).
 Locator = Callable[[str, int | None, dict[str, Any], int, int], BaseModel]
-_LOCATORS: dict[str, Locator] = {"pdf": locate_pdf, "text": locate_text, "docx": locate_docx, "csv": locate_csv}
+_LOCATORS: dict[str, Locator] = {
+    "pdf": locate_pdf,
+    "text": locate_text,
+    "docx": locate_docx,
+    "csv": locate_csv,
+    "xlsx": locate_xlsx,
+}
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
     "text": label_text,
     "docx": label_docx,
     "csv": label_csv,
+    "xlsx": label_xlsx,
 }
 
 

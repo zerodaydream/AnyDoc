@@ -139,8 +139,8 @@ EDGE_FILES: dict[str, bytes] = {
 
 def parity_expectations() -> dict[str, Any]:
     from backend.extraction.formats.csv.table import parse, sniff
-    from backend.extraction.tabular.table import column_names, find_header
     from backend.extraction.formats.text.decode import decode_text
+    from backend.extraction.tabular.table import column_names, find_header
 
     out: dict[str, Any] = {}
     for name, data in {**EDGE_FILES, "orders.csv": sample_orders()}.items():

@@ -73,7 +73,7 @@ class CsvLocation(BaseModel):
 class XlsxLocation(BaseModel):
     # Cells of one worksheet. Rows and columns as the spreadsheet numbers them (row 1-based, column 0 = A).
     kind: Literal["xlsx"] = "xlsx"
-    sheet: int  # 0-based position among the workbook's sheets (hidden ones included)
+    sheet: int  # 0-based position among the workbook's worksheets (hidden ones included, chart sheets not)
     sheet_name: str
     regions: list[CellRegion]
     rows: int
@@ -115,3 +115,6 @@ class ExtractResult(BaseModel):
     page_count: int | None  # None for formats without pages
     blocks: list[IRBlock]
     metadata: dict[str, Any] = {}
+    # Files the viewer reads instead of the original, derived from it at extraction (e.g. a spreadsheet's sheets as
+    # gzipped JSON). Name -> bytes; stored next to the original and served by GET /api/documents/{id}/renditions/{name}.
+    renditions: dict[str, bytes] = {}

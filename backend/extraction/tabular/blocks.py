@@ -108,9 +108,10 @@ def table_blocks(
     notes: Notes | None = None,
     first_ordinal: int = 0,
     section: list[str] | None = None,
+    row_label: Callable[[int], str] = lambda n: f"Row {n}: ",
 ) -> list[IRBlock]:
     """Blocks for one table. `meta` is copied into every block's format_metadata (e.g. the sheet), next to the
-    segments and column names the locator reads."""
+    segments and column names the locator reads. `row_label` writes each line's prefix ("Row 12: ")."""
     names = table.columns
     notes = notes or {}
     blocks: list[IRBlock] = []
@@ -147,7 +148,7 @@ def table_blocks(
             first = row_no
         filled = [(row_no, k, cell_text(v)) for k, v in enumerate(cells) if v.strip()]
         if filled:
-            content = add_line(content, segments, f"Row {row_no}: ", filled)
+            content = add_line(content, segments, row_label(row_no), filled)
             add_notes(row_no)
             count += 1
     flush()
@@ -162,7 +163,7 @@ def table_blocks(
         if not count:
             first = row_no
             content = header_line(table, segments)
-        content = add_line(content, segments, f"Row {row_no}: ", line_cells)
+        content = add_line(content, segments, row_label(row_no), line_cells)
         add_notes(row_no)
         count += 1
     flush()

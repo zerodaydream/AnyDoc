@@ -86,6 +86,9 @@ def at_gold(case: dict[str, Any], location: dict[str, Any]) -> bool:
     """A citation is in the right place if it lands on a gold page (PDF), overlaps a gold line range (text), sits
     in a gold paragraph range (DOCX, by rendered paragraph index) or overlaps gold rows (CSV; the header row counts,
     since a quote of a listed row may include the column names)."""
+    if isinstance(case.get("gold_rows"), dict):  # XLSX: sheet name -> row ranges (header rows listed)
+        ranges = case["gold_rows"].get(location.get("sheet_name"), [])
+        return all(any(r["row_start"] <= b and r["row_end"] >= a for a, b in ranges) for r in location["regions"])
     if "gold_rows" in case:
         return all(
             r["row_start"] == 1 or any(r["row_start"] <= b and r["row_end"] >= a for a, b in case["gold_rows"])
