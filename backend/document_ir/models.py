@@ -100,9 +100,29 @@ class JsonLocation(BaseModel):
     truncated: bool = False
 
 
+class XmlRegion(BaseModel):
+    # One element, attribute or text of an XML file, or a run of same-name sibling elements. Offsets and lines as in
+    # JsonRegion. `path` is an XPath for people: "/shop/orders/order[3]/@id", a run
+    # "/shop/orders/order[position()>=3 and position()<=51]".
+    path: str
+    char_start: int
+    char_end: int
+    line_start: int
+    line_end: int
+    keys: list[str] = []  # a run of elements: only these children / attributes ("@id") of each; empty = whole
+
+
+class XmlLocation(BaseModel):
+    kind: Literal["xml"] = "xml"
+    regions: list[XmlRegion]
+    nodes: int  # nodes covered (elements x keys for runs)
+    truncated: bool = False
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
-    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation, Field(discriminator="kind")
+    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation,
+    Field(discriminator="kind"),
 ]
 
 BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]

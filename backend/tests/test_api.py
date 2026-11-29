@@ -520,7 +520,17 @@ async def test_formats_endpoint(client: Any) -> None:
         ("xlsx", [".xlsx"]),
         ("json", [".json", ".jsonc"]),
         ("jsonl", [".jsonl", ".ndjson"]),
+        ("xml", [".xml", ".xsd", ".xsl", ".rss", ".atom", ".gpx", ".kml", ".plist"]),
     ]
+
+
+async def test_disabled_format_is_hidden_and_refused(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "enabled_features", {"xml": False})
+    assert "xml" not in [f["name"] for f in (await client.get("/api/formats")).json()]
+    r = await client.post("/api/documents", params={"filename": "feed.xml"}, content=b"<r/>")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "format_disabled"
 
 
 async def test_docx_upload_ingest_ask_cite(client: Any) -> None:
@@ -951,6 +961,44 @@ async def test_jsonl_upload_and_malformed_json(client: Any) -> None:
     assert "line 1, column 13" in doc["error"]["message"]
     r = await client.post("/api/documents", params={"filename": "photo.json"}, content=b"\x89PNG\r\n\x1a\n\x00\x00")
     assert r.status_code == 422 and r.json()["error"]["code"] == "type_mismatch"
+
+
+async def test_xml_upload_ingest_ask_cites_computed_result(client: Any) -> None:
+    from backend.tests.xmlgen import sample_catalogue
+
+    data = sample_catalogue()
+    doc = await _ready(client, data, "catalogue.xml", "xml")
+    assert doc["page_count"] is None and doc["extent"] == "71 lines"
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"].startswith("application/xml") and r.content == data
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the total stock of Herbs?"}
+    )
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("xmlq:") and cite["location"]["kind"] == "xml"
+    assert cite["ref"].startswith("/catalogue/seeds/seed[") and cite["location"]["regions"][0]["keys"] == [
+        "category",
+        "stock",
+    ]
+    assert events[-1][1]["usage"]["computed"]["queries"] == 1
+
+
+async def test_xml_prose_and_refused_entities(client: Any) -> None:
+    from backend.tests.xmlgen import sample_article
+
+    doc = await _ready(client, sample_article(), "article.xml", "xml")
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Which crops self-pollinate?"})
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("xml:") and cite["ref"].startswith("/article/")
+    assert "computed" not in events[-1][1]["usage"]  # no repeated records: no planning call
+    bomb = b'<!DOCTYPE l [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;">]><l>&b;</l>'
+    doc = await _upload(client, bomb, "bomb.xml")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "dtd_entities"
 
 
 async def test_small_talk_is_answered_by_the_router_without_waiting_for_retrieval(

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exported by the Wrenfield shop system. -->
+<catalogue xmlns:w="urn:example:wrenfield" version="3" exported="2026-11-02">
+  <shop name="Wrenfield Seed Co." currency="EUR" vat_rate="0.07" min_order="15"/>
+  <contact>
+    <street>2 Hollow Lane</street>
+    <town>Brackenmoor</town>
+    <hours day="weekdays">08:30-17:00</hours>
+    <hours day="saturday">09:00-13:00</hours>
+  </contact>
+  <staff>
+    <person role="Owner" since="2016">Odile Varga</person>
+    <person role="Grower" since="2019">Kwame Mensah</person>
+    <person role="Packing" since="2022">Ines Duarte</person>
+  </staff>
+  <seeds>
+    <seed sku="WS-200" organic="yes"><name>Purple Kale</name><category>Vegetables</category><price>2</price><stock>0</stock></seed>
+    <seed sku="WS-207"><name>Hulless Oat</name><category>Grains</category><price>19.29</price><stock>13</stock></seed>
+    <seed sku="WS-214" organic="yes"><name>Flat Parsley</name><category>Herbs</category><price>13.58</price><stock>26</stock></seed>
+    <seed sku="WS-221" organic="yes"><name>Cape Gooseberry</name><category>Fruit</category><price>7.87</price><stock>39</stock></seed>
+    <seed sku="WS-228"><name>Velvet Zinnia</name><category>Flowers</category><price>24.16</price><stock>52</stock></seed>
+    <seed sku="WS-235" organic="yes"><name>Snow Pea</name><category>Vegetables</category><price>18.45</price><stock>4</stock></seed>
+    <seed sku="WS-242" organic="yes"><name>Black Amaranth</name><category>Grains</category><price>12.74</price><stock>17</stock></seed>
+    <seed sku="WS-249"><name>Garlic Chive</name><category>Herbs</category><price>6.03</price><stock>30</stock></seed>
+    <seed sku="WS-256" organic="yes"><name>Alpine Strawberry</name><category>Fruit</category><price>23.32</price><stock>43</stock></seed>
+    <seed sku="WS-263" organic="yes"><name>Sun Marigold</name><category>Flowers</category><price>17.61</price><stock>56</stock></seed>
+    <seed sku="WS-270"><name>Golden Beet</name><category>Vegetables</category><price>11.9</price><stock>8</stock></seed>
+    <seed sku="WS-277" organic="yes"><name>Spelt</name><category>Grains</category><price>5.19</price><stock>21</stock></seed>
+    <seed sku="WS-284" organic="yes"><name>Lemon Thyme</name><category>Herbs</category><price>22.48</price><stock>34</stock></seed>
+    <seed sku="WS-291"><name>Ground Cherry</name><category>Fruit</category><price>16.77</price><stock>47</stock></seed>
+    <seed sku="WS-298" organic="yes"><name>Night Phlox</name><category>Flowers</category><price>10.06</price><stock>60</stock></seed>
+    <seed sku="WS-305" organic="yes"><name>Long Leek</name><category>Vegetables</category><price>4.35</price><stock>12</stock></seed>
+    <seed sku="WS-312"><name>Red Quinoa</name><category>Grains</category><price>21.64</price><stock>25</stock></seed>
+    <seed sku="WS-319" organic="yes"><name>Thai Basil</name><category>Herbs</category><price>15.93</price><stock>38</stock></seed>
+    <seed sku="WS-326" organic="yes"><name>Melon Mini</name><category>Fruit</category><price>9.22</price><stock>51</stock></seed>
+    <seed sku="WS-333"><name>Blue Cornflower</name><category>Flowers</category><price>3.51</price><stock>3</stock></seed>
+    <seed sku="WS-340" organic="yes"><name>Purple Kale 2</name><category>Vegetables</category><price>20.8</price><stock>16</stock></seed>
+    <seed sku="WS-347" organic="yes"><name>Hulless Oat 2</name><category>Grains</category><price>14.09</price><stock>29</stock></seed>
+    <seed sku="WS-354"><name>Flat Parsley 2</name><category>Herbs</category><price>8.38</price><stock>42</stock></seed>
+    <seed sku="WS-361" organic="yes"><name>Cape Gooseberry 2</name><category>Fruit</category><price>2.67</price><stock>55</stock></seed>
+    <seed sku="WS-368" organic="yes"><name>Velvet Zinnia 2</name><category>Flowers</category><price>19.96</price><stock>7</stock></seed>
+    <seed sku="WS-375"><name>Snow Pea 2</name><category>Vegetables</category><price>13.25</price><stock>20</stock></seed>
+    <seed sku="WS-382" organic="yes"><name>Black Amaranth 2</name><category>Grains</category><price>7.54</price><stock>33</stock></seed>
+    <seed sku="WS-389" organic="yes"><name>Garlic Chive 2</name><category>Herbs</category><price>24.83</price><stock>46</stock></seed>
+    <seed sku="WS-396"><name>Alpine Strawberry 2</name><category>Fruit</category><price>18.12</price><stock>59</stock></seed>
+    <seed sku="WS-403" organic="yes"><name>Sun Marigold 2</name><category>Flowers</category><price>12.41</price><stock>11</stock></seed>
+    <seed sku="WS-410" organic="yes"><name>Golden Beet 2</name><category>Vegetables</category><price>6.7</price><stock>24</stock></seed>
+    <seed sku="WS-417"><name>Spelt 2</name><category>Grains</category><price>23.99</price><stock>37</stock></seed>
+    <seed sku="WS-424" organic="yes"><name>Lemon Thyme 2</name><category>Herbs</category><price>17.28</price><stock>50</stock></seed>
+    <seed sku="WS-431" organic="yes"><name>Ground Cherry 2</name><category>Fruit</category><price>11.57</price><stock>2</stock></seed>
+    <seed sku="WS-438"><name>Night Phlox 2</name><category>Flowers</category><price>5.86</price><stock>15</stock></seed>
+    <seed sku="WS-445" organic="yes"><name>Long Leek 2</name><category>Vegetables</category><price>22.15</price><stock>28</stock></seed>
+    <seed sku="WS-452" organic="yes"><name>Red Quinoa 2</name><category>Grains</category><price>16.44</price><stock>41</stock></seed>
+    <seed sku="WS-459"><name>Thai Basil 2</name><category>Herbs</category><price>10.73</price><stock>54</stock></seed>
+    <seed sku="WS-466" organic="yes"><name>Melon Mini 2</name><category>Fruit</category><price>4.02</price><stock>6</stock></seed>
+    <seed sku="WS-473" organic="yes"><name>Blue Cornflower 2</name><category>Flowers</category><price>21.31</price><stock>19</stock></seed>
+    <seed sku="WS-480"><name>Purple Kale 3</name><category>Vegetables</category><price>15.6</price><stock>32</stock></seed>
+    <seed sku="WS-487" organic="yes"><name>Hulless Oat 3</name><category>Grains</category><price>9.89</price><stock>45</stock></seed>
+    <seed sku="WS-494" organic="yes"><name>Flat Parsley 3</name><category>Herbs</category><price>3.18</price><stock>58</stock></seed>
+    <seed sku="WS-501"><name>Cape Gooseberry 3</name><category>Fruit</category><price>20.47</price><stock>10</stock></seed>
+    <seed sku="WS-508" organic="yes"><name>Velvet Zinnia 3</name><category>Flowers</category><price>14.76</price><stock>23</stock></seed>
+    <seed sku="WS-515" organic="yes"><name>Snow Pea 3</name><category>Vegetables</category><price>8.05</price><stock>36</stock></seed>
+    <seed sku="WS-522"><name>Black Amaranth 3</name><category>Grains</category><price>2.34</price><stock>49</stock></seed>
+    <seed sku="WS-529" organic="yes"><name>Garlic Chive 3</name><category>Herbs</category><price>19.63</price><stock>1</stock></seed>
+  </seeds>
+  <policy>
+    <p>Unopened packets can be returned within <b>60 days</b> for a full refund.
+    Opened packets are replaced only when fewer than <em>half</em> of the seeds germinate &amp; you
+    send a photo of the tray.</p>
+  </policy>
+</catalogue>

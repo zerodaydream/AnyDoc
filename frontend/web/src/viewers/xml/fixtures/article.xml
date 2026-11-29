@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<article>
+  <title>Saving Seed from Open-Pollinated Plants</title>
+  <section id="why">
+    <title>Why save seed</title>
+    <para>Saving seed lets a garden <emphasis>adapt</emphasis> to its own soil and weather. Over a few seasons the
+    plants that do best in your conditions contribute most of the next generation, and the variety slowly becomes
+    yours.</para>
+    <para>It also keeps varieties alive that no catalogue sells any more, which matters for
+    <link href="https://example.org/diversity">crop diversity</link>.</para>
+  </section>
+  <section id="how">
+    <title>How to start</title>
+    <para>Begin with self-pollinating crops such as beans, peas and lettuce. They rarely cross, so the seed grows
+    true to type without isolation distances.</para>
+    <note><para>Let the pods dry <emphasis>on the plant</emphasis> before you pick them.</para></note>
+  </section>
+</article>

@@ -1,0 +1,8 @@
+﻿<?xml version="1.0"?>
+<!DOCTYPE note SYSTEM "note.dtd">
+<!-- top -->
+<note>
+  <to>Ann</to>
+  <body>  spaced   text </body>
+</note>
+<?pi after?>

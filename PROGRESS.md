@@ -2,7 +2,7 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
@@ -13,9 +13,46 @@ Read this first every session. Update it last.
 - **M6 — XLSX: built and tested, committed on `feature/m6-xlsx` (branched from m5); live-model eval baseline still
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
-- **M7 — JSON / JSON Lines: built and tested on `feature/m7-json` (branched from m6), uncommitted; live-model eval
+- **M7 — JSON / JSON Lines: built and tested, committed on `feature/m7-json` (branched from m6); live-model eval
   baseline still to run.** Owner decisions (2026-11-29): JSON Lines included; comments and trailing commas accepted
   (labelled JSONC); viewer opens as a tree, Raw as a toggle, "make the viewer understand everything clearly".
+
+- **M8 — XML: built and tested on `feature/m7-json`, uncommitted (awaiting owner approval); live-model eval
+  baseline still to run.** Owner decisions (2026-11-29): generic XML only; repeated elements are tables; viewer like
+  JSON; prose gets a Reading view opened by default.
+
+## M8 — XML (2026-11-30, ADR-0010, evidence D16)
+- Format module `backend/extraction/formats/xml/`: `parse.py` (own iterative parser, exact spans, no DTD processor:
+  `<!ENTITY>` refused as `dtd_entities`, DOCTYPE never fetched), `extractor.py` (repeated record siblings → tables via
+  `extraction/tabular`, rows `/shop/orders/order[5]: …`, columns `@attr` / child / `text()`; prose elements are one
+  unit; everything else path-value lines; `prose_share` in metadata), `locate.py` (XPath; runs
+  `[position()>=a and position()<=b]`, labelled `[a–b]`), `query.py` (`XmlPlan`: each query names its group path),
+  `handler.py` (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`, `application/xml`). No new dependency.
+- `XmlLocation` mirrors `JsonLocation` (kind "xml"). Fake provider plans `XmlPlan`; check_gold handles XML.
+- Viewer `viewers/xml/`: TS mirror parser (parity fixture), Tree (virtualised, `<name attr="v">` rows with clickable
+  attribute chips, text inline, "N records" groups, previews), Reading (headings / paragraphs with inline markup /
+  fields, `content-visibility` off-screen), Raw (TXT viewer). Opens Reading when prose share ≥ 0.5; only Raw is
+  remembered (`anydoc.xmlRaw`). Citations wash nodes/chips, paragraphs, or exact text; pins in all three views.
+- Shared chrome fix: the toolbar's view toggle no longer clips. Find shrinks first; below `sm` the zoom % and
+  fit-width are hidden (3 modes fit at 390 px). This resolves the M7 "toolbar can clip the Tree/Raw toggle" note.
+- `ENABLED_FEATURES` (owner request, 2026-11-29): `backend/config.json` lists every format name → bool. A false format
+  is hidden from `/api/formats` and refused on upload (`format_disabled`). Unlisted formats stay on. Stored documents
+  keep working. Unknown keys are logged at API startup (`unknown_enabled_features`).
+- Eval: `eval/datasets/wrenfield_xml_synthetic.jsonl` (12 answerable + 2 unanswerable) on a generated fictional seed
+  catalogue (`backend/tests/xmlgen.py`). check_gold ok (all gold plans incl. `@sku` / `@organic` filters).
+  **Not run against Gemini/Groq yet.**
+- Tests: backend 476 (44 XML + 3 API), frontend 169 (20 XML). E2E `frontend/web/e2e/xml-smoke.mjs` green in Brave on
+  an isolated stack (DB anydoc_e2e, ports 8001/5174, fake model); JSON smoke still green. Dark, light, zoom, mobile
+  screenshots reviewed.
+- Measured (M2 CPU, generated 1.82 MB, 15k records): extract 2.12 s, grouped query 1.65 s, peak RSS 197 MB.
+
+### M8 known limitations
+- Not tested on real-world XML (feeds, GPX/KML, plists, DocBook/TEI). Needs owner samples.
+- Files with DTD entity declarations are refused (some DocBook/TEI); the message says how to fix.
+- Encoding follows TXT decoding (UTF-8 → Windows-1252), not the `encoding=` declaration.
+- Namespace prefixes are kept as written; paths are for people, not guaranteed to run in an XPath engine.
+- Record-group heuristic: short prose-free sections can become a table (still answerable; Reading shows text).
+- Section path is the root's child, not the nearest heading.
 
 ## Fast planner + intent routing (2026-11-29, owner request, ADR-0009)
 - Table query plans (CSV/XLSX/JSON) run on the answer model's provider fast model (`Settings.fast_model_for`:
@@ -464,4 +501,6 @@ Read this first every session. Update it last.
    and re-run `attention_synthetic.jsonl` for PDF regressions (prompt now says `location=` instead of `page=`).
 2. Run the CSV, XLSX and JSON baselines: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`,
    `…/fernleaf_xlsx_synthetic.jsonl`, `…/kestrel_json_synthetic.jsonl`; try real exports. 3. Owner review of M1 + M3–M7.
-   4. M2 once evaluation documents arrive. 5. M8 XML.
+   4. M2 once evaluation documents arrive. 5. Run the XML baseline:
+   `uv run python -m eval.runners.run_eval eval/datasets/wrenfield_xml_synthetic.jsonl`; try real XML files.
+   6. M9 PPTX after owner review of M8.

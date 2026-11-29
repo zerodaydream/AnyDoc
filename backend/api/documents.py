@@ -13,7 +13,7 @@ from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
 from backend.core.models import AuditLog, Block, Document, DocumentVersion
-from backend.extraction.registry import HANDLERS, describe, detect, handler_for
+from backend.extraction.registry import describe, detect, enabled_handlers, handler_for
 from backend.ingestion.pipeline import set_state
 from backend.security.auth import Principal, get_principal
 from backend.storage.local import get_storage
@@ -302,4 +302,4 @@ formats_router = APIRouter(prefix="/api/formats", tags=["documents"])
 @formats_router.get("")
 async def formats() -> list[FormatOut]:
     """What can be uploaded. The upload UI reads this, so a new format needs no frontend change there."""
-    return [FormatOut(name=h.name, label=h.label, extensions=list(h.extensions)) for h in HANDLERS]
+    return [FormatOut(name=h.name, label=h.label, extensions=list(h.extensions)) for h in enabled_handlers()]
