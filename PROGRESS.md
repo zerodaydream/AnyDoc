@@ -17,6 +17,24 @@ Read this first every session. Update it last.
   baseline still to run.** Owner decisions (2026-11-29): JSON Lines included; comments and trailing commas accepted
   (labelled JSONC); viewer opens as a tree, Raw as a toggle, "make the viewer understand everything clearly".
 
+## Fast planner + intent routing (2026-11-29, owner request, ADR-0009)
+- Table query plans (CSV/XLSX/JSON) run on the answer model's provider fast model (`Settings.fast_model_for`:
+  LLM_FAST_MODEL / GROQ_FAST_MODEL); `usage.computed.model` records it. Grounded answers still use the picked model.
+- `backend/answering/intent.py`: every message is routed by one fast-model call (`IntentOut`: document_question |
+  follow_up | small_talk) while retrieval of the raw message already runs in its own DB session. small_talk: the
+  router's reply (≤ 400 chars, a reply with a digit is replaced by a fixed one), search cancelled, route
+  "small_talk", no citations. follow_up: search re-run on `standalone_question` (also used for closest passages and the
+  web query fallback). Router sees the title, format/extent and the user's own last 4 messages only — never document
+  text or earlier answers. Timeout `INTENT_TIMEOUT_S` (5 s) or any error → document question. `usage.intent` records
+  kind, model, ms, tokens, error.
+- An earlier regex small-talk filter was replaced by the router (owner: rules don't generalise) and removed.
+- Tests: backend 422 (router unit tests; API: small talk returns without waiting for a hanging search, follow-up
+  searched as restated, router timeout still answers with citations, planner on fast model), frontend 149. Brave on the
+  isolated stack (fake model): small talk reply, JSON + CSV smokes green.
+- **Not verified:** live router accuracy (no labelled message set yet) and its latency on flash-lite; planning quality
+  on flash-lite. Next: a labelled routing set (greetings, typos, other languages, mixed, follow-ups) in eval/, measure
+  accuracy and questions-misread-as-small-talk (target near 0); rerun CSV/XLSX/JSON evals live.
+
 ## M7 — JSON / JSON Lines (2026-11-29, ADR-0008, evidence D15)
 - Format module `backend/extraction/formats/json/`: `parse.py` (own iterative parser, exact spans, stdlib C
   `scanstring`; JSONC tolerated, JSON Lines as a virtual root array), `extractor.py` (arrays of 2+ objects → tables via

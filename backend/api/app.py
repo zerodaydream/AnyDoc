@@ -15,6 +15,7 @@ from backend.core.db import get_engine
 from backend.core.errors import AppError
 from backend.core.logging import request_id, setup_logging
 from backend.llm.factory import get_llm
+from backend.observability.tracing import flush_tracing
 from backend.workers.queue import app as queue_app
 
 log = logging.getLogger("backend.api")
@@ -34,6 +35,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log.info("llm_check", extra={"result": await get_llm().check()})
     async with queue_app.open_async():
         yield
+    flush_tracing()
     await get_engine().dispose()
 
 

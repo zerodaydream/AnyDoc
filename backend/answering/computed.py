@@ -1,9 +1,9 @@
 """Exact computations before answering, for formats that register a QueryTool (ADR-0006).
 
-One planning call (document schema + question -> plan), then the plan runs over the original file in the parsing
-sandbox. Each result is an extra evidence block, validated and located like any other block. Planning or running may
-fail without failing the answer: the model then answers from the retrieved blocks alone, and the numeric check still
-rejects any number no cited block contains.
+One planning call on the provider's fast model (document schema + question -> plan), then the plan runs over the
+original file in the parsing sandbox. Each result is an extra evidence block, validated and located like any other
+block. Planning or running may fail without failing the answer: the model then answers from the retrieved blocks
+alone, and the numeric check still rejects any number no cited block contains.
 """
 
 import asyncio
@@ -34,13 +34,15 @@ async def computed_blocks(
     model: str,
     thinking: str | None,
 ) -> list[Block]:
-    """Evidence blocks computed for this question (never stored). Records counts and tokens in usage["computed"]."""
+    """Evidence blocks computed for this question (never stored). Records counts and tokens in usage["computed"].
+    `model` is the answer model; planning runs on its provider's fast model (LLM_FAST_MODEL / GROQ_FAST_MODEL)."""
     s = get_settings()
     started = time.perf_counter()
-    stats: dict[str, Any] = {"queries": 0, "results": 0}
+    model = s.fast_model_for(model)
+    stats: dict[str, Any] = {"queries": 0, "results": 0, "model": model}
     usage["computed"] = stats
     try:
-        # Planning is a small structured task: the model's cheapest thinking level, or none when thinking is off.
+        # Planning is a small structured task: the cheapest thinking level, or none when thinking is off.
         levels, _ = s.thinking_for(model)
         plan_usage: dict[str, Any] = {}
         buf = ""

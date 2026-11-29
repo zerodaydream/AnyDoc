@@ -9,7 +9,7 @@ export type LiveAnswer = {
   status: AnswerStatus | 'streaming'
   closest: Closest[]
   error: string | null
-  route: 'full_context' | 'hybrid' | null
+  route: 'full_context' | 'hybrid' | 'small_talk' | null
   blocks: number
   reasoning: string
   suggestion: string | null

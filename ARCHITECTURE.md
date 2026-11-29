@@ -145,10 +145,11 @@ worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings �
 
 ## 7. Retrieval and answering (M1 baseline; M2 measures everything)
 
+0. **Intent routing (ADR-0009).** Each message is classified on the provider's fast model (`answering/intent.py`) while retrieval of the raw message already runs: `small_talk` gets the router's short uncited reply and the search is cancelled; `follow_up` is searched as its standalone restatement; anything else, or any routing failure or timeout (`INTENT_TIMEOUT_S`), is a document question.
 1. **Router.** If the whole document's IR ≤ `FULL_CONTEXT_TOKEN_BUDGET` (default 120k tokens, config), send all blocks labelled by `block_id`. Otherwise retrieve.
 2. **Hybrid retrieval.** Postgres FTS (`websearch_to_tsquery`, `ts_rank_cd`) + pgvector cosine (HNSW) over local embeddings (document text is not sent anywhere for indexing; only blocks used for an answer go to Gemini) → reciprocal rank fusion (k=60) → top-k chunks → expand to their blocks + neighbours.
 3. **Exact-match boost** for numbers, dates and quoted strings in the question (FTS phrase query).
-4. **Table queries (CSV ADR-0006, XLSX ADR-0007, JSON ADR-0008).** Formats with a `QueryTool` get one planning call when `wanted(meta)` (schema + question → declarative `TablePlan`; for workbooks each query names its sheet, for JSON its array path), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by AnyDoc") that cite the cells read. Failure degrades to row blocks only.
+4. **Table queries (CSV ADR-0006, XLSX ADR-0007, JSON ADR-0008).** Formats with a `QueryTool` get one planning call (on the provider's fast model) when `wanted(meta)` (schema + question → declarative `TablePlan`; for workbooks each query names its sheet, for JSON its array path), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by AnyDoc") that cite the cells read. Failure degrades to row blocks only.
 5. Reranker, contextual enrichment, query decomposition, hierarchical summaries: **not in M1**. Each is added in M2 only if it wins on the eval set.
 
 ## 8. Citation and grounding protocol

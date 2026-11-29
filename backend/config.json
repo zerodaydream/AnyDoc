@@ -1,7 +1,8 @@
 {
   "APP_ENV": "local",
   "LANGSMITH_TRACING": true,
-  "LANGSMITH_PROJECT": "anydoc-local",
+  "LANGSMITH_AGENT_ID": "anydoc-local",
+  "LANGSMITH_AGENT_ENVIRONMENT": "local",
   "TRACE_CONTENT": false,
 
   "MAX_UPLOAD_MB": 100,

@@ -14,6 +14,9 @@ _BLOCK = re.compile(r'<document_block id="([^"]+)"[^>]*>\n?(.*?)\n?</document_bl
 _QUESTION = re.compile(r"<question>\n?(.*?)\n?</question>", re.S)
 _WORD = re.compile(r"[^\W_]{3,}")
 _SOURCE = re.compile(r'<source n="(\d+)"[^>]*>\n?(.*?)\n?</source>', re.S)
+_LATEST = re.compile(r"<latest_message>\n?(.*?)\n?</latest_message>", re.S)
+_EARLIER = re.compile(r"^- (.*)$", re.M)
+_CHATTER = {"hi", "hello", "hey", "thanks", "thank you", "ok", "okay", "bye", "what can you do"}
 _TABLE = re.compile(r"<table([^>]*)>(.*?)</table>", re.S)
 _COLUMN = re.compile(r'<column name="([^"]*)" type="([^"]*)"[^>]*? examples="([^"]*)"/>')
 _COMPUTE = (
@@ -56,6 +59,20 @@ def _table_plan(prompt: str) -> dict[str, Any]:
     return {"queries": []}
 
 
+def _intent(prompt: str) -> dict[str, Any]:
+    """Offline stand-in for the intent router: a few fixed phrases are small talk; "and ..." after an earlier message
+    is a follow-up joined to it; everything else is a document question."""
+    m = _LATEST.search(prompt)
+    msg = (m.group(1) if m else "").strip()
+    key = re.sub(r"[^\w\s]", "", msg.lower()).strip()
+    if key in _CHATTER:
+        return {"intent": "small_talk", "reply": "Hello! Ask me anything about this document."}
+    earlier = _EARLIER.findall(prompt)
+    if earlier and key.startswith("and "):
+        return {"intent": "follow_up", "standalone_question": f"{earlier[-1]} {msg[4:]}"}
+    return {"intent": "document_question"}
+
+
 class FakeProvider:
     model_id = "fake"
 
@@ -80,8 +97,8 @@ class FakeProvider:
                 }
             yield ("text", json.dumps(web))
             return
-        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan"):
-            raw = json.dumps(_table_plan(prompt))
+        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan", "IntentOut"):
+            raw = json.dumps(_intent(prompt) if schema.__name__ == "IntentOut" else _table_plan(prompt))
             usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
             yield ("text", raw)
             return

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncGenerator
@@ -6,6 +7,7 @@ from typing import Any, cast
 import pytest
 
 from backend.api.app import app
+from backend.core.config import get_settings
 from backend.ingestion.pipeline import ingest
 from backend.security.auth import Principal, get_principal
 from backend.tests.pdfgen import sample_report
@@ -183,7 +185,8 @@ async def test_retrieval_failure_still_saves_a_readable_reply(client: Any, monke
 
     doc = await _ready_doc(client)
     monkeypatch.setattr(engine, "retrieve", broken)
-    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "hi"})).text)
+    q = {"question": "What does section 2 say?"}
+    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json=q)).text)
     assert [k for k, _ in events] == ["meta", "error"]
     msgs = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
     assert [m["role"] for m in msgs] == ["user", "assistant"]  # every question gets a reply
@@ -210,8 +213,9 @@ async def test_mid_stream_failure_restarts_once(client: Any, monkeypatch: pytest
         model_id = "flaky-once"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            calls.append(1)
-            if len(calls) == 1:
+            if schema.__name__ == "AnswerOut":
+                calls.append(1)
+            if len(calls) == 1 and schema.__name__ == "AnswerOut":
                 yield ("text", '{"status":"answered","segments":[{"text":"Partial')
                 raise TransientError("503")
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
@@ -239,7 +243,8 @@ async def test_sessions_do_not_share_context(client: Any, monkeypatch: pytest.Mo
         model_id = "spy"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            prompts.append(prompt)
+            if schema.__name__ == "AnswerOut":  # the answer prompt, not routing or planning
+                prompts.append(prompt)
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
                 yield d
 
@@ -442,7 +447,8 @@ async def test_models_and_ask_use_per_model_levels(client: Any, monkeypatch: pyt
         model_id = "spy"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            seen.append(kw["thinking"])
+            if schema.__name__ == "AnswerOut":
+                seen.append(kw["thinking"])
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
                 yield d
 
@@ -945,3 +951,84 @@ async def test_jsonl_upload_and_malformed_json(client: Any) -> None:
     assert "line 1, column 13" in doc["error"]["message"]
     r = await client.post("/api/documents", params={"filename": "photo.json"}, content=b"\x89PNG\r\n\x1a\n\x00\x00")
     assert r.status_code == 422 and r.json()["error"]["code"] == "type_mismatch"
+
+
+async def test_small_talk_is_answered_by_the_router_without_waiting_for_retrieval(
+    client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.answering import engine
+
+    async def slow(*_: Any, **__: Any) -> Any:
+        await asyncio.sleep(60)  # the speculative search must be cancelled, not awaited
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "retrieve", slow)
+    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Thanks!"})).text)
+    assert [k for k, _ in events] == ["meta", "text_delta", "done"]
+    assert events[0][1]["route"] == "small_talk" and events[2][1]["status"] == "answered"
+    intent = events[2][1]["usage"]["intent"]
+    assert intent["intent"] == "small_talk" and intent["model"] == get_settings().llm_fast_model
+    assert events[2][1]["usage"]["total_ms"] < 5000
+    msgs = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
+    assert msgs[-1]["content"].startswith("Hello!") and msgs[-1]["segments"][0]["citations"] == []
+
+
+async def test_follow_up_is_searched_as_a_standalone_question(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine
+    from backend.retrieval.retriever import retrieve as real
+
+    searched: list[str] = []
+
+    async def spy(db: Any, principal: Any, version_id: Any, q: str, *rest: Any) -> Any:
+        searched.append(q)
+        return await real(db, principal, version_id, q, *rest)
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "retrieve", spy)
+    url = f"/api/sessions/{doc['sid']}/messages"
+    await client.post(url, json={"question": "third quarter revenue?"})
+    events = _sse((await client.post(url, json={"question": "and operating costs?"})).text)
+    assert events[-1][1]["usage"]["intent"]["intent"] == "follow_up"
+    assert searched[-1] == "third quarter revenue? operating costs?"  # the fake router's restatement
+    assert events[-1][1]["status"] == "answered"
+
+
+async def test_routing_failure_answers_as_a_document_question(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine
+    from backend.llm.providers.fake import FakeProvider
+
+    fake = FakeProvider()
+
+    class BrokenRouter:
+        model_id = "broken-router"
+
+        async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
+            if schema.__name__ == "IntentOut":
+                await asyncio.sleep(60)  # never answers: the timeout must route it as a document question
+            async for d in fake.stream_json(system, prompt, schema, usage, **kw):
+                yield d
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "get_llm", lambda: BrokenRouter())
+    monkeypatch.setattr(get_settings(), "intent_timeout_s", 0.2)
+    events = _sse(
+        (await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "third quarter revenue"})).text
+    )
+    done = events[-1][1]
+    assert done["usage"]["intent"] == {
+        **done["usage"]["intent"],
+        "intent": "document_question",
+        "error": "TimeoutError",
+    }
+    assert any(k == "citation" for k, _ in events)  # answered from the document as usual
+
+
+async def test_table_planning_runs_on_the_fast_model(client: Any) -> None:
+    from backend.tests.csvgen import sample_orders
+
+    doc = await _ready_csv(client, sample_orders())
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the sum of Units for West?"}
+    )
+    usage = _sse(r.text)[-1][1]["usage"]
+    assert usage["computed"]["model"] == get_settings().llm_fast_model and usage["computed"]["queries"] == 1

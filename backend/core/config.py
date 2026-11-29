@@ -97,6 +97,7 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)
     history_turns: int = 6
+    intent_timeout_s: float = 5.0  # routing a message (answering/intent.py); on timeout it is a document question
     # Web lookup when the document can't answer: the answer model asks for it with `web_query`, a search engine runs
     # it (backend/websearch/), and a second call answers only from the hits, quoting them. Sends the search query
     # (never document text) to the engine; off unless config.json or env turns it on.
@@ -114,6 +115,9 @@ class Settings(BaseSettings):
 
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""
+    langsmith_endpoint: str = ""
+    langsmith_agent_id: str = ""
+    langsmith_agent_environment: str = "local"
     langsmith_project: str = "anydoc-local"
     trace_content: bool = False
 
@@ -133,6 +137,10 @@ class Settings(BaseSettings):
     def provider_for(self, model: str) -> str:
         groq = {self.groq_answer_model, self.groq_fast_model, *self.groq_models_enabled}
         return "groq" if model in groq else "gemini"
+
+    def fast_model_for(self, model: str) -> str:
+        """The cheap model of the provider serving `model`: small structured tasks (table query plans) run on it."""
+        return self.groq_fast_model if self.provider_for(model) == "groq" else self.llm_fast_model
 
     def models_for(self, provider: str) -> list[str]:
         """The provider's models, its answer model first. Groq's live in separate keys because dict settings from
@@ -186,4 +194,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    from backend.observability.tracing import configure_tracing_env
+
+    configure_tracing_env(s)
+    return s
