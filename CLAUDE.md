@@ -8,7 +8,7 @@ Full brief: `docs/MASTER_PROMPT.md`. Memory between sessions: `PROGRESS.md` (rea
 - Never claim a feature works unless implemented AND tested. Rendering is not done.
 - Never invent benchmarks, library capabilities, model IDs or API behaviour. Verify; say what was not verified.
 - Decide technical questions yourself. Ask only for keys, sample docs, product decisions, irreversible choices.
-- Small focused commits. No secrets. Keep `.env.example` current.
+- Small focused commits, ask for approval before committing any change. No secrets. Keep `.env.example` current.
 - No new dependency or technology change without evidence recorded in `docs/TECHNOLOGY_EVALUATION.md`.
 
 ## Non-negotiable
@@ -20,6 +20,7 @@ Full brief: `docs/MASTER_PROMPT.md`. Memory between sessions: `PROGRESS.md` (rea
 6. Format logic stays in its format module. New format must not touch chat, citations, workspace or core pipeline.
 7. No raw document content in logs or traces by default.
 8. Every table and query is owner-scoped (`owner_id`, `workspace_id`).
+9. Doc strings should be concise and should state the purpose of the function or class or file. Do not write lengthy doc strings (should notexceed 2-3 sentences).
 
 ## Conventions
 - Backend: Python 3.13, uv, FastAPI, Pydantic v2, SQLAlchemy 2.x async, Alembic. `ruff` + `mypy --strict` on `backend/`.
