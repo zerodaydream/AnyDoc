@@ -78,4 +78,18 @@ describe('stopping an answer', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
     expect(box).toHaveValue('')
   })
+
+  it('scrolls only the conversation panel, never the page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/messages') ? json([msg('u1', 'user', 'Q?', 'complete'), msg('a1', 'assistant', 'A.', 'answered')]) : url.endsWith('/api/models') ? json({ models: [], default_model: 'm', thinking_levels: [], default_thinking: 'off', max_question_chars: 4000 }) : json([]))))
+    const spy = vi.fn()
+    Element.prototype.scrollIntoView = spy
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatPanel session={session} doc={doc} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('Q?')
+    // scrollIntoView scrolls every ancestor, the page included: the whole app shifted up (bug 2026-11-29).
+    expect(spy).not.toHaveBeenCalled()
+  })
 })

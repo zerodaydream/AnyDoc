@@ -19,7 +19,6 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const [draft, setDraft] = useState('')
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-  const end = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const stick = useRef(true) // the reader is at the bottom: keep following the answer as it grows
@@ -27,8 +26,11 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const busy = live?.status === 'streaming'
   const choice = useModelChoice()
 
+  // Scroll only the conversation itself. scrollIntoView would also scroll every ancestor, the page included, and
+  // shift the whole app up (owner bug report 2026-11-29).
   useEffect(() => {
-    if (stick.current) end.current?.scrollIntoView({ block: 'end' }) // newer Chromium returns a Promise: never return it
+    const el = scroller.current
+    if (stick.current && el) el.scrollTop = el.scrollHeight
   }, [history.data, live])
   // The answer grows a few characters per frame (smoothReveal.ts): follow it on every size change, not per event.
   useEffect(() => {
@@ -174,7 +176,6 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               live
             />
           )}
-          <div ref={end} />
         </div>
       </div>
       <form

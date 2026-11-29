@@ -64,6 +64,10 @@ html,
 body,
 #root {
   height: 100%;
+  /* The app is a fixed-height shell: every screen scrolls inside its own panel, never the page. Without this a
+     programmatic scroll (or an over-tall child) can shift the whole app and leave a blank band. */
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {

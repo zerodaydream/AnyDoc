@@ -14,6 +14,12 @@ Read this first every session. Update it last.
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
 
+## Page shift fix (2026-11-29, owner bug report)
+- The whole app moved up after an answer, leaving a blank band under it. Cause: the chat's autoscroll used
+  `scrollIntoView`, which also scrolls every ancestor, the page root included. Fix: the chat sets its own panel's
+  `scrollTop`; `html, body, #root` are `overflow: hidden` (every screen scrolls inside its own panel). Regression test
+  in `stop.test.tsx`; both e2e smokes now assert the page never scrolled (green in Brave).
+
 ## Smooth streaming (2026-11-29, owner request)
 - Owner: streaming felt jerky. Cause: providers send text in bursts (Gemini: a sentence every few hundred ms) and the
   UI painted each burst in one frame; autoscroll jumped per event; the caret blinked hard.
