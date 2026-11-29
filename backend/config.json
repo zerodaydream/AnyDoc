@@ -11,7 +11,7 @@
     "LANGSMITH_ENDPOINT": "https://api.smith.langchain.com",
     "LANGSMITH_AGENT_ID": "anydoc-{APP_ENV}",
     "LANGSMITH_AGENT_ENVIRONMENT": "{APP_ENV}",
-    "TRACE_CONTENT": false
+    "TRACE_CONTENT": true
   },
   "LIMITS": {
     "MAX_UPLOAD_MB": 100,
