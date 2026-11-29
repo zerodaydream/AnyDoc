@@ -144,6 +144,12 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   replaying the fade. Citation pills appear once their sentence is fully shown. Thought summaries use the same pace. The
   caret pulses softly instead of blinking. The chat follows the growing answer only while the reader is at the
   bottom; scrolling up stops it. Reduced motion: text appears as it arrives.
+- A new question opens a new page (2026-11-29, owner request, as in ChatGPT/Claude): on send, the conversation glides
+  (smooth scroll, ~0.3 s) until the new question sits 24 px below the top of the panel; earlier turns go above the
+  fold and stay one scroll up. A spacer after the last answer gives the latest turn at least a panel's height, so it
+  can reach the top while its answer is short; the answer then grows below the question without dragging the view.
+  Following the bottom resumes only if the reader scrolls to the end of an answer longer than the panel. Opening a
+  conversation lands on its latest turn. Reduced motion: the jump is instant.
 
 ## The one bold thing: margin notes
 The evidence jump is the product. Clicking citation *n* paints the clay wash over the exact lines **and pins a

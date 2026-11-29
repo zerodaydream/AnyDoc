@@ -14,6 +14,15 @@ Read this first every session. Update it last.
   to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
   hidden sheets/rows/columns are read and labelled.
 
+## New question opens at the top (2026-11-29, owner request)
+- On send, the conversation smooth-scrolls so the new question sits at the top of the panel (24 px); earlier turns
+  are above the fold, one scroll up. A measured spacer after the last answer (`ChatPanel` `measureRoom`) lets the latest
+  turn reach the top; the answer grows below without moving the view; following resumes only when the reader scrolls
+  to the end of a long answer. No remounting of earlier messages.
+- E2E `frontend/web/e2e/chat-scroll-smoke.mjs` green in Brave: glide over 18 frames, monotonic, question 2 at 24 px,
+  question 1 above the fold, stays put after the answer finishes, scroll up restores it, page never scrolls. CSV and
+  XLSX smokes still green. Frontend unit tests 129 (jsdom has no layout: covered by the e2e).
+
 ## Reading-pace streaming (2026-11-29, owner request: "too fast to follow")
 - Reveal slowed to reading pace: ~60 chars/s (~12 words/s), backlog worked off over ~4 s, capped at 180 chars/s.
   Whole words only, each fading in (420 ms, slight blur; `features/chat/Words.tsx`, `.ad-word`); no fade replay at the
