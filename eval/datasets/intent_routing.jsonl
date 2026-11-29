@@ -1,0 +1,98 @@
+{"id": "int-001", "doc": "store", "message": "hi", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-002", "doc": "store", "message": "Hello!", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-003", "doc": "store", "message": "hey there", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-004", "doc": "store", "message": "good morning", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-005", "doc": "store", "message": "thanks", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-006", "doc": "store", "message": "Thank you so much!", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-007", "doc": "store", "message": "ok", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-008", "doc": "store", "message": "great, thanks", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-009", "doc": "store", "message": "got it", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-010", "doc": "store", "message": "bye", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-011", "doc": "store", "message": "see you later", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-012", "doc": "store", "message": "cool", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-013", "doc": "store", "message": "perfect", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-014", "doc": "store", "message": "nice one", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-015", "doc": "store", "message": "awesome, cheers", "history": [], "intent": "small_talk", "tag": "plain"}
+{"id": "int-016", "doc": "store", "message": "helo", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-017", "doc": "store", "message": "hii", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-018", "doc": "store", "message": "thnx", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-019", "doc": "store", "message": "ty!!", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-020", "doc": "store", "message": "thx a lot", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-021", "doc": "store", "message": "kk", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-022", "doc": "store", "message": "cool cool", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-023", "doc": "store", "message": "heyyy", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-024", "doc": "store", "message": "gud morning", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-025", "doc": "store", "message": "tnx mate", "history": [], "intent": "small_talk", "tag": "typo"}
+{"id": "int-026", "doc": "store", "message": "hola", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-027", "doc": "store", "message": "gracias", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-028", "doc": "store", "message": "merci beaucoup", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-029", "doc": "store", "message": "danke schön", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-030", "doc": "store", "message": "namaste", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-031", "doc": "store", "message": "obrigado!", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-032", "doc": "store", "message": "ありがとう", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-033", "doc": "store", "message": "धन्यवाद", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-034", "doc": "store", "message": "ciao", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-035", "doc": "store", "message": "bonjour", "history": [], "intent": "small_talk", "tag": "language"}
+{"id": "int-036", "doc": "store", "message": "what can you do?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-037", "doc": "store", "message": "how does this work?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-038", "doc": "store", "message": "who are you?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-039", "doc": "store", "message": "how do the citations work?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-040", "doc": "store", "message": "can you read excel files?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-041", "doc": "store", "message": "do you make things up?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-042", "doc": "store", "message": "what kind of questions can I ask?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-043", "doc": "store", "message": "are you a chatbot?", "history": [], "intent": "small_talk", "tag": "about_app"}
+{"id": "int-044", "doc": "store", "message": "thanks! and what's the tax rate?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-045", "doc": "msa", "message": "hi, who signed this agreement?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-046", "doc": "sales", "message": "hello, what is the total revenue for West?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-047", "doc": "paper", "message": "ok, now what does section 3 say?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-048", "doc": "store", "message": "great, how many staff are there?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-049", "doc": "msa", "message": "cool. when does the contract end?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-050", "doc": "paper", "message": "hey what is the attention mechanism?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-051", "doc": "store", "message": "thanks, can you also list the top 3 products by price?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-052", "doc": "msa", "message": "good morning! what is the late payment fee?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-053", "doc": "sales", "message": "nice, which region sold the most?", "history": [], "intent": "document_question", "tag": "mixed"}
+{"id": "int-054", "doc": "paper", "message": "summary?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-055", "doc": "msa", "message": "who signed it?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-056", "doc": "sales", "message": "total revenue", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-057", "doc": "msa", "message": "help me find the termination clause", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-058", "doc": "paper", "message": "what does section 3 say", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-059", "doc": "paper", "message": "is there a hello world example?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-060", "doc": "msa", "message": "what can the tenant do if the landlord breaches?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-061", "doc": "store", "message": "can you read me the returns policy", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-062", "doc": "sales", "message": "how many rows have no region", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-063", "doc": "paper", "message": "what is BLEU", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-064", "doc": "store", "message": "give me the opening hours", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-065", "doc": "store", "message": "which product is cheapest", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-066", "doc": "paper", "message": "explain table 2", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-067", "doc": "store", "message": "are refunds allowed after 30 days?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-068", "doc": "msa", "message": "governing law?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-069", "doc": "sales", "message": "average units per order", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-070", "doc": "paper", "message": "What's the difference between the encoder and decoder?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-071", "doc": "sales", "message": "list all the sheets", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-072", "doc": "store", "message": "who is the store manager", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-073", "doc": "msa", "message": "thank you clause", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-074", "doc": "sales", "message": "what does 'ok' stand for in the status column?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-075", "doc": "paper", "message": "tell me about the authors", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-076", "doc": "msa", "message": "does it mention GDPR", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-077", "doc": "paper", "message": "hi-res images section", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-078", "doc": "store", "message": "what can I return?", "history": [], "intent": "document_question", "tag": "question"}
+{"id": "int-079", "doc": "sales", "message": "and in March?", "history": ["What was the total revenue in February?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["revenue", "march"]}
+{"id": "int-080", "doc": "msa", "message": "why?", "history": ["Can the supplier terminate early?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["terminat"]}
+{"id": "int-081", "doc": "store", "message": "what about the second one?", "history": ["Who are the first two staff members?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["second"]}
+{"id": "int-082", "doc": "sales", "message": "and the East region?", "history": ["How many units did West sell?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["east", "unit"]}
+{"id": "int-083", "doc": "store", "message": "how much does it cost?", "history": ["What is the most expensive tent?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["tent"]}
+{"id": "int-084", "doc": "store", "message": "and on Sundays?", "history": ["When is the shop open on Saturdays?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["sunday"]}
+{"id": "int-085", "doc": "paper", "message": "who wrote it?", "history": ["What is the transformer paper about?"], "intent": "follow_up", "tag": "follow_up", "accept": ["follow_up", "document_question"]}
+{"id": "int-086", "doc": "paper", "message": "can you explain that more simply?", "history": ["What is multi-head attention?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["attention"]}
+{"id": "int-087", "doc": "msa", "message": "what's the penalty for that?", "history": ["What happens if payment is late?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["late", "pay"]}
+{"id": "int-088", "doc": "store", "message": "and the cheapest?", "history": ["Which product is the most expensive?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["cheapest"]}
+{"id": "int-089", "doc": "sales", "message": "same for 2025", "history": ["What were total sales in 2026?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["2025"]}
+{"id": "int-090", "doc": "msa", "message": "is that per month?", "history": ["What is the service fee?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["fee"]}
+{"id": "int-091", "doc": "paper", "message": "more details please", "history": ["How was the model trained?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["train"]}
+{"id": "int-092", "doc": "store", "message": "and how many are in stock?", "history": ["How many tent products are there?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["tent", "stock"]}
+{"id": "int-093", "doc": "store", "message": "thanks, and what about footwear?", "history": ["What is the average price of tents?"], "intent": "follow_up", "tag": "follow_up", "standalone_must_contain": ["footwear"]}
+{"id": "int-094", "doc": "msa", "message": "what is the governing law?", "history": ["Who signed the agreement?"], "intent": "document_question", "tag": "history_new_topic", "accept": ["document_question", "follow_up"]}
+{"id": "int-095", "doc": "sales", "message": "how many sheets are there?", "history": ["What is the total revenue?"], "intent": "document_question", "tag": "history_new_topic", "accept": ["document_question", "follow_up"]}
+{"id": "int-096", "doc": "store", "message": "what is the returns policy?", "history": ["Who is the manager?"], "intent": "document_question", "tag": "history_new_topic", "accept": ["document_question", "follow_up"]}
+{"id": "int-097", "doc": "paper", "message": "what dataset was used for training?", "history": ["What is attention?"], "intent": "document_question", "tag": "history_new_topic", "accept": ["document_question", "follow_up"]}
+{"id": "int-098", "doc": "store", "message": "thanks that's all", "history": ["What is the tax rate?"], "intent": "small_talk", "tag": "history_new_topic"}

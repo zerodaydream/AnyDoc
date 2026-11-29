@@ -64,6 +64,10 @@ html,
 body,
 #root {
   height: 100%;
+  /* The app is a fixed-height shell: every screen scrolls inside its own panel, never the page. Without this a
+     programmatic scroll (or an over-tall child) can shift the whole app and leave a blank band. */
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
@@ -151,11 +155,32 @@ body {
   margin-left: 2px;
   vertical-align: -0.15em;
   background: var(--accent);
-  animation: ad-blink 1s steps(2) infinite;
+  border-radius: 1px;
+  /* A soft pulse, not a hard blink: the text itself is what moves. */
+  animation: ad-blink 1.1s ease-in-out infinite;
+}
+/* Streamed words fade and settle in, so the eye can follow the reveal (features/chat/Words.tsx). */
+.ad-word {
+  animation: ad-word-in 420ms ease-out both;
+}
+@keyframes ad-word-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-word {
+    animation: none;
+  }
 }
 @keyframes ad-blink {
   50% {
-    opacity: 0;
+    opacity: 0.2;
   }
 }
 
@@ -177,6 +202,39 @@ body {
     animation: none;
     color: var(--text-muted);
     background: none;
+  }
+}
+
+/* Dialogs: a short rise and fade, nothing bouncy. */
+.ad-dialog {
+  animation: ad-dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ad-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-dialog {
+    animation: none;
+  }
+}
+
+/* Waiting lines: each new line rises in softly. */
+.ad-wait-line {
+  display: inline-block;
+  animation: ad-wait-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ad-wait-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-wait-line {
+    animation: none;
   }
 }
 
@@ -570,6 +628,241 @@ body {
   position: absolute;
 }
 
+/* CSV grid (M5): the table as a sheet on the sunken canvas. Hairline cells, sticky header row and row numbers,
+   interface face with tabular figures; number columns right-aligned. Only cells in view are rendered. */
+.ad-grid {
+  background: var(--sunken);
+  --ad-cell-line: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.ad-grid-body {
+  position: relative;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 calc(13px * var(--ad-scale, 1)) / var(--ad-row) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.ad-grid-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: 0 1px 0 var(--line);
+}
+.ad-grid-head[data-header='false'] .ad-grid-cell {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.ad-grid-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+}
+.ad-grid-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  padding-right: calc(10px * var(--ad-scale, 1));
+  background: var(--bg);
+  color: var(--text-muted);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--ad-cell-line);
+  font-size: 0.82em;
+  font-weight: 400;
+  user-select: none;
+}
+.ad-grid-head .ad-grid-gutter {
+  z-index: 3;
+  background: var(--surface);
+  border-bottom: 0;
+}
+.ad-grid-cell {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding: 0 calc(8px * var(--ad-scale, 1));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--ad-cell-line);
+  border-bottom: 1px solid var(--ad-cell-line);
+}
+.ad-grid-cell[data-num='true'] {
+  text-align: right;
+}
+.ad-grid-cell[data-hit='evidence'] {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  animation: ad-wash 240ms ease-out;
+}
+.ad-grid-cell[data-hit='low'] {
+  background: rgb(212 165 74 / 0.22);
+  box-shadow: inset 0 -2px 0 var(--warn);
+}
+.ad-grid-cell[data-find='match'] {
+  background: rgb(212 165 74 / 0.18);
+}
+.ad-grid-cell[data-find='current'] {
+  background: rgb(212 165 74 / 0.45);
+  outline: 1px solid var(--warn);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-grid-cell[data-hit] {
+    animation: none;
+  }
+}
+
+/* Spreadsheet viewer (M6): the CSV sheet plus Excel's own landmarks, kept quiet. */
+.ad-grid-merge {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.ad-grid-merge .ad-grid-cell {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+}
+.ad-grid-cell[data-letter='true'] {
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.ad-grid-cell[data-head='true'] {
+  font-weight: 600;
+}
+.ad-grid-cell[data-kind='b'] {
+  text-align: center;
+}
+.ad-grid-cell[data-kind='e'] {
+  color: var(--danger);
+}
+.ad-grid-cell[data-hidden='true'],
+.ad-grid-gutter[data-hidden='true'] {
+  color: var(--text-muted);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 45%, transparent) 6px 7px);
+}
+/* A result AnyDoc computed (the file had none): a small clay corner. Not computed: a warn corner. */
+.ad-grid-cell[data-status]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 calc(7px * var(--ad-scale, 1)) calc(7px * var(--ad-scale, 1)) 0;
+  border-color: transparent var(--accent) transparent transparent;
+}
+.ad-grid-cell[data-status='uncomputed']::after {
+  border-right-color: var(--warn);
+}
+.ad-grid-cell[data-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx {
+  background: var(--sunken);
+}
+.ad-xlsx-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text);
+  min-width: 0;
+}
+.ad-xlsx-ref {
+  flex: none;
+  min-width: 52px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ad-xlsx-fx {
+  flex: none;
+  color: var(--text-muted);
+}
+.ad-xlsx-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ad-xlsx-hint {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+.ad-xlsx-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--evidence);
+  color: var(--text);
+  font-size: 12px;
+}
+.ad-xlsx-badge[data-tone='warn'] {
+  background: rgb(212 165 74 / 0.22);
+}
+.ad-xlsx-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ad-xlsx-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-top: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ad-xlsx-tabs [role='tab']:hover {
+  color: var(--text);
+}
+.ad-xlsx-tabs [role='tab'][aria-selected='true'] {
+  border-top-color: var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.ad-xlsx-tabs [role='tab'][data-hidden='true'] {
+  font-style: italic;
+}
+.ad-xlsx-tabs [role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
 /* AnyDoc mark motion. Answers the user's question, so the motion is earned; still when idle. */
 .ad-mark-spark,
 .ad-mark-line {
@@ -639,5 +932,239 @@ body {
   .ad-mark *,
   .ad-mark[data-enter] * {
     animation: none !important;
+  }
+}
+
+/* JSON viewer (M7): a tree on the sunken canvas. Every row says where it is (line number, member name or element
+   position) and what it holds (value coloured by type, or a container's size and a preview). Only rows in view are
+   rendered; rows are fixed-height so citations and finds can scroll to any of them. */
+.ad-json {
+  background: var(--sunken);
+}
+.ad-json-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  min-width: 0;
+}
+.ad-json-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl; /* a long path keeps its end (the value's own name) in view */
+  text-align: left;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font: 400 12px var(--font-mono);
+}
+.ad-json-type {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.ad-json-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 12px var(--font-mono);
+}
+.ad-json-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.ad-json-syntax {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: help;
+}
+.ad-json-tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.ad-json-tool:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+.ad-jt {
+  position: relative;
+  min-width: 100%;
+  background: var(--bg);
+  font: 400 calc(13px * var(--ad-scale, 1)) / 1 var(--font-mono);
+  font-variant-ligatures: none;
+}
+.ad-jt-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--ad-scale, 1));
+  padding-right: 16px;
+  white-space: nowrap;
+  cursor: default;
+}
+.ad-jt-row:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.ad-jt-row[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--text-muted);
+}
+.ad-jt-row[data-hit='evidence'] {
+  background: var(--evidence);
+  box-shadow: inset 2px 0 0 var(--accent);
+  animation: ad-wash 240ms ease-out;
+}
+.ad-jt-row[data-hit='low'] {
+  background: rgb(212 165 74 / 0.22);
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+.ad-jt-row[data-find='match'] {
+  background: rgb(212 165 74 / 0.18);
+}
+.ad-jt-row[data-find='current'] {
+  background: rgb(212 165 74 / 0.45);
+}
+.ad-jt-no {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: stretch;
+  width: calc(var(--ad-gutter) + 24px);
+  padding-right: 12px;
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ad-jt-row:has(.ad-jt-pin) .ad-jt-no {
+  opacity: 1;
+}
+.ad-jt-indent {
+  flex: none;
+  align-self: stretch;
+  /* one hairline per level, so siblings line up visibly */
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(8px * var(--ad-scale, 1)),
+    color-mix(in srgb, var(--line) 80%, transparent) calc(8px * var(--ad-scale, 1)) calc(9px * var(--ad-scale, 1)),
+    transparent calc(9px * var(--ad-scale, 1)) calc(18px * var(--ad-scale, 1))
+  );
+}
+.ad-jt-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(16px * var(--ad-scale, 1));
+  height: calc(16px * var(--ad-scale, 1));
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.ad-jt-chev svg {
+  transition: rotate 120ms ease-out;
+}
+.ad-jt-chev[data-open='true'] svg {
+  rotate: 90deg;
+}
+button.ad-jt-chev:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.ad-jt-key {
+  color: var(--text);
+  font-weight: 500;
+}
+.ad-jt-index {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ad-jt-name {
+  flex: none;
+  margin-right: calc(6px * var(--ad-scale, 1));
+}
+.ad-jt-colon {
+  color: var(--text-muted);
+}
+.ad-jt-val {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--ad-scale, 1));
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-jt-val[data-type='string'] {
+  color: var(--text);
+}
+.ad-jt-val[data-type='number'] {
+  color: var(--accent-strong);
+}
+.ad-jt-val[data-type='bool'] {
+  color: var(--warn);
+}
+.ad-jt-val[data-type='null'] {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.ad-jt-brace {
+  color: var(--text-muted);
+}
+.ad-jt-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: 400 calc(11px * var(--ad-scale, 1)) / calc(17px * var(--ad-scale, 1)) var(--font-sans);
+}
+.ad-jt-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+.ad-jt-pin {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-jt-row[data-hit] {
+    animation: none;
+  }
+  .ad-jt-chev svg {
+    transition: none;
   }
 }

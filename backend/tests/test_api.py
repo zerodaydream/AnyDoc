@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncGenerator
@@ -6,6 +7,7 @@ from typing import Any, cast
 import pytest
 
 from backend.api.app import app
+from backend.core.config import get_settings
 from backend.ingestion.pipeline import ingest
 from backend.security.auth import Principal, get_principal
 from backend.tests.pdfgen import sample_report
@@ -22,10 +24,11 @@ async def _upload(client: Any, data: bytes, name: str = "report.pdf") -> dict[st
 
 async def _ready_doc(client: Any) -> dict[str, Any]:
     doc = await _upload(client, sample_report())
-    assert doc["status"] == "queued"
+    assert doc["status"] == "queued" and doc["ingested_at"] is None
     await ingest(uuid.UUID(client.enqueued[-1]))
     doc = (await client.get(f"/api/documents/{doc['id']}")).json()
     assert doc["status"] == "ready", doc
+    assert doc["ingested_at"] is not None and doc["ingested_at"] >= doc["created_at"]
     return {**doc, "sid": await _session(client, doc["id"])}
 
 
@@ -182,7 +185,8 @@ async def test_retrieval_failure_still_saves_a_readable_reply(client: Any, monke
 
     doc = await _ready_doc(client)
     monkeypatch.setattr(engine, "retrieve", broken)
-    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "hi"})).text)
+    q = {"question": "What does section 2 say?"}
+    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json=q)).text)
     assert [k for k, _ in events] == ["meta", "error"]
     msgs = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
     assert [m["role"] for m in msgs] == ["user", "assistant"]  # every question gets a reply
@@ -209,8 +213,9 @@ async def test_mid_stream_failure_restarts_once(client: Any, monkeypatch: pytest
         model_id = "flaky-once"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            calls.append(1)
-            if len(calls) == 1:
+            if schema.__name__ == "AnswerOut":
+                calls.append(1)
+            if len(calls) == 1 and schema.__name__ == "AnswerOut":
                 yield ("text", '{"status":"answered","segments":[{"text":"Partial')
                 raise TransientError("503")
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
@@ -238,7 +243,8 @@ async def test_sessions_do_not_share_context(client: Any, monkeypatch: pytest.Mo
         model_id = "spy"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            prompts.append(prompt)
+            if schema.__name__ == "AnswerOut":  # the answer prompt, not routing or planning
+                prompts.append(prompt)
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
                 yield d
 
@@ -263,9 +269,49 @@ async def test_rename_and_delete_session(client: Any) -> None:
     await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "revenue?"})
     r = await client.patch(f"/api/sessions/{doc['sid']}", json={"title": "  Q3   numbers "})
     assert r.json()["title"] == "Q3 numbers"
-    assert (await client.delete(f"/api/sessions/{doc['sid']}")).status_code == 204
+    await _session(client, doc["id"])  # a second conversation about the same document
+    r = await client.delete(f"/api/sessions/{doc['sid']}")
+    assert r.status_code == 200 and r.json() == {"document_deleted": False}
     assert (await client.get(f"/api/sessions/{doc['sid']}/messages")).status_code == 404
-    assert (await client.get(f"/api/documents/{doc['id']}")).json()["status"] == "ready"  # document kept
+    assert (await client.get(f"/api/documents/{doc['id']}")).json()["status"] == "ready"  # the other one uses it
+
+
+async def test_deleting_the_last_conversation_erases_the_document(client: Any) -> None:
+    from sqlalchemy import func, select
+
+    from backend.core.db import get_sessionmaker
+    from backend.core.models import AuditLog, Block, Chunk, DocumentVersion, Message
+    from backend.storage.local import get_storage
+
+    data = f"Region,Revenue\nWest,120\nEast,{uuid.uuid4().int % 1000}\n".encode()  # bytes no other test stores
+    doc = await _ready_csv(client, data, "erase.csv")
+    await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the Revenue for West?"})
+    async with get_sessionmaker()() as db:
+        key, vid = (
+            await db.execute(
+                select(DocumentVersion.storage_key, DocumentVersion.id).where(DocumentVersion.document_id == doc["id"])
+            )
+        ).one()
+
+    r = await client.delete(f"/api/sessions/{doc['sid']}")
+    assert r.status_code == 200 and r.json() == {"document_deleted": True}
+    assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 404
+    assert doc["id"] not in [d["id"] for d in (await client.get("/api/documents")).json()]
+    async with get_sessionmaker()() as db:
+        for model in (Block, Chunk, Message):
+            assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid)) == 0
+        actions = list(await db.scalars(select(AuditLog.action).where(AuditLog.target == doc["id"])))
+        assert "document.delete" in actions  # the record says it happened, with no content
+    with get_storage().local_path(key) as path:
+        assert not path.exists()
+
+
+async def test_deleting_a_conversation_while_its_document_is_processing_is_refused(client: Any) -> None:
+    doc = await _upload(client, sample_report())
+    sid = await _session(client, doc["id"])
+    r = await client.delete(f"/api/sessions/{sid}")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "still_processing"
+    assert (await client.get(f"/api/sessions/{sid}/messages")).status_code == 200  # nothing was deleted
 
 
 async def test_outline_lists_headings(client: Any) -> None:
@@ -401,7 +447,8 @@ async def test_models_and_ask_use_per_model_levels(client: Any, monkeypatch: pyt
         model_id = "spy"
 
         async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
-            seen.append(kw["thinking"])
+            if schema.__name__ == "AnswerOut":
+                seen.append(kw["thinking"])
             async for d in fake.stream_json(system, prompt, schema, usage, **kw):
                 yield d
 
@@ -469,6 +516,10 @@ async def test_formats_endpoint(client: Any) -> None:
         ("text", [".txt"]),
         ("markdown", [".md", ".markdown"]),
         ("docx", [".docx"]),
+        ("csv", [".csv", ".tsv"]),
+        ("xlsx", [".xlsx"]),
+        ("json", [".json", ".jsonc"]),
+        ("jsonl", [".jsonl", ".ndjson"]),
     ]
 
 
@@ -514,6 +565,154 @@ async def test_renamed_zip_as_docx_fails_gracefully(client: Any) -> None:
     assert doc["status"] == "failed" and doc["error"]["code"] == "type_mismatch"
 
 
+async def _ready_csv(client: Any, data: bytes, name: str = "orders.csv") -> dict[str, Any]:
+    doc = await _upload(client, data, name)
+    assert doc["format"] == "csv"
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "ready", doc
+    return {**doc, "sid": await _session(client, doc["id"])}
+
+
+async def test_csv_upload_ingest_ask_cites_computed_result(client: Any) -> None:
+    from backend.tests.csvgen import sample_orders
+
+    data = sample_orders()
+    doc = await _ready_csv(client, data)
+    assert doc["page_count"] is None and doc["extent"] == "120 rows, 11 columns"
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"].startswith("text/csv") and r.content == data
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the sum of Units for West?"}
+    )
+    events = _sse(r.text)
+    cites = [d["citation"] for k, d in events if k == "citation"]
+    assert cites and all(c["location"]["kind"] == "csv" and c["page"] is None for c in cites)
+    cite = cites[0]
+    assert cite["block_id"].startswith("csvq:")  # the computed result, not a guess from rows
+    assert cite["ref"] == "47 rows, Region and Units" and cite["location"]["rows"] == 47
+    done = events[-1][1]
+    assert done["status"] == "answered" and done["usage"]["computed"]["queries"] == 1
+    assert done["usage"]["computed"]["results"] == 1
+
+    # History keeps the validated citation; the computed block itself is never stored.
+    msgs = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
+    assert msgs[-1]["segments"][0]["citations"][0]["block_id"] == cite["block_id"]
+
+
+async def test_csv_lookup_without_computation_cites_rows(client: Any) -> None:
+    from backend.tests.csvgen import sample_orders
+
+    doc = await _ready_csv(client, sample_orders())
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "Which order mentions warranty ticket?"}
+    )
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("csv:") and cite["location"]["kind"] == "csv"
+    assert events[-1][1]["usage"]["computed"]["queries"] == 0
+
+
+async def test_csv_planning_failure_still_answers(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import computed
+    from backend.tests.csvgen import sample_orders
+
+    doc = await _ready_csv(client, sample_orders())
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("sandbox down")
+
+    monkeypatch.setattr(computed, "run_sandboxed", broken)
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the sum of Units for West?"}
+    )
+    events = _sse(r.text)
+    done = events[-1]
+    assert done[0] == "done" and done[1]["usage"]["computed"]["error"] == "RuntimeError"
+    assert all(d["citation"]["block_id"].startswith("csv:") for k, d in events if k == "citation")
+
+
+async def test_tsv_and_binary_csv(client: Any) -> None:
+    doc = await _ready_csv(client, b"id\tname\n1\talpha\n2\tbeta\n", "items.tsv")
+    assert doc["extent"] == "2 rows, 2 columns"
+    r = await client.post("/api/documents", params={"filename": "photo.csv"}, content=b"\x89PNG\r\n\x1a\n\x00\x00")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "type_mismatch"
+
+
+async def test_malformed_csv_fails_gracefully(client: Any) -> None:
+    doc = await _upload(client, b'a,b\n"never closed,1\n2,3\n', "broken.csv")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "malformed_csv"
+    assert "never closed" in doc["error"]["message"]
+
+
+async def test_xlsx_upload_renditions_ask_cites_computed_formula_result(client: Any) -> None:
+    import gzip
+
+    from backend.tests.xlsxgen import sample_workbook
+
+    data = sample_workbook()
+    doc = await _upload(client, data, "fernleaf.xlsx")
+    assert doc["format"] == "xlsx"
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "ready" and doc["extent"] == "3 sheets, 72 rows"
+    assert doc["renditions_url"] == f"/api/documents/{doc['id']}/renditions"
+
+    r = await client.get(f"{doc['renditions_url']}/sheet-1.json")
+    assert r.status_code == 200 and r.headers["content-encoding"] == "gzip"
+    sheet = json.loads(gzip.decompress(r.content)) if r.content[:2] == b"\x1f\x8b" else r.json()
+    assert sheet["name"] == "Summary" and "4:1" in sheet["computed"]
+    assert (await client.get(f"{doc['renditions_url']}/nope.json")).status_code == 404
+
+    sid = await _session(client, doc["id"])
+    r = await client.post(f"/api/sessions/{sid}/messages", json={"question": "What is the total Revenue for West?"})
+    events = _sse(r.text)
+    cites = [d["citation"] for k, d in events if k == "citation"]
+    assert cites and all(c["location"]["kind"] == "xlsx" for c in cites)
+    done = events[-1][1]
+    computed = done["usage"]["computed"]
+    assert done["status"] == "answered" and (computed["queries"], computed["results"]) == (1, 1)
+
+
+async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
+    from sqlalchemy import select
+
+    from backend.core.db import get_sessionmaker
+    from backend.core.models import DocumentVersion
+    from backend.storage.local import get_storage
+    from backend.tests.xlsxgen import XSheet, build
+
+    s = XSheet("S")
+    s.set("A1", "Name")
+    s.set("B1", "Value")
+    s.set("A2", "only this test")
+    s.set("B2", uuid.uuid4().int % 10_000)  # bytes (and renditions) no other test stores
+    doc = await _upload(client, build([s]), "erase.xlsx")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    sid = await _session(client, doc["id"])
+    async with get_sessionmaker()() as db:
+        meta = await db.scalar(select(DocumentVersion.meta).where(DocumentVersion.document_id == doc["id"]))
+    assert meta is not None
+    keys = list(meta["renditions"].values())
+    assert keys and all(get_storage().local_path(k).__enter__().exists() for k in keys)
+    r = await client.delete(f"/api/sessions/{sid}")
+    assert r.json() == {"document_deleted": True}
+    assert not any(get_storage().local_path(k).__enter__().exists() for k in keys)
+
+
+async def test_password_protected_xlsx_fails_gracefully(client: Any) -> None:
+    from backend.extraction.ooxml import CFB_MAGIC
+
+    doc = await _upload(client, CFB_MAGIC + b"\x00" * 1024, "locked.xlsx")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "encrypted"
+    assert "password" in doc["error"]["message"]
+
+
 async def test_stopped_answer_is_recorded_without_unverified_text(client: Any) -> None:
     from backend.answering.engine import answer_stream
     from backend.core.config import get_settings
@@ -550,11 +749,40 @@ def test_config_json_is_valid_and_env_overrides_it(monkeypatch: pytest.MonkeyPat
     assert Settings().app_env == "staging"
 
 
-async def test_web_lookup_runs_when_document_cannot_answer(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+class _Engine:
+    name = "Test search"
+
+    def __init__(self, fail: str | None = None) -> None:
+        self.fail, self.queries = fail, []  # type: ignore[var-annotated]
+
+    async def search(self, query: str, max_results: int) -> list[Any]:
+        from backend.websearch.base import SearchHit, SearchUnavailable
+
+        self.queries.append(query)
+        if self.fail:
+            raise SearchUnavailable(self.fail)
+        return [
+            SearchHit(
+                "Zebra facts",
+                "https://example.org/zebra",
+                "example.org",
+                "Plains zebras migrate up to 500 km each year across the Serengeti.",
+            )
+        ]
+
+
+def _use_engine(monkeypatch: pytest.MonkeyPatch, engine: _Engine) -> _Engine:
+    from backend.answering import engine as answer_engine
     from backend.core.config import get_settings
 
-    doc = await _ready_doc(client)
+    monkeypatch.setattr(answer_engine, "get_web_search", lambda: engine)
     monkeypatch.setattr(get_settings(), "web_search_enabled", True)
+    return engine
+
+
+async def test_web_lookup_runs_when_document_cannot_answer(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    doc = await _ready_doc(client)
+    engine = _use_engine(monkeypatch, _Engine())
     r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "zebra migration patterns"})
     events = _sse(r.text)
     kinds = [k for k, _ in events]
@@ -562,6 +790,9 @@ async def test_web_lookup_runs_when_document_cannot_answer(client: Any, monkeypa
     web = dict(events)["web"]
     assert web["status"] == "answered" and web["query"] == "zebra migration patterns"
     assert web["segments"][0]["sources"] == [0] and web["sources"][0]["uri"].startswith("https://")
+    assert "500 km" in web["segments"][0]["text"] and web["engine"] == "Test search"
+    assert engine.queries == ["zebra migration patterns"]
+    assert events[-1][1]["usage"]["web_engine"] == "Test search"
     assert events[-1][1]["status"] == "insufficient_evidence"  # the document answer is still an abstention
     assert not any(k == "citation" for k in kinds)  # web text never becomes a document citation
 
@@ -570,29 +801,234 @@ async def test_web_lookup_runs_when_document_cannot_answer(client: Any, monkeypa
 
 
 async def test_web_lookup_off_by_flag_and_skipped_when_answered(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from backend.core.config import get_settings
-
     doc = await _ready_doc(client)
     url = f"/api/sessions/{doc['sid']}/messages"
     kinds = [k for k, _ in _sse((await client.post(url, json={"question": "zebra migration patterns"})).text)]
     assert "web_searching" not in kinds  # flag off (the default)
-    monkeypatch.setattr(get_settings(), "web_search_enabled", True)
+    engine = _use_engine(monkeypatch, _Engine())
     kinds = [k for k, _ in _sse((await client.post(url, json={"question": "What was third quarter revenue?"})).text)]
     assert "citation" in kinds and "web_searching" not in kinds  # answered from the document, no web query
+    assert engine.queries == []
+
+
+async def test_no_web_lookup_for_questions_about_table_rows(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import computed
+
+    doc = await _ready_csv(client, b"Q,R\n1,2\n3,4\n", "tiny.csv")
+    engine = _use_engine(monkeypatch, _Engine())
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("sandbox down")
+
+    monkeypatch.setattr(computed, "run_sandboxed", broken)  # the plan has a query, but nothing gets computed
+    url = f"/api/sessions/{doc['sid']}/messages"
+    events = _sse((await client.post(url, json={"question": "What is the sum of Q?"})).text)
+    kinds = [k for k, _ in events]
+    done = events[-1][1]
+    assert done["status"] == "insufficient_evidence" and done["usage"]["computed"]["queries"] == 1
+    assert "web_searching" not in kinds and engine.queries == []  # the web can't know this file's rows
+
+    # A question the planner doesn't turn into a query still falls back to the web.
+    events = _sse((await client.post(url, json={"question": "zebra migration patterns"})).text)
+    assert "web_searching" in [k for k, _ in events] and engine.queries == ["zebra migration patterns"]
 
 
 async def test_web_lookup_failure_degrades(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from backend.core.config import get_settings
-    from backend.llm.base import WebSearchUnavailable
-    from backend.llm.providers.fake import FakeProvider
-
-    async def quota(*a: Any, **kw: Any) -> Any:
-        raise WebSearchUnavailable("Web search quota is used up for this API key.")
-
-    monkeypatch.setattr(FakeProvider, "web_answer", quota)
-    monkeypatch.setattr(get_settings(), "web_search_enabled", True)
+    _use_engine(monkeypatch, _Engine(fail="Web search quota is used up for now."))
     doc = await _ready_doc(client)
     events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "zebra herds"})).text)
     web = dict(events)["web"]
     assert web["status"] == "unavailable" and "quota" in web["note"] and web["segments"] == []
     assert events[-1][0] == "done" and events[-1][1]["status"] == "insufficient_evidence"
+
+
+# --- admin ----------------------------------------------------------------------------------------------------
+
+
+async def test_admin_delete_document_removes_everything(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy import func, select
+
+    from backend.core.config import get_settings
+    from backend.core.db import get_sessionmaker
+    from backend.core.models import Block, ChatSession, Chunk, DocumentVersion, Message
+    from backend.storage.local import get_storage
+
+    data = f"Region,Revenue\nWest,120\nEast,{uuid.uuid4().int % 1000}\n".encode()  # bytes no other test stores
+    doc = await _ready_csv(client, data, "admin.csv")
+    twin = await _ready_csv(client, data, "admin.csv")  # same bytes: shares the stored file
+    await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the Revenue for West?"})
+    url = f"/api/admin/documents/{doc['id']}"
+
+    assert (await client.delete(url)).status_code == 404  # ADMIN_TOKEN unset: the endpoint doesn't exist
+    monkeypatch.setattr(get_settings(), "admin_token", "s3cret")
+    assert (await client.delete(url)).status_code == 403
+    assert (await client.delete(url, headers={"X-Admin-Token": "wrong"})).status_code == 403
+    assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 200
+
+    async with get_sessionmaker()() as db:
+        key, vid = (
+            await db.execute(
+                select(DocumentVersion.storage_key, DocumentVersion.id).where(DocumentVersion.document_id == doc["id"])
+            )
+        ).one()
+        for model in (Block, Chunk, Message):  # there is something to delete
+            assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid))
+    with get_storage().local_path(key) as path:
+        assert path.exists()
+
+    admin = {"X-Admin-Token": "s3cret"}
+    assert (await client.delete(url, headers=admin)).status_code == 204
+    assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 404
+    assert (await client.delete(url, headers=admin)).status_code == 404
+    async with get_sessionmaker()() as db:
+        assert not await db.scalar(select(func.count()).where(DocumentVersion.document_id == doc["id"]))
+        assert not await db.scalar(select(func.count()).where(ChatSession.document_id == doc["id"]))
+        for model in (Block, Chunk, Message):
+            assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid)) == 0
+    with get_storage().local_path(key) as path:
+        assert path.exists()  # the twin still uses these bytes
+
+    assert (await client.delete(f"/api/admin/documents/{twin['id']}", headers=admin)).status_code == 204
+    with get_storage().local_path(key) as path:
+        assert not path.exists()  # last reference gone: the file goes too
+
+
+async def test_admin_delete_refuses_a_document_still_processing(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "admin_token", "s3cret")
+    doc = await _upload(client, sample_report())
+    r = await client.delete(f"/api/admin/documents/{doc['id']}", headers={"X-Admin-Token": "s3cret"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "still_processing"
+
+
+async def _ready(client: Any, data: bytes, name: str, fmt: str) -> dict[str, Any]:
+    doc = await _upload(client, data, name)
+    assert doc["format"] == fmt
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "ready", doc
+    return {**doc, "sid": await _session(client, doc["id"])}
+
+
+async def test_json_upload_ingest_ask_cites_computed_result(client: Any) -> None:
+    from backend.tests.jsongen import sample_store
+
+    data = sample_store()
+    doc = await _ready(client, data, "store.json", "json")
+    assert doc["page_count"] is None and doc["extent"] == "83 lines"
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"].startswith("application/json") and r.content == data
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the total stock of Tents?"}
+    )
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("jsonq:") and cite["location"]["kind"] == "json"
+    assert cite["ref"].startswith("$.products[") and cite["location"]["regions"][0]["keys"] == ["category", "stock"]
+    assert events[-1][1]["usage"]["computed"]["queries"] == 1
+
+
+async def test_json_config_without_arrays_skips_planning(client: Any) -> None:
+    data = b'{\n  // app settings\n  "theme": {"mode": "dark", "accent": "teal"},\n  "retries": 3,\n}\n'
+    doc = await _ready(client, data, "settings.jsonc", "json")
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Which accent colour (teal?)"})
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["block_id"].startswith("json:") and cite["ref"].startswith("$.theme")
+    assert "computed" not in events[-1][1]["usage"]  # no arrays of objects: no planning call
+
+
+async def test_jsonl_upload_and_malformed_json(client: Any) -> None:
+    lines = b"".join(b'{"id": %d, "ms": %d}\n' % (i, i * 10) for i in range(5))
+    doc = await _ready(client, lines, "log.jsonl", "jsonl")
+    assert doc["extent"] == "5 records"
+    doc = await _upload(client, b'{"a": [1, 2,, 3]}', "broken.json")
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{doc['id']}")).json()
+    assert doc["status"] == "failed" and doc["error"]["code"] == "malformed_json"
+    assert "line 1, column 13" in doc["error"]["message"]
+    r = await client.post("/api/documents", params={"filename": "photo.json"}, content=b"\x89PNG\r\n\x1a\n\x00\x00")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "type_mismatch"
+
+
+async def test_small_talk_is_answered_by_the_router_without_waiting_for_retrieval(
+    client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.answering import engine
+
+    async def slow(*_: Any, **__: Any) -> Any:
+        await asyncio.sleep(60)  # the speculative search must be cancelled, not awaited
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "retrieve", slow)
+    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Thanks!"})).text)
+    assert [k for k, _ in events] == ["meta", "text_delta", "done"]
+    assert events[0][1]["route"] == "small_talk" and events[2][1]["status"] == "answered"
+    intent = events[2][1]["usage"]["intent"]
+    assert intent["intent"] == "small_talk" and intent["model"] == get_settings().llm_fast_model
+    assert events[2][1]["usage"]["total_ms"] < 5000
+    msgs = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
+    assert msgs[-1]["content"].startswith("Hello!") and msgs[-1]["segments"][0]["citations"] == []
+
+
+async def test_follow_up_is_searched_as_a_standalone_question(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine
+    from backend.retrieval.retriever import retrieve as real
+
+    searched: list[str] = []
+
+    async def spy(db: Any, principal: Any, version_id: Any, q: str, *rest: Any) -> Any:
+        searched.append(q)
+        return await real(db, principal, version_id, q, *rest)
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "retrieve", spy)
+    url = f"/api/sessions/{doc['sid']}/messages"
+    await client.post(url, json={"question": "third quarter revenue?"})
+    events = _sse((await client.post(url, json={"question": "and operating costs?"})).text)
+    assert events[-1][1]["usage"]["intent"]["intent"] == "follow_up"
+    assert searched[-1] == "third quarter revenue? operating costs?"  # the fake router's restatement
+    assert events[-1][1]["status"] == "answered"
+
+
+async def test_routing_failure_answers_as_a_document_question(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine
+    from backend.llm.providers.fake import FakeProvider
+
+    fake = FakeProvider()
+
+    class BrokenRouter:
+        model_id = "broken-router"
+
+        async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
+            if schema.__name__ == "IntentOut":
+                await asyncio.sleep(60)  # never answers: the timeout must route it as a document question
+            async for d in fake.stream_json(system, prompt, schema, usage, **kw):
+                yield d
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "get_llm", lambda: BrokenRouter())
+    monkeypatch.setattr(get_settings(), "intent_timeout_s", 0.2)
+    events = _sse(
+        (await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "third quarter revenue"})).text
+    )
+    done = events[-1][1]
+    assert done["usage"]["intent"] == {
+        **done["usage"]["intent"],
+        "intent": "document_question",
+        "error": "TimeoutError",
+    }
+    assert any(k == "citation" for k, _ in events)  # answered from the document as usual
+
+
+async def test_table_planning_runs_on_the_fast_model(client: Any) -> None:
+    from backend.tests.csvgen import sample_orders
+
+    doc = await _ready_csv(client, sample_orders())
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the sum of Units for West?"}
+    )
+    usage = _sse(r.text)[-1][1]["usage"]
+    assert usage["computed"]["model"] == get_settings().llm_fast_model and usage["computed"]["queries"] == 1

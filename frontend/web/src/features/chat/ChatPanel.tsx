@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, FileText, Square } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type DocumentOut, type MessageOut, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
 import { useUi } from '../../stores/ui'
@@ -9,6 +9,9 @@ import { AssistantMessage } from './AssistantMessage'
 import { ModelControls } from './ModelControls'
 import { useModelChoice } from './modelChoice'
 import { starterQuestions } from './starters'
+
+const TOP_GAP = 24 // the question's distance from the top of the panel when it opens there (= the list's top padding)
+const BOTTOM_PAD = 32 // the list's bottom padding
 
 export function ChatPanel({ session, doc }: { session: SessionOut; doc: DocumentOut }) {
   const qc = useQueryClient()
@@ -19,20 +22,81 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const [draft, setDraft] = useState('')
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-  const end = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const stick = useRef(true) // follow the bottom as content grows (on open; or once the reader scrolls down there)
+  // The latest turn opens at the top of the panel, like ChatGPT and Claude: the question just asked sits at the top,
+  // its answer streams below it, earlier turns are above (scroll up to see them). A spacer after the last answer gives
+  // that turn at least a panel's height, so it can reach the top even while the answer is short.
+  const lastQuestion = useRef<HTMLDivElement>(null)
+  const spacer = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  const anchor = useRef(false) // scroll the new question to the top after the next render
+  const anchoring = useRef(false) // our own smooth scroll is running: its scroll events aren't the reader's
   const activate = useUi((s) => s.activate)
   const busy = live?.status === 'streaming'
   const choice = useModelChoice()
 
+  /** Space needed below the latest turn for its question to reach the top of the panel. */
+  const measureRoom = useCallback(() => {
+    const el = scroller.current
+    const q = lastQuestion.current
+    const end = spacer.current
+    if (!el || !q || !end) return 0
+    const turn = end.getBoundingClientRect().top - q.getBoundingClientRect().top // question + answer, spacer excluded
+    const next = Math.max(0, Math.round(el.clientHeight - TOP_GAP - turn - BOTTOM_PAD))
+    setRoom(next)
+    return next
+  }, [])
+
+  // Scroll only the conversation itself. scrollIntoView would also scroll every ancestor, the page included, and
+  // shift the whole app up (owner bug report 2026-11-29).
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' }) // newer Chromium returns a Promise: never return it as cleanup
+    const el = scroller.current
+    if (stick.current && el) el.scrollTop = el.scrollHeight
   }, [history.data, live])
+  // A new question: give its turn room, then glide it to the top of the panel.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    const q = lastQuestion.current
+    if (!anchor.current || !el || !q) return
+    anchor.current = false
+    const end = spacer.current
+    if (end) end.style.height = `${measureRoom()}px` // now, not after the state update: the scroll needs the room
+    const top = el.scrollTop + q.getBoundingClientRect().top - el.getBoundingClientRect().top - TOP_GAP
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    anchoring.current = true
+    const done = () => {
+      anchoring.current = false
+      el.removeEventListener('scrollend', done)
+    }
+    el.addEventListener('scrollend', done)
+    window.setTimeout(done, 900) // browsers without scrollend
+    if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
+    else el.scrollTop = top
+  })
+  // Content grows (the answer reveals a few characters per frame, smoothReveal.ts) and the panel resizes: keep the
+  // room right, and follow the bottom only when the reader chose to be there.
+  useEffect(() => {
+    const el = scroller.current
+    const body = content.current
+    if (!el || !body || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      measureRoom()
+      if (stick.current && !anchoring.current) el.scrollTop = el.scrollHeight
+    })
+    ro.observe(body)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [measureRoom])
   useEffect(() => () => abort.current?.abort(), [session.id])
 
   async function ask(question: string) {
     const q = question.trim()
     if (!q || busy || !ready) return
     setDraft('')
+    stick.current = false // the new turn opens at the top; the answer grows below it without dragging the view
+    anchor.current = true
     setLive(startAnswer(q))
     abort.current = new AbortController()
     try {
@@ -81,13 +145,25 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const questionSaved =
     !!live &&
     (messages.some((m) => m.id === live.userMessageId) || (lastMsg?.role === 'user' && lastMsg.content === live.question))
+  // The question the latest turn starts with: the live one until history has it, else the last saved question.
+  const lastQuestionId = showLive && live && !questionSaved ? null : messages.findLast((m) => m.role === 'user')?.id
   const empty = ready && history.isSuccess && messages.length === 0 && !live
   const starters = starterQuestions(outline.data ?? [])
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-bg" aria-label="Conversation">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={(e) => {
+          if (anchoring.current) return
+          const el = e.currentTarget
+          // While the turn fits under its question (room left), never follow. Once the answer runs past the panel,
+          // following resumes only if the reader scrolls down to its end themselves.
+          stick.current = room === 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 80
+        }}
+      >
+        <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
           {empty && (
             <div className="pt-[12vh]">
               <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
@@ -123,17 +199,17 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               // A question with no saved reply (older failures): still answer it, so the conversation reads right.
               messages[i + 1]?.role === 'user' || (i === messages.length - 1 && !live) ? (
                 <Fragment key={m.id}>
-                  <UserBubble text={m.content} />
+                  <UserBubble text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
                   <AssistantMessage id={`${m.id}:missing`} segments={[]} status="error" error="No answer was saved for this question. Try asking again." />
                 </Fragment>
               ) : (
-                <UserBubble key={m.id} text={m.content} />
+                <UserBubble key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
               )
             ) : (
               <AssistantMessage key={m.id} id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
             ),
           )}
-          {showLive && live && !questionSaved && <UserBubble text={live.question} />}
+          {showLive && live && !questionSaved && <UserBubble text={live.question} ref={lastQuestion} />}
           {showLive && live && (
             <AssistantMessage
               id={live.id ?? 'live'}
@@ -152,7 +228,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               live
             />
           )}
-          <div ref={end} />
+          {/* Room for the latest turn to open at the top (measureRoom); 0 once its answer fills the panel. */}
+          <div ref={spacer} aria-hidden style={{ height: room, flex: 'none' }} />
         </div>
       </div>
       <form
@@ -216,9 +293,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, ref }: { text: string; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="flex justify-end">
+    <div ref={ref} className="flex justify-end">
       <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-6 text-fg">{text}</p>
     </div>
   )

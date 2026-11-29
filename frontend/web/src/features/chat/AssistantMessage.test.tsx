@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Citation } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 import { AssistantMessage } from './AssistantMessage'
+import { WAIT_LINES } from './waitLines'
 
 const cite: Citation = {
   block_id: 'pdf:4:2:ab',
@@ -50,7 +51,7 @@ describe('AssistantMessage', () => {
     let a = startAnswer('What does BLEU stand for?')
     a = applyEvent(a, { event: 'web_searching', data: { query: 'BLEU machine translation full form' } })
     const { rerender, container } = render(<AssistantMessage id="w1" {...a} />)
-    expect(screen.getByText('The document doesn’t say.')).toBeInTheDocument()
+    expect(screen.getByText('I couldn’t find an answer to this in your document, so I’m checking the web as well.')).toBeInTheDocument()
     expect(screen.getByText(/Searching the web for “BLEU machine translation full form”/)).toBeInTheDocument()
 
     const web = {
@@ -62,21 +63,22 @@ describe('AssistantMessage', () => {
         { title: 'Unused', uri: 'https://unused.example', domain: 'unused.example' },
       ],
       search_queries: [],
-      entry_html: '<div>chip</div>',
+      engine: 'Tavily',
       note: null,
     }
     a = applyEvent(applyEvent(a, { event: 'web', data: web }), { event: 'done', data: { status: 'insufficient_evidence' } })
     rerender(<AssistantMessage id="w1" {...a} />)
     expect(screen.getByText('BLEU stands for Bilingual Evaluation Understudy.')).toBeInTheDocument()
+    expect(screen.getByText('I couldn’t find an answer to this in your document, so I checked the web as well.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Example reference/ })).toHaveAttribute('href', 'https://example.org/bleu')
     expect(screen.queryByText(/Unused/)).toBeNull() // only sources that back a sentence are listed
     expect(screen.queryByRole('button', { name: /^Citation/ })).toBeNull()
-    const chip = container.querySelector('iframe')!
-    expect(chip.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox') // no scripts
+    expect(screen.getByText('via Tavily')).toBeInTheDocument()
+    expect(container.querySelector('iframe')).toBeNull() // no third-party HTML any more
   })
 
   it('explains an unavailable web lookup', () => {
-    const web = { status: 'unavailable' as const, query: 'q', segments: [], sources: [], search_queries: [], entry_html: null, note: 'Web search quota is used up for this API key.' }
+    const web = { status: 'unavailable' as const, query: 'q', segments: [], sources: [], search_queries: [], note: 'Web search quota is used up for this API key.' }
     render(<AssistantMessage id="w2" status="insufficient_evidence" segments={[]} web={web} />)
     expect(screen.getByText('Web search quota is used up for this API key.')).toBeInTheDocument()
   })
@@ -98,7 +100,7 @@ describe('AssistantMessage', () => {
         closest={[{ block_id: 'pdf:1:0:aa', page: 1, quote: 'Nearby text', location: cite.location }]}
       />,
     )
-    expect(screen.getByText('The document doesn’t say.')).toBeInTheDocument()
+    expect(screen.getByText('I couldn’t find an answer to this in your document. Asking it in other words may help.')).toBeInTheDocument()
     expect(screen.getByText(/Nearby text/)).toBeInTheDocument()
   })
 
@@ -132,21 +134,61 @@ describe('stopped answers', () => {
   it('shows a plain note when stopped before any answer', () => {
     render(<AssistantMessage id="m8" segments={[]} status="stopped" />)
     expect(screen.getByText('Response stopped.')).toBeInTheDocument()
-    expect(screen.queryByText(/Reading the whole document/)).toBeNull()
+    expect(screen.queryByText(/Reading through your document/)).toBeNull()
+  })
+})
+
+describe('waiting for the answer', () => {
+  it('walks through plain status lines, without counts, and rests on the last one', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<AssistantMessage id="w9" segments={[]} status="streaming" />)
+      expect(screen.getByText(WAIT_LINES[0])).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(2400))
+      expect(screen.getByText(WAIT_LINES[1])).toBeInTheDocument()
+      for (let k = 0; k < 10; k++) act(() => vi.advanceTimersByTime(2400)) // each line schedules the next
+      expect(screen.getByText(WAIT_LINES.at(-1)!)).toBeInTheDocument()
+      expect(screen.getByRole('article')).not.toHaveTextContent(/\d/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives way to the model’s thoughts as soon as they arrive', () => {
+    render(<AssistantMessage id="w10" segments={[]} status="streaming" reasoning="Looking at the table." />)
+    expect(screen.queryByText(WAIT_LINES[0])).toBeNull()
   })
 })
 
 describe('AnyDoc mark beside the answer', () => {
   const mark = (c: HTMLElement) => c.querySelector('svg.ad-mark')!
 
-  it('thinks before text, streams with text, rests when done', () => {
+  it('thinks before text, streams with text, rests when done', { timeout: 20_000 }, async () => {
     const { container, rerender } = render(<AssistantMessage id="m" status="streaming" segments={[]} live />)
     expect(mark(container).getAttribute('data-state')).toBe('thinking')
     expect(mark(container).hasAttribute('data-enter')).toBe(true)
     rerender(<AssistantMessage id="m" status="streaming" segments={[{ text: 'Q3 revenue', citations: [] }]} live />)
     expect(mark(container).getAttribute('data-state')).toBe('streaming')
     rerender(<AssistantMessage id="m" status="answered" segments={[{ text: 'Q3 revenue.', citations: [] }]} live />)
-    expect(mark(container).getAttribute('data-state')).toBe('idle')
+    // The mark rests once the text on screen has caught up with the text received.
+    await waitFor(() => expect(mark(container).getAttribute('data-state')).toBe('idle'), { timeout: 9000 })
+    expect(container.querySelector('article')).toHaveTextContent('Q3 revenue.')
+  })
+
+  it('reveals streamed text at reading pace, whole words fading in, citations after their sentence', { timeout: 20_000 }, async () => {
+    const burst = 'Revenue grew to 4.2 million in the third quarter, driven by new contracts.'
+    const cite = { block_id: 'b1', quote: '4.2 million', page: 3, ref: 'page 3', location: { kind: 'pdf', regions: [] }, match: 'exact', score: 100, flags: [] } as unknown as Citation
+    const { container, rerender } = render(<AssistantMessage id="smooth" status="streaming" segments={[]} live />)
+    rerender(<AssistantMessage id="smooth" status="streaming" segments={[{ text: burst, citations: [cite] }]} live />)
+    const shown = () => container.querySelector('article p')?.textContent ?? ''
+    expect(shown().length).toBeLessThan(burst.length) // not all at once
+    await waitFor(() => expect(shown().trim().length).toBeGreaterThan(0))
+    const partial = shown().trim()
+    if (partial.length < burst.length) expect(burst.startsWith(partial) && /\s/.test(burst[partial.length] ?? ' ')).toBe(true) // whole words only
+    expect(container.querySelector('.ad-word')).not.toBeNull() // new words fade in
+    expect(container.querySelector('[aria-label^="Citation 1"]')).toBeNull()
+    await waitFor(() => expect(shown()).toContain(burst), { timeout: 9000 }) // animation frames are slow under load
+    await waitFor(() => expect(container.querySelector('[aria-label^="Citation 1"]')).not.toBeNull())
   })
 
   it('does not replay the arrival for saved answers', () => {

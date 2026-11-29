@@ -1,0 +1,5 @@
+{"id": 1, "ok": true}
+
+{"id": 2, "ok": false, "tags": ["a"]}
+[1, 2]
+"text"

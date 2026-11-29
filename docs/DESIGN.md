@@ -70,10 +70,12 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   Previous 30 days / Older; each row = title (first question) + document name. Rename (double-click or pencil),
   delete (two-step confirm). Collapses to zero width (Ctrl/Cmd+B); a drawer on narrow screens. A conversation
   appears in the list once it has a first question.
-- **Home** (no conversation open): serif headline, drop zone, and "Start a new conversation about" recent documents.
+- **Home** (no conversation open): serif headline, drop zone, and "Click to converse with your old document uploads" recent documents.
 - **Conversation**: header with the conversation title; user turns are right-aligned bubbles; answers are serif
   prose with numbered clay pills; sources below as quote blocks (clay rule, italic serif quote, page). Before the
-  first word: a status line saying what is being read ("Reading the whole document (461 passages)…").
+  first word (and while no thoughts arrive): plain status lines that step through every answer's stages every
+  2.4 s and rest on the last ("Reading through your document…" … "Putting the answer together…"). No counts or
+  internals (`features/chat/waitLines.ts`).
 - **Empty conversation**: document chip, "What would you like to know?", and "Or start with a section" — the
   document's real headings with page numbers (from `/outline`), so starters are grounded, never invented.
 - **Viewer**: Sections menu, typed page jump, evidence-location stepper (multi-region), find, zoom.
@@ -103,6 +105,27 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   wash (CSS Highlight API); the numbered pin sits in the page margin beside the first cited paragraph. A quote
   across table cells washes each cell's paragraph. Find paints all matches and the current one.
 
+## CSV viewer (M5)
+- The table as a sheet on the sunken canvas: hairline cells, a sticky header row on `--surface` (weight 600) and a
+  sticky row-number gutter. Interface face with tabular figures; number columns right-aligned. Files without a header
+  show muted "Column A…" names. Row numbers are the file's records, so they match citation labels ("row 12, Total").
+- Evidence: cited cells get the `--evidence` wash with a 2 px clay underline (240 ms fade, none with reduced motion);
+  the numbered pin replaces the row number of the first cited row. A computed answer washes every cell it read;
+  the toolbar stepper walks those regions. Find washes matches in warn; the current one is outlined.
+- Only rows and columns in view are in the DOM (`role=grid` with row/column indexes for screen readers).
+
+## Spreadsheet viewer (M6, XLSX)
+- Same sheet as CSV (shared `viewers/grid`), with Excel's landmarks kept quiet: column letters (muted, centred) pinned
+  on top, the spreadsheet's own row numbers in the gutter, the table's header row in weight 600, merged ranges drawn
+  as one cell, number and date cells right-aligned, errors in `--danger`.
+- A 32 px formula bar on `--surface` above the grid: cell reference, an fx glyph, the formula (mono, 12 px) or value,
+  and a pill when the result is AnyDoc's — "Computed by AnyDoc" (evidence wash) or "Not computed" (warn wash, reason
+  on hover). In the grid the same facts are a 7 px corner triangle: clay = computed, warn = not computed.
+- Hidden rows and columns stay visible with a faint diagonal hatch and muted text ("Hidden in Excel" on hover).
+- Sheet tabs along the bottom on `--surface`: the open sheet has a 2 px clay top rule, weight 600 and the page
+  background; hidden sheets are italic with an eye-off glyph; a clay dot marks sheets holding evidence.
+- Citations open their sheet; wash, pin and stepper behave as in CSV. Find searches every sheet (current sheet first).
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.
@@ -112,6 +135,21 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   page in, then pops the sparkle. While thinking, the sparkle shrinks, swells and turns, and the lines are read in turn.
   While text streams, it twinkles softly. Once done, it is still. All of this motion answers the user's question.
   Reduced motion: no animation.
+- Smooth streaming (2026-11-29, owner request): models send text in bursts, so the screen never paints a burst at once.
+  Revised the same day (owner: "too fast to follow with the eyes"): text is revealed at reading pace, a whole word at a
+  time, each word fading in from a slight blur over 420 ms (`.ad-word`, `features/chat/Words.tsx`). Pace
+  (`features/chat/smoothReveal.ts`): ~60 characters (~12 words) a second, speeding up gently only when the model is far
+  ahead (backlog worked off over ~4 s, never above 180 characters a second). It never goes backwards, a live answer
+  reveals from its start even if it arrived whole, and the saved message continues from the live one without
+  replaying the fade. Citation pills appear once their sentence is fully shown. Thought summaries use the same pace. The
+  caret pulses softly instead of blinking. The chat follows the growing answer only while the reader is at the
+  bottom; scrolling up stops it. Reduced motion: text appears as it arrives.
+- A new question opens a new page (2026-11-29, owner request, as in ChatGPT/Claude): on send, the conversation glides
+  (smooth scroll, ~0.3 s) until the new question sits 24 px below the top of the panel; earlier turns go above the
+  fold and stay one scroll up. A spacer after the last answer gives the latest turn at least a panel's height, so it
+  can reach the top while its answer is short; the answer then grows below the question without dragging the view.
+  Following the bottom resumes only if the reader scrolls to the end of an answer longer than the panel. Opening a
+  conversation lands on its latest turn. Reduced motion: the jump is instant.
 
 ## The one bold thing: margin notes
 The evidence jump is the product. Clicking citation *n* paints the clay wash over the exact lines **and pins a
@@ -124,7 +162,9 @@ none. Low-confidence evidence uses `--warn` for wash, pill and pin.
 - Empty workspace: "Drop a PDF here or choose a file. Answers will link to the exact page and line." Button: "Choose file".
 - Processing: step list with live state — Uploading, Checking file, Reading pages (12 of 38), Indexing, Ready.
 - Failed: say what and what to do. "This PDF couldn't be opened: the file is damaged. Try exporting it again." Button: "Upload another file".
-- Abstain: "The document doesn't say." followed by the closest passages it did check, each clickable.
+- Abstain: "I couldn't find an answer to this in your document." then what happens next: ", so I'm checking the web
+  as well." while the web search runs (", so I checked…" after), otherwise "Asking it in other words may help." and
+  the closest passages it did check, each clickable.
 - Citation dropped during streaming: the sentence fades to muted with "Removed: couldn't verify against the document."
 
 ## Principles

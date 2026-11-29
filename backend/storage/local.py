@@ -21,7 +21,9 @@ class StoredObject:
 
 class Storage(Protocol):
     async def put_stream(self, chunks: AsyncIterator[bytes], max_bytes: int) -> StoredObject: ...
+    def put_bytes(self, data: bytes) -> StoredObject: ...
     def local_path(self, key: str) -> AbstractContextManager[Path]: ...
+    def delete(self, key: str) -> None: ...
 
 
 class LocalDiskStorage:
@@ -65,8 +67,29 @@ class LocalDiskStorage:
             Path(tmp_name).unlink(missing_ok=True)  # noqa: ASYNC240 - cleanup path, tiny syscall
             raise
 
+    def put_bytes(self, data: bytes) -> StoredObject:
+        """Store a small derived file (a viewer rendition), content-addressed and immutable like originals."""
+        key = hashlib.sha256(data).hexdigest()
+        dest = self._path(key)
+        if not dest.exists():
+            dest.parent.mkdir(exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(dir=self.tmp)
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(data)
+                os.replace(tmp_name, dest)
+                os.chmod(dest, 0o444)
+            except BaseException:
+                Path(tmp_name).unlink(missing_ok=True)
+                raise
+        return StoredObject(key, key, len(data))
+
     def local_path(self, key: str) -> AbstractContextManager[Path]:
         return nullcontext(self._path(key))
+
+    def delete(self, key: str) -> None:
+        """Remove a stored file. Only for deletion, and only once no version references the key."""
+        self._path(key).unlink(missing_ok=True)
 
 
 _storage: Storage | None = None

@@ -2,13 +2,240 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-11-26)
+## Current state (2026-11-29)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
 - **M3 — TXT/Markdown: built and tested; live Gemini eval baseline still to run.** Owner chose (2026-11-26) to do
   M3 ahead of M2 because M2 is blocked.
-- **M4 — DOCX: built and tested on branch `feature/m4-docx` (uncommitted); live-model eval baseline still to run.**
+- **M4 — DOCX: built and tested, committed on `feature/m4-docx`; live-model eval baseline still to run.**
+- **M5 — CSV: built and tested, committed on `feature/m5-csv`; live-model eval baseline still to run.**
+- **M6 — XLSX: built and tested, committed on `feature/m6-xlsx` (branched from m5); live-model eval baseline still
+  to run.** Owner decisions (2026-11-28): formulas without a saved result are computed (own engine, evidence D14);
+  hidden sheets/rows/columns are read and labelled.
+- **M7 — JSON / JSON Lines: built and tested on `feature/m7-json` (branched from m6), uncommitted; live-model eval
+  baseline still to run.** Owner decisions (2026-11-29): JSON Lines included; comments and trailing commas accepted
+  (labelled JSONC); viewer opens as a tree, Raw as a toggle, "make the viewer understand everything clearly".
+
+## Fast planner + intent routing (2026-11-29, owner request, ADR-0009)
+- Table query plans (CSV/XLSX/JSON) run on the answer model's provider fast model (`Settings.fast_model_for`:
+  LLM_FAST_MODEL / GROQ_FAST_MODEL); `usage.computed.model` records it. Grounded answers still use the picked model.
+- `backend/answering/intent.py`: every message is routed by one fast-model call (`IntentOut`: document_question |
+  follow_up | small_talk) while retrieval of the raw message already runs in its own DB session. small_talk: the
+  router's reply (≤ 400 chars, a reply with a digit is replaced by a fixed one), search cancelled, route
+  "small_talk", no citations. follow_up: search re-run on `standalone_question` (also used for closest passages and the
+  web query fallback). Router sees the title, format/extent and the user's own last 4 messages only — never document
+  text or earlier answers. Timeout `INTENT_TIMEOUT_S` (5 s) or any error → document question. `usage.intent` records
+  kind, model, ms, tokens, error.
+- An earlier regex small-talk filter was replaced by the router (owner: rules don't generalise) and removed.
+- Tests: backend 422 (router unit tests; API: small talk returns without waiting for a hanging search, follow-up
+  searched as restated, router timeout still answers with citations, planner on fast model), frontend 149. Brave on the
+  isolated stack (fake model): small talk reply, JSON + CSV smokes green.
+- Router eval: `eval/datasets/intent_routing.jsonl` (98 synthetic messages: plain, typos, 10 languages, about-AnyDoc,
+  mixed, short questions, follow-ups) + `eval/runners/run_intent.py` (calls the router directly; titles only, no
+  document content). Live on gemini-3.5-flash-lite, INTENT_TIMEOUT_S=30, concurrency 2:
+  - before the prompt fix (`intent_routing-20261129T173615Z`): 96.4% of the 83 answered; 2 questions read as small
+    talk ("thank you clause", "what can I return?").
+  - after (`intent_routing-20261129T174214Z`): **100% of the 84 answered, 0 questions read as small talk**; follow-up
+    restatements all kept required words. 14 calls failed with Gemini TransientError (429/503 after the SDK's retries,
+    ~18 s): rate limiting on the free tier. p50 ~0.75 s; tail ~18 s from those retries. In the app the 5 s timeout
+    turns such failures into document questions (safe, but small talk then gets a normal answer path).
+  - Owner (2026-11-29): keep these completed runs; no more reruns while rate limited. CSV/XLSX/JSON planning on
+    flash-lite still not measured live.
+- Tracing (owner, 2026-11-29): top-level traces are named `run_<n>` (Postgres sequence `trace_runs`, migration 0006;
+  operation in metadata + tags); steps keep their names (intent, retrieve, compute, web_lookup). Each step shows clean
+  inputs/outputs (ids, model, counts, status, route, citations); question/answer/reply text only with
+  TRACE_CONTENT=true. The many root "intent" traces came from the eval runner calling the router directly; it is now
+  one `eval_intent` trace per run. Known (pre-existing): langsmith's generator wrapper doesn't forward aclose(), so a
+  stopped answer's cleanup runs when the event loop finalises the generator. Migration 0006 is applied to the dev DB.
+- Config (owner, 2026-11-29): `.env` holds secrets only (DATABASE_URL, ADMIN_TOKEN, *_API_KEY). Everything else is in
+  `backend/config.json`, grouped in sections (CORE, LANGSMITH, LIMITS, LLM, GROQ, WEB_SEARCH, EMBEDDINGS) and
+  flattened on load; `{APP_ENV}` in any text setting is filled with the final APP_ENV (`LANGSMITH_AGENT_ID:
+  "anydoc-{APP_ENV}"`). Env vars still override config.json for deployments. The local `.env` still has 6 non-secret
+  lines (DATA_DIR, CORS_ORIGINS, LOCAL_OWNER_ID, LOCAL_WORKSPACE_ID, LLM_PROVIDER, LANGSMITH_ENDPOINT) with the same
+  values as config.json; .env outranks config.json, so the owner should delete them.
+
+## M7 — JSON / JSON Lines (2026-11-29, ADR-0008, evidence D15)
+- Format module `backend/extraction/formats/json/`: `parse.py` (own iterative parser, exact spans, stdlib C
+  `scanstring`; JSONC tolerated, JSON Lines as a virtual root array), `extractor.py` (arrays of 2+ objects → tables via
+  `extraction/tabular`, rows `$.orders[4]: …`; everything else path-value lines; long nested cells → `{12 keys}` + own
+  lines), `locate.py`, `query.py` (`JsonPlan`: each query names its array path), `handler.py` (`json`: .json/.jsonc,
+  `jsonl`: .jsonl/.ndjson). No new dependency.
+- `JsonLocation{regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}`; label = JSONPath;
+  computed runs are slice paths `$.products[3:51]['category','stock']`.
+- Shared changes (format-free): tabular `Target.row_label`; `QueryTool.wanted(meta)` + one engine line, so a JSON with
+  no arrays of objects skips the planning call; fake provider plans `JsonPlan`; check_gold handles JSON.
+- Viewer `viewers/json/`: TS mirror parser (parity fixture), virtualised tree (line numbers, names/indices, typed
+  values, sizes, "N records" + table icon, previews), selected-value bar (path, type, full value, syntax, expand/collapse
+  all), Raw = TXT viewer. Regions matched to nodes by span; citations expand branches, wash exact values, pin, carry to
+  Raw. Keyboard: arrows, Enter. Fixed in shared chrome: the "1 of 12" evidence pager no longer wraps.
+- Eval: `eval/datasets/kestrel_json_synthetic.jsonl` (12 answerable + 2 unanswerable) on a generated fictional shop
+  export (`backend/tests/jsongen.py`, JSONC). check_gold ok. **Not run against Gemini/Groq yet.**
+- Tests: backend 415 (46 JSON + 3 API), frontend 149 (20 JSON). E2E `frontend/web/e2e/json-smoke.mjs` green in Brave
+  on an isolated stack (DB anydoc_e2e, ports 8001/5174, fake model, `ANYDOC_ENV_FILE= ANYDOC_CONFIG_FILE=` — without
+  these the `.env` key wins); CSV + XLSX smokes still green. Dark, light, find, zoom, mobile screenshots reviewed.
+- Measured (M2 CPU, generated 1.8 MB): 15k-record .json extract 0.63 s, grouped query 0.48 s, 153 MB; 20k-record
+  .jsonl 1.09 s, 0.92 s, 222 MB.
+
+### M7 known limitations
+- Not tested on real-world JSON (API dumps, logs, configs). Needs owner samples.
+- Arrays nested in records (orders[*].items) are separate small tables; no flattening or joins across arrays.
+- Null and missing members are both empty cells in tables (lines still show `null`); duplicate keys: table keeps last.
+- Strings in path-value lines have whitespace runs collapsed (quote matching normalises whitespace anyway).
+- Raw view has no syntax colouring. Toolbar can clip the Tree/Raw toggle when the find box is open on narrow panels.
+- Pre-existing, not from M7: `npx tsc -b` fails at HEAD in `features/chat/AssistantMessage.tsx` and `ChatPanel.tsx`
+  (`findLast` needs lib es2023; a stale `complete` property). `vite build` itself succeeds.
+
+## New question opens at the top (2026-11-29, owner request)
+- On send, the conversation smooth-scrolls so the new question sits at the top of the panel (24 px); earlier turns
+  are above the fold, one scroll up. A measured spacer after the last answer (`ChatPanel` `measureRoom`) lets the latest
+  turn reach the top; the answer grows below without moving the view; following resumes only when the reader scrolls
+  to the end of a long answer. No remounting of earlier messages.
+- E2E `frontend/web/e2e/chat-scroll-smoke.mjs` green in Brave: glide over 18 frames, monotonic, question 2 at 24 px,
+  question 1 above the fold, stays put after the answer finishes, scroll up restores it, page never scrolls. CSV and
+  XLSX smokes still green. Frontend unit tests 129 (jsdom has no layout: covered by the e2e).
+
+## Reading-pace streaming (2026-11-29, owner request: "too fast to follow")
+- Reveal slowed to reading pace: ~60 chars/s (~12 words/s), backlog worked off over ~4 s, capped at 180 chars/s.
+  Whole words only, each fading in (420 ms, slight blur; `features/chat/Words.tsx`, `.ad-word`); no fade replay at the
+  live→saved handover; a live answer that arrived whole still reveals. Fixed on the way: a negative first frame delta
+  (frame clock vs `performance.now()`) could push the reveal below zero and stall it.
+- Verified in Brave (fake model): a 79-char answer appears word by word over ~1.6 s (was one frame). One ~0.5 s pause
+  seen mid-reveal in headless Brave, not diagnosed. Frontend 129 tests, three green runs. **Not yet watched with live
+  Gemini/Groq streams; the pace constants are at the top of `smoothReveal.ts`.**
+
+## Page shift fix (2026-11-29, owner bug report)
+- The whole app moved up after an answer, leaving a blank band under it. Cause: the chat's autoscroll used
+  `scrollIntoView`, which also scrolls every ancestor, the page root included. Fix: the chat sets its own panel's
+  `scrollTop`; `html, body, #root` are `overflow: hidden` (every screen scrolls inside its own panel). Regression test
+  in `stop.test.tsx`; both e2e smokes now assert the page never scrolled (green in Brave).
+
+## Smooth streaming (2026-11-29, owner request)
+- Owner: streaming felt jerky. Cause: providers send text in bursts (Gemini: a sentence every few hundred ms) and the
+  UI painted each burst in one frame; autoscroll jumped per event; the caret blinked hard.
+- Fix (frontend only): `features/chat/smoothReveal.ts` reveals received text per animation frame (backlog drained in
+  ~250 ms, ≥ 90 chars/s, monotonic, continues across the live→saved handover by message id); citation pills wait for
+  their segment; thinking text uses it too; chat sticks to the bottom via ResizeObserver unless the reader scrolled
+  up; caret pulses. Reduced motion: no animation.
+- Verified in Brave (isolated stack, fake model): before, a 49-character burst landed in one frame; now the answer
+  grows ~2 characters per frame over ~550 ms with no backwards steps. Tests: frontend 128 (new reveal test; mark and
+  thinking tests wait for the reveal). **Not yet watched with live Gemini/Groq streams.**
+
+## M6 — XLSX (2026-11-29, ADR-0007, evidence D14)
+- Refactor first (no behaviour change, CSV/DOCX suites green): `extraction/ooxml.py` (package safety, shared by
+  DOCX and XLSX) and `extraction/tabular/` (header rules, row blocks, cell locator, table query engine, shared by CSV
+  and XLSX; `Table.exact` keeps the number behind a rounded display). Frontend: `viewers/grid/Grid.tsx` (shared
+  virtualised grid, now with merged cells); CsvViewer rebuilt on it.
+- Format module `backend/extraction/formats/xlsx/`: `workbook.py` (reader, streamed sheets, shared formulas
+  expanded), `formula.py` (parser), `functions.py` (~95 functions, Excel value rules), `evaluate.py` (computes only
+  formulas with no saved result; cycles, volatile/unknown functions, table/external refs → "not computed: reason";
+  5 M step budget), `numfmt.py` (display formats, ISO dates, half-away rounding), `extractor.py`, `locate.py`,
+  `query.py` (`WorkbookPlan`: each query names its sheet), `handler.py`. No new dependency.
+- Blocks: one table per sheet, section `Sheet <name>` (+ hidden), `Row 20 (hidden row):`, `X (hidden column)`;
+  `Formula in D5: =SUM(D2:D4) (no saved result; computed by AnyDoc)` under its row (cached formulas only listed on
+  sheets with ≤ 500 formulas). `XlsxLocation{sheet, sheet_name, regions, rows, columns, truncated}`, label
+  `Summary!A6:B6` / `Sales, 47 rows, Region`. Extent "3 sheets, 72 rows".
+- Generic renditions hook: `ExtractResult.renditions` → stored content-addressed (`Storage.put_bytes`), keys in
+  version metadata, `GET /api/documents/{id}/renditions/{name}` (gzip, owner-scoped), `DocumentOut.renditions_url`,
+  purged with the document. XLSX emits `workbook.json` + `sheet-N.json`.
+- Viewer `viewers/xlsx/XlsxViewer.tsx`: sheet tabs (hidden marked, evidence dot), column letters, spreadsheet rows,
+  merges, hidden rows/columns hatched, formula bar with "Computed by AnyDoc" / "Not computed", computed-cell corner
+  marks, workbook-wide find, citations open their sheet. Lazy chunk 6.6 KB / 3.0 KB gzip.
+- Eval: `eval/datasets/fernleaf_xlsx_synthetic.jsonl` (13 answerable + 2 unanswerable) on a generated fictional
+  sales workbook (`backend/tests/xlsxgen.py`: saved results on Sales, unsaved on Summary, hidden Notes sheet, a
+  defined name, TODAY()). Gold computed with `Decimal`; `check_gold.py` (now CSV + XLSX) ok. `gold_rows` per sheet.
+  **Not run against Gemini/Groq yet.**
+- Tests: backend 366 (100 XLSX unit + 3 API: upload→renditions→ask→computed citation, delete purges renditions,
+  password file), frontend 127 (14 XLSX). E2E `frontend/web/e2e/xlsx-smoke.mjs` and `csv-smoke.mjs` green in Brave
+  on an isolated stack (own DB, ports 8001/5174, fake model); dark, light, zoomed, mobile screenshots reviewed.
+- Measured (M2 CPU, generated sheets): 20k rows / 20k unsaved formulas → extract 2.9 s (sandbox), 198 MB peak;
+  100k rows / 100k unsaved formulas → extract 13.1 s, one query 8.0 s, 744 MB peak, renditions 1.6 MB gzipped.
+
+### M6 known limitations
+- Not tested on real Excel / Google Sheets / LibreOffice files — all fixtures are generated. Needs owner samples.
+- Formula coverage: ~95 functions; others, volatile functions, structured (Table[Col]) and external references,
+  array constants/dynamic arrays, unions and 3-D references are reported as not computed. Our results are not yet
+  compared with Excel's on a shared corpus. Stale saved results are shown as saved (never recomputed).
+- Dates always show in ISO form, whatever the cell's format; fractions show in General form.
+- Charts, images, pivot tables, comments/notes, data validation, conditional formatting, rich-text styling and
+  cell colours are not read or shown. Chart sheets are skipped.
+- Queries read one sheet each (no lookups across sheets); ≤ 3 queries per question, as CSV.
+- Each question re-reads the workbook and recomputes the queried sheet's unsaved formulas (8 s at 100k rows).
+- Sheets wider than 1,000 columns are refused; ≤ 2 M filled cells per workbook.
+
+## Web search as a separate tool (2026-11-28, owner request, D13, uncommitted)
+- Google Search grounding removed (Gemini `web_answer`, `grounded_result`, the sandboxed Google chip). Providers no
+  longer do web search; `backend/websearch/` (`WebSearch` interface: Tavily via httpx, keyless `ddgs`) +
+  `backend/answering/web.py` (provider-independent: Gemini and Groq). The answer schema's `web_query` is the tool
+  call. Web answers quote numbered sources; segments kept only if quotes are found and numbers appear in the sources.
+- Config: `WEB_SEARCH_PROVIDER` (auto|tavily|ddgs), `TAVILY_API_KEY` (.env), `WEB_SEARCH_MAX_RESULTS`=5,
+  `WEB_SEARCH_TIMEOUT_S`=15. New deps: `ddgs` 9.16.1 (MIT), `httpx` made direct. UI shows "via <engine>".
+- Tests: backend 245 (`test_websearch.py` 13: Tavily request/mapping/errors, ddgs mapping/empty/throttle, engine
+  choice, quote + number verification, lookup states, prompt; API web tests use a test engine). Frontend 98.
+- Live: ddgs + Gemini and ddgs + Groq both answered "BLEU stands for bilingual evaluation understudy" with a verified
+  Wikipedia quote. ddgs measured flaky (throttled minutes after a burst). Tavily not tried live (no key).
+
+## M5 fix — sums over real-world CSVs (2026-11-28)
+- Bug: "sum of all the versions in column B" on a CSV with 2 title lines above the header answered "The document
+  doesn't say" and searched the web. Causes: (1) header only looked for in record 1, so columns were "Column A..E"
+  and the header text counted as data; (2) a sum needed ≥ 90% numeric cells (column had 24/28: ranges like
+  "3.9-3.93"), so the query was dropped silently; (3) abstain always fell back to web search.
+- Fix: header found below up to 10 title lines (preamble = own block, viewer shows it above the data, parity fixture
+  `title-rows.csv`); number column = ≥ 50% numeric (`NUMBER_SHARE`), evidence names left-out cells, schema shows
+  `not_numbers`; no web fallback when the planner returned queries. Abstain copy now says what happens next.
+- Real file: header row 3, sum = 106.74, 3 ranges named as left out. Backend 258 tests, frontend 100.
+- Existing CSVs need re-upload to pick up the new header detection.
+- Session delete keeps the document + index (by design). Added admin-only
+  `DELETE /api/admin/documents/{id}` (header `X-Admin-Token` = `ADMIN_TOKEN`; unset = 404): DB cascade removes
+  versions, blocks, chunks/embeddings, sessions, messages; stored original removed once no version uses it
+  (content-addressed, shared by identical uploads); 409 while ingesting; audit `document.delete`. No UI yet.
+- Home: each recent document shows when it was added ("3 min ago"; hover = added + ready times, new
+  `DocumentOut.ingested_at`). Files can be dropped anywhere in the app (`FileDrop`, full-window "+" target): the drop
+  opens Home and starts a new conversation. Upload flow shared via `features/home/upload.ts`.
+- Deleting a conversation is a hard delete; deleting the **last** conversation about a document also erases the
+  document (file, text, index) via `core/purge.py` (shared with the admin endpoint). 409 while the document is still
+  processing. Response `{document_deleted}`. Sidebar "Terms" opens the terms dialog (`features/legal/terms_and_conditions.json`,
+  must match backend behaviour); the first delete in a browser shows a notice linking to them, later deletes use
+  the inline confirm. Terms text is a plain-language draft, not legal review.
+
+## M5 — CSV (2026-11-28, ADR-0006, evidence D12)
+- Format module `backend/extraction/formats/csv/`: own RFC 4180 tokeniser (Python csv semantics, but an unclosed
+  quote fails the file), deterministic delimiter (`,` tab `;` `|`) and header rules, decoding shared with TXT.
+  `.csv` and `.tsv`. Rows = file records from 1 (header and title lines included, blank lines count). No new dependency.
+- Blocks: ≤ 40 rows / ~1,500 chars, `Columns: …` + `Row 12: a | b | c`, every cell span recorded → quotes map to exact
+  cells. `CsvLocation{regions:[{row_start,row_end,col_start,col_end}], rows, columns, truncated}`; labels
+  "row 12, Total", "rows 3–5", "47 rows, Region and Units". Extent "120 rows, 11 columns". Limit = `MAX_TEXT_CHARS`,
+  1,000 columns.
+- **Table queries**: one planning call (schema + examples + question → declarative `TablePlan`: where / group_by /
+  count|sum|average|median|min|max|count_distinct|rows, ≤ 3 queries), run over the whole original in the parsing
+  sandbox (`QUERY_TIMEOUT_S`=30). Results are evidence blocks "Computed from the whole table by AnyDoc" citing the
+  cells read. Model-written values are never echoed into evidence unless found in the column (or a number/ISO date).
+  Numbers keep the column's decimals (the numeric check compares strings). Failures degrade to row-only answers.
+- One-time generic hook: `registry.QueryTool` + `backend/answering/computed.py`; engine prepends computed blocks;
+  prompt rule "never do arithmetic, cite computed blocks". `usage.computed` = {queries, results, tokens, ms, error?}.
+- Viewer `viewers/csv/CsvViewer.tsx`: hand-written virtualised grid (rows + columns windowed), sticky header and row
+  gutter, number columns right-aligned, cell wash + gutter pin, region stepper, find, zoom/fit. Parser mirrored in
+  `csv.ts` (parity over 9 fixtures from `backend/tests/csvgen.py`). Lazy chunk 7.7 KB / 3.6 KB gzip.
+- Eval: `eval/datasets/lumen_csv_synthetic.jsonl` (12 answerable + 2 unanswerable) on a generated fictional order
+  log; gold computed with `Decimal` in the generator, independently of the engine. `check_gold.py` runs each
+  `gold_plan` through the engine (ok); runner scores `gold_rows`. **Not run against Gemini/Groq yet.**
+- Tests: backend 235 (95 new: 90 CSV unit tests + 5 API: upload→ask→computed citation, lookup cites rows, planner
+  failure degrades, TSV + binary-as-CSV, malformed). Frontend 98 (27 new: parity,
+  tokeniser, virtualisation, wash/pin/scroll, header evidence, stepper, find, zoom, error, click-through).
+  E2E `frontend/web/e2e/csv-smoke.mjs` green in Brave on an isolated stack (own DB, ports 8001/5174, fake model);
+  dark, light, zoomed, mobile screenshots reviewed.
+- Measured (M2, CPU parse): 1.66 M chars / 19,200 rows → extract 0.80 s in the sandbox (1,665 blocks); a 1-query plan
+  0.31 s, a 3-query plan 0.42 s (includes process spawn). Embedding 1,665 chunks not measured (≈3 min at the M1 rate).
+
+### M5 known limitations
+- Not tested on real exports (Excel, Google Sheets, database dumps) — all fixtures are generated. Needs owner samples.
+- Header detection is heuristic: a text-only file without a header has its first row taken as the header.
+- Decimal commas (`1.234,5`) are read as text/thousands; dates order correctly only in ISO form.
+- No joins, no arithmetic between columns, ≤ 3 queries per question, ≤ 50 rows/groups per result.
+- Cells over 1,000 chars are cut in blocks (queries still see the full cell). Inner newlines show as spaces.
+- A computed result over thousands of scattered rows cites its first 300 regions (`truncated`); the stepper walks
+  one rectangle at a time (two per row when the cells read aren't adjacent).
+- One extra LLM call per CSV question. The planning prompt carries 3 example values per column (document text).
 
 ## M4 — DOCX (2026-11-27, owner chose native HTML over LibreOffice → PDF)
 - Format module `backend/extraction/formats/docx/`: OOXML read with stdlib zipfile + ElementTree (no new backend
@@ -235,4 +462,6 @@ Read this first every session. Update it last.
 1. Run the TXT/MD baselines against Gemini:
    `uv run python -m eval.runners.run_eval eval/datasets/apache_txt_synthetic.jsonl` and `…/zustand_md_synthetic.jsonl`,
    and re-run `attention_synthetic.jsonl` for PDF regressions (prompt now says `location=` instead of `page=`).
-2. Owner review of M1 + M3 + M4. 3. M2 once evaluation documents arrive. 4. M5 CSV after that.
+2. Run the CSV, XLSX and JSON baselines: `uv run python -m eval.runners.run_eval eval/datasets/lumen_csv_synthetic.jsonl`,
+   `…/fernleaf_xlsx_synthetic.jsonl`, `…/kestrel_json_synthetic.jsonl`; try real exports. 3. Owner review of M1 + M3–M7.
+   4. M2 once evaluation documents arrive. 5. M8 XML.

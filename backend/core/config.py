@@ -1,11 +1,12 @@
 import json
 import os
+from collections.abc import Collection
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, NoDecode, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -20,18 +21,32 @@ def clamp_level(level: str, supported: list[str]) -> str:
     return min(supported, key=lambda s: (abs(THINKING_ORDER.index(s) - i), THINKING_ORDER.index(s)))
 
 
-# Non-secret product settings (models, feature flags, limits). Secrets and machine-specific values stay in .env.
+# Settings: config.json sections are flattened, "{APP_ENV}" follows the final APP_ENV.
 _CONFIG_JSON = Path(__file__).resolve().parents[1] / "config.json"
+APP_ENV_PLACEHOLDER = "{APP_ENV}"
+
+
+def flatten_config(raw: dict[str, Any], fields: Collection[str]) -> dict[str, Any]:
+    """Config keys in env-var style (`APP_ENV`), optionally grouped in sections (`"LANGSMITH": {...}`). A section is
+    a top-level object whose name isn't a setting; its keys are read as top-level keys. Unknown keys are ignored."""
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        name = key.lower()
+        if name in fields:
+            out[name] = value
+        elif isinstance(value, dict):
+            out.update({k.lower(): v for k, v in value.items() if k.lower() in fields})
+    return out
 
 
 class JsonConfigSource(PydanticBaseSettingsSource):
-    """`backend/config.json`, keys in env-var style (`APP_ENV`). ANYDOC_CONFIG_FILE="" disables it (tests)."""
+    """`backend/config.json`. ANYDOC_CONFIG_FILE="" disables it (tests)."""
 
     def __init__(self, settings_cls: type[BaseSettings]) -> None:
         super().__init__(settings_cls)
         path = os.environ.get("ANYDOC_CONFIG_FILE", str(_CONFIG_JSON))
         raw = json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else {}
-        self._data = {k.lower(): v for k, v in raw.items() if k.lower() in settings_cls.model_fields}
+        self._data = flatten_config(raw, settings_cls.model_fields.keys())
 
     def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
         return self._data.get(field_name), field_name, False
@@ -53,8 +68,6 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # Owner decision: .env is the source of truth locally; a stray shell export must not override it.
-        # backend/config.json comes after both, so a deployment can still override any key with an env var.
         return init_settings, dotenv_settings, env_settings, JsonConfigSource(settings_cls), file_secret_settings
 
     app_env: str = "local"
@@ -62,14 +75,16 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]  # comma-separated in env
 
-    local_owner_id: UUID = UUID("00000000-0000-0000-0000-000000000001")
-    local_workspace_id: UUID = UUID("00000000-0000-0000-0000-000000000001")
+    local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
+    local_workspace_id: UUID = UUID("62671d53-cf13-438b-84f9-02f008942491")
+    admin_token: str = ""  # enables /api/admin/* (sent as X-Admin-Token); empty = admin endpoints don't exist
 
     max_upload_mb: int = 100
     max_pages: int = 500
     max_text_chars: int = 2_000_000  # TXT/MD: roughly 500 pages of prose
     parse_timeout_s: int = 120
     parse_memory_mb: int = 1024
+    query_timeout_s: int = 30  # one table query plan (CSV), run in the parsing sandbox
     worker_concurrency: int = 2
 
     llm_provider: str = "gemini"  # default picker tab: gemini | groq; "fake" forces the offline model
@@ -95,9 +110,15 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)
     history_turns: int = 6
-    # Web lookup (Gemini Google Search grounding) when the document can't answer. Sends the question and a search
-    # query (never document text) to Google; off unless config.json or env turns it on.
+    intent_timeout_s: float = 5.0  # routing a message (answering/intent.py); on timeout it is a document question
+    # Web lookup when the document can't answer: the answer model asks for it with `web_query`, a search engine runs
+    # it (backend/websearch/), and a second call answers only from the hits, quoting them. Sends the search query
+    # (never document text) to the engine; off unless config.json or env turns it on.
     web_search_enabled: bool = False
+    web_search_provider: str = "auto"  # auto (Tavily with a key, else ddgs) | tavily | ddgs
+    tavily_api_key: str = ""
+    web_search_max_results: int = 5
+    web_search_timeout_s: float = 15.0
 
     embed_provider: str = "local"
     embed_model: str = "microsoft/harrier-oss-v1-270m"
@@ -107,8 +128,19 @@ class Settings(BaseSettings):
 
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""
+    langsmith_endpoint: str = ""
+    langsmith_agent_id: str = ""
+    langsmith_agent_environment: str = "local"
     langsmith_project: str = "anydoc-local"
     trace_content: bool = False
+
+    @model_validator(mode="after")
+    def _fill_app_env(self) -> "Settings":
+        """`{APP_ENV}` in any text setting becomes the final APP_ENV"""
+        for name, value in self.__dict__.items():
+            if isinstance(value, str) and APP_ENV_PLACEHOLDER in value and name != "app_env":
+                object.__setattr__(self, name, value.replace(APP_ENV_PLACEHOLDER, self.app_env))
+        return self
 
     @field_validator("cors_origins", "llm_thinking_levels", mode="before")
     @classmethod
@@ -126,6 +158,10 @@ class Settings(BaseSettings):
     def provider_for(self, model: str) -> str:
         groq = {self.groq_answer_model, self.groq_fast_model, *self.groq_models_enabled}
         return "groq" if model in groq else "gemini"
+
+    def fast_model_for(self, model: str) -> str:
+        """The cheap model of the provider serving `model`: small structured tasks (table query plans) run on it."""
+        return self.groq_fast_model if self.provider_for(model) == "groq" else self.llm_fast_model
 
     def models_for(self, provider: str) -> list[str]:
         """The provider's models, its answer model first. Groq's live in separate keys because dict settings from
@@ -179,4 +215,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    from backend.observability.tracing import configure_tracing_env
+
+    configure_tracing_env(s)
+    return s

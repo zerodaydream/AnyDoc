@@ -1,9 +1,12 @@
 """Streamed answers with per-segment citation validation (ADR-0002).
 
 Events: meta, text_delta, citation, segment_retracted, suggestion, web_searching, web, done, error.
+Every message is first routed (answering/intent.py) while retrieval already runs: small talk gets the router's short
+uncited reply (route "small_talk"); a follow-up is searched as its standalone restatement.
 The suggestion is an uncited next-step hint, sent only for answers that cite something.
-When the document can't answer (or the model asks for a web query) and WEB_SEARCH_ENABLED is on, one grounded web
-lookup runs; its result is a separate `web` event, never mixed into the document answer or its citations.
+When the document can't answer (or the model asks for a web query) and WEB_SEARCH_ENABLED is on, the web search
+tool runs (answering/web.py), except for questions the table planner turned into queries over the file's rows.
+Its result is a separate `web` event, never mixed into the document answer or its citations.
 Text streams immediately; a citation is emitted only after it validates; a segment whose
 evidence fails is retracted. Locations come from the IR, never from the model.
 """
@@ -22,19 +25,23 @@ from pydantic import ValidationError
 from pydantic_core import from_json
 from sqlalchemy import func, select
 
+from backend.answering.computed import computed_blocks
+from backend.answering.intent import Intent, route_intent
+from backend.answering.web import web_lookup
 from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
 from backend.core.errors import TransientError
 from backend.core.models import AuditLog, Block, ChatSession, Document, DocumentVersion, Message
-from backend.extraction.registry import describe
+from backend.extraction.registry import describe, handler_for, query_tool
 from backend.grounding.validator import EvidenceBlock, validate_segment
 from backend.indexing.embeddings import get_embedder
-from backend.llm.base import AnswerOut, UnsupportedOption, WebResult, WebSearchUnavailable
+from backend.llm.base import AnswerOut, UnsupportedOption, WebResult
 from backend.llm.factory import get_llm
 from backend.llm.prompts import SYSTEM, build_prompt
-from backend.observability.tracing import trace_metadata, traced
+from backend.observability.tracing import Content, trace_metadata, traced
 from backend.retrieval.retriever import Retrieved, closest_blocks, retrieve
 from backend.security.auth import Principal
+from backend.websearch.factory import get_web_search
 
 log = logging.getLogger(__name__)
 Event = dict[str, Any]
@@ -55,6 +62,12 @@ def _alias_ref(aliased: list[tuple[str, Block]], m: re.Match[str]) -> str:
     """Thought summaries mention internal aliases ("Block b130"); show readers where the passage is instead."""
     i = int(m.group(1))
     return f"the passage on {describe(aliased[i][1].source_location)}" if i < len(aliased) else "a passage"
+
+
+def _drop(task: asyncio.Task[Any]) -> None:
+    """Cancel a task whose result is no longer wanted, without leaving an unretrieved exception behind."""
+    task.cancel()
+    task.add_done_callback(lambda t: t.cancelled() or t.exception())
 
 
 def _ev(event: str, **data: Any) -> Event:
@@ -140,23 +153,6 @@ class AnswerSession:
         return status, out
 
 
-async def _web_lookup(
-    llm: Any, question: str, query: str, title: str, usage: dict[str, Any], model: str, thinking: str | None
-) -> WebResult:
-    """Fast: the model's cheapest enabled thinking level. Failures degrade to `unavailable`, never an error."""
-    levels, _ = get_settings().thinking_for(model)
-    try:
-        result: WebResult = await llm.web_answer(
-            question, query, title, usage, model=model, thinking=(levels[0] if thinking and levels else None)
-        )
-        return result
-    except WebSearchUnavailable as e:
-        return WebResult(status="unavailable", query=query, note=str(e))
-    except Exception:
-        log.exception("web_lookup_failed")
-        return WebResult(status="unavailable", query=query, note="Web search failed.")
-
-
 # Shown to the reader as-is, live and in history. Plain words, what happened, what to do next.
 _ERRORS: dict[str, dict[str, str]] = {
     "llm_busy": {
@@ -170,7 +166,32 @@ _ERRORS: dict[str, dict[str, str]] = {
 }
 
 
-@traced("answer")
+def _answer_summary(events: list[Event]) -> dict[str, Any]:
+    """What a trace shows for one answer: outcome, route, citation counts, and the text (content, opt-in)."""
+    done: dict[str, Any] = next((e["data"] for e in reversed(events) if e["event"] in ("done", "error")), {})
+    meta: dict[str, Any] = next((e["data"] for e in events if e["event"] == "meta"), {})
+    text = "".join(e["data"]["text"] for e in events if e["event"] == "text_delta")
+    return {
+        "status": done.get("status", "error" if "code" in done else "incomplete"),
+        "route": meta.get("route"),
+        "model": meta.get("model"),
+        "citations": sum(1 for e in events if e["event"] == "citation"),
+        "retracted_segments": sum(1 for e in events if e["event"] == "segment_retracted"),
+        "web": next((e["data"].get("status") for e in events if e["event"] == "web"), None),
+        "answer": Content(text),
+    }
+
+
+@traced(
+    "answer",
+    inputs=lambda session_id, question, model=None, thinking=None, **_: {
+        "session_id": str(session_id),
+        "question": Content(question),
+        "model": model,
+        "thinking": thinking,
+    },
+    outputs=_answer_summary,
+)
 async def answer_stream(
     principal: Principal,
     session_id: uuid.UUID,
@@ -198,6 +219,7 @@ async def answer_stream(
             yield _ev("error", code="not_found", message="Conversation not found.")
             return
         chat, doc = row
+        trace_metadata(thread_id=str(session_id), document_id=str(doc.id))
         version = await db.scalar(
             select(DocumentVersion).where(
                 DocumentVersion.document_id == doc.id, DocumentVersion.version == doc.current_version
@@ -254,18 +276,59 @@ async def answer_stream(
         got: Retrieved | None = None
         session = AnswerSession({}, s.quote_fuzzy_min)
         meta_sent = False
+        intent = Intent("document_question", question)
+        pending: list[asyncio.Task[Any]] = []
+
+        async def search(q: str) -> Retrieved:
+            # Its own DB session: it runs alongside routing and may be cancelled without touching `db`.
+            async with get_sessionmaker()() as rdb:
+                return await retrieve(
+                    rdb,
+                    principal,
+                    version.id,
+                    q,
+                    get_embedder(),
+                    s.context_budget(model or llm.model_id),
+                    s.retrieval_top_k,
+                )
+
         try:
-            got = await retrieve(
-                db,
-                principal,
-                version.id,
-                question,
-                get_embedder(),
-                s.context_budget(model or llm.model_id),
-                s.retrieval_top_k,
+            handler = handler_for(version.detected_format or "")
+            extent = handler.extent(version.page_count, version.meta or {})
+            about = f"a {handler.label} document" + (f", {extent}" if extent else "")
+            routing = asyncio.create_task(
+                route_intent(llm, question, history, doc.title, about, usage, model or llm.model_id, thinking)
+            )
+            searching = asyncio.create_task(search(question))  # speculative: most messages are document questions
+            pending += [routing, searching]
+            intent = await routing
+            if intent.kind == "small_talk":
+                _drop(searching)
+                meta_sent = True
+                yield _ev(
+                    "meta", message_id=str(assistant_id), user_message_id=str(user_msg.id), route="small_talk", blocks=0
+                )
+                yield _ev("text_delta", segment=0, text=intent.reply)
+                session.s.streamed.append(len(intent.reply))
+                session.s.verdicts[0] = {"text": intent.reply, "citations": []}
+                status = "answered"
+                usage["total_ms"] = int((time.perf_counter() - started) * 1000)
+                yield _ev("done", status=status, usage=usage, closest=[])
+                return
+            if intent.search_question != question:  # a follow-up: search its standalone restatement instead
+                _drop(searching)
+                searching = asyncio.create_task(search(intent.search_question))
+                pending.append(searching)
+            got = await searching
+            # Tabular formats: exact results computed over the whole file go first (ADR-0006).
+            tool = query_tool(version.detected_format)
+            computed = (
+                await computed_blocks(llm, tool, version, question, history, usage, model or llm.model_id, thinking)
+                if tool and tool.wanted(version.meta or {})
+                else []
             )
             # Model sees b0, b1, ...: it truncated long ids like pdf:8:7:38b2d058 in live tests.
-            aliased = [(f"b{i}", b) for i, b in enumerate(got.blocks)]
+            aliased = [(f"b{i}", b) for i, b in enumerate([*computed, *got.blocks])]
             session = AnswerSession({a: _evidence_block(b) for a, b in aliased}, s.quote_fuzzy_min)
             meta_sent = True
             yield _ev(
@@ -275,7 +338,7 @@ async def answer_stream(
                 route=got.route,
                 model=model or llm.model_id,
                 thinking=thinking,
-                blocks=len(got.blocks),
+                blocks=len(aliased),
             )
             prompt = build_prompt(question, aliased, history)
             for attempt in range(2):
@@ -321,7 +384,7 @@ async def answer_stream(
                 yield e
             closest: list[dict[str, Any]] = []
             if status == "insufficient_evidence":
-                for b in await closest_blocks(db, principal, version.id, question):
+                for b in await closest_blocks(db, principal, version.id, intent.search_question):
                     closest.append(
                         {
                             "block_id": b.block_id,
@@ -331,10 +394,15 @@ async def answer_stream(
                             "location": b.source_location,
                         }
                     )
-            if s.web_search_enabled and (status == "insufficient_evidence" or session.s.web_query):
-                query = session.s.web_query or " ".join(question.split())[:_MAX_WEB_QUERY]
+            # A question the table planner turned into queries is about this file's own rows: the web can't know
+            # them, so a failed or empty computation never falls back to a web search.
+            about_rows = bool((usage.get("computed") or {}).get("queries"))
+            if s.web_search_enabled and not about_rows and (status == "insufficient_evidence" or session.s.web_query):
+                query = session.s.web_query or " ".join(intent.search_question.split())[:_MAX_WEB_QUERY]
                 yield _ev("web_searching", query=query)
-                web = await _web_lookup(llm, question, query, doc.title, usage, model or llm.model_id, thinking)
+                web = await web_lookup(
+                    llm, get_web_search(), question, query, doc.title, usage, model or llm.model_id, thinking
+                )
                 yield _ev("web", **web.model_dump())
             usage["total_ms"] = int((time.perf_counter() - started) * 1000)
             yield _ev("done", status=status, usage=usage, closest=closest)
@@ -360,6 +428,8 @@ async def answer_stream(
                     yield _ev("segment_retracted", segment=i, reason="interrupted")
             yield _ev("error", **error)
         finally:
+            for task in pending:  # a stop or an error mid-way must not leave routing or a search running
+                _drop(task)
             if error is not None:
                 usage["error"] = error  # our own wording, never document text: history shows it again
             verdicts = session.s.verdicts
@@ -388,7 +458,7 @@ async def answer_stream(
             trace_metadata(
                 document_id=str(doc.id),
                 document_version=version.version,
-                route=got.route if got else None,
+                route=got.route if got else intent.kind if intent.kind == "small_talk" else None,
                 status=status,
                 citations_valid=sum(len(x["citations"]) for x in segments),
                 citations_rejected=session.s.rejected,

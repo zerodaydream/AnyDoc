@@ -250,7 +250,8 @@ def main() -> None:
 def _paragraph_texts(data: bytes) -> list[str]:
     from xml.etree import ElementTree as ET
 
-    from backend.extraction.formats.docx.extractor import _child, _Walker
+    from backend.extraction.formats.docx.extractor import _Walker
+    from backend.extraction.ooxml import child as _child
 
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         doc = ET.fromstring(z.read("word/document.xml"))  # noqa: S314 - our own test file

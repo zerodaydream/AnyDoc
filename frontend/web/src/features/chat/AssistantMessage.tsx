@@ -4,7 +4,10 @@ import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
 import { CitationMark, SourceQuote } from '../citations/Citations'
 import { numbered, type LiveAnswer } from './answerReducer'
+import { revealSegments, useRevealed } from './smoothReveal'
+import { Words } from './Words'
 import { ThinkingBlock } from './ThinkingBlock'
+import { WaitingLine } from './WaitingLine'
 import { WebAnswer } from './WebAnswer'
 
 type Props = {
@@ -25,42 +28,47 @@ type Props = {
 }
 
 const toCitation = (c: Closest): Citation => ({ ...c, match: 'exact', score: 0, flags: [] })
+
+/** What to say when the document has no answer: plainly, and what happens next (web search, nearby passages). */
+function abstainText(webSearching: string | null | undefined, web: WebResult | null | undefined): string {
+  const missed = 'I couldn’t find an answer to this in your document'
+  if (webSearching && !web) return `${missed}, so I’m checking the web as well.`
+  if (web) return `${missed}, so I checked the web as well.`
+  return `${missed}. Asking it in other words may help.`
+}
 const SHOWN = 3
 
-export function AssistantMessage({ id, segments, status, closest = [], error, route, blocks = 0, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false }: Props) {
+export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false }: Props) {
   const [expanded, setExpanded] = useState(false)
-  const streaming = status === 'streaming'
-  const segs = numbered(segments)
+  // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
+  const received = status === 'streaming'
+  const total = segments.reduce((n, s) => n + s.text.length, 0)
+  const revealed = useRevealed(id, total, live, live && received) // a live answer reveals from its start, even if it arrived whole
+  const streaming = received || revealed < total
+  const animating = live || revealed < total // saved answers render still
+  const [firstShown] = useState(revealed) // already on screen when mounted: no fade-in replay
+  const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i ? acc[i - 1] + segments[i - 1].text.length : 0], [])
+  const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
   const sources = segs.flatMap((s) => (s.retracted ? [] : s.numbered))
   const hasText = segs.some((s) => s.text && !s.retracted)
   const webStarted = !!(webSearching || web)
   // The server only searches the web after the document answer is final, so an empty answer then is an abstention.
   const abstained = status === 'insufficient_evidence' || (webStarted && !hasText)
-  const waiting = streaming && !segs.some((s) => s.text) && !webStarted
+  const waiting = streaming && !segments.some((s) => s.text) && !webStarted // nothing received yet (not: nothing shown yet)
   const thinkingLive = streaming && !!reasoning && thinkingMs == null
-  const answering = segs.some((s) => s.text) && !webSearching
+  const answering = segments.some((s) => s.text) && !webSearching // text received, even if not on screen yet
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
 
   return (
     <div className="flex gap-3.5">
       {/* Claude-style: the AnyDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
-      <article className="min-w-0 flex-1 font-serif text-[17px] leading-[29px] text-fg" aria-busy={streaming}>
+      <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px] text-fg" aria-busy={streaming}>
         {reasoning && <ThinkingBlock text={reasoning} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}
-        {waiting && !reasoning && (
-          <p className="font-sans text-[14px] text-muted" aria-live="polite">
-            <span className="ad-shimmer">
-              {route === 'hybrid'
-                ? `Searching the document for the most relevant passages (${blocks} selected)…`
-                : route === 'full_context'
-                  ? `Reading the whole document (${blocks} passages)…`
-                  : 'Opening the document…'}
-            </span>
-          </p>
-        )}
+        {waiting && !reasoning && <WaitingLine />}
 
         {abstained && !hasText ? (
-          <p>The document doesn’t say.</p>
+          <p>{abstainText(webSearching, web)}</p>
         ) : (
           !waiting &&
           (hasText || !error) && (
@@ -72,14 +80,15 @@ export function AssistantMessage({ id, segments, status, closest = [], error, ro
                   </span>
                 ) : (
                   <span key={i}>
-                    {/* Last word + its pills never wrap apart, so a pill can't look like it starts the next sentence. */}
-                    {s.text.slice(0, s.text.trimEnd().lastIndexOf(' ') + 1)}
-                    <span className="whitespace-nowrap">
-                      {s.text.trimEnd().slice(s.text.trimEnd().lastIndexOf(' ') + 1)}
-                      {s.numbered.map(({ n, c }) => (
+                    {/* Words fade in as they're revealed; the last word + its pills never wrap apart. */}
+                    <Words
+                      text={s.text}
+                      animate={animating}
+                      stillBefore={firstShown - (starts[i] ?? 0)}
+                      tail={s.numbered.map(({ n, c }) => (
                         <CitationMark key={n} id={id} n={n} citation={c} />
                       ))}
-                    </span>{' '}
+                    />
                   </span>
                 ),
               )}
@@ -137,7 +146,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, ro
 
         {abstained && closest.length > 0 && (
           <div className="mt-3 font-sans">
-            <p className="mb-1 text-[13px] text-muted">Closest passages it checked:</p>
+            <p className="mb-1 text-[13px] text-muted">Closest passages I checked:</p>
             {closest.map((c, i) => (
               <SourceQuote key={c.block_id} id={`${id}:closest`} n={i + 1} citation={toCitation(c)} />
             ))}

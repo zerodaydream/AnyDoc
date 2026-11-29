@@ -37,7 +37,9 @@ class DocumentOut(BaseModel):
     stage_detail: str | None
     error: dict[str, str] | None
     file_url: str
-    created_at: datetime
+    renditions_url: str | None  # base URL of files the viewer reads instead of the original (spreadsheet sheets)
+    created_at: datetime  # when it was added (uploaded)
+    ingested_at: datetime | None  # when it became ready to ask; None until then
 
 
 def _out(d: Document, v: DocumentVersion) -> DocumentOut:
@@ -56,7 +58,9 @@ def _out(d: Document, v: DocumentVersion) -> DocumentOut:
         stage_detail=v.stage_detail,
         error={"code": v.error_code, "message": v.error_detail or ""} if v.error_code else None,
         file_url=f"/api/documents/{d.id}/file",
+        renditions_url=f"/api/documents/{d.id}/renditions" if (v.meta or {}).get("renditions") else None,
         created_at=d.created_at,
+        ingested_at=v.updated_at if v.status == "ready" else None,  # "ready" is final: its last update
     )
 
 
@@ -193,6 +197,27 @@ async def get_file(
             filename=v.filename,
             content_disposition_type="inline",
             headers={
+                "Cache-Control": "private, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+
+@router.get("/{document_id}/renditions/{name}")
+async def get_rendition(
+    document_id: uuid.UUID, name: str, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+) -> FileResponse:
+    """A file derived from the original for the viewer (gzipped JSON), by the name extraction gave it."""
+    _, v = await _load(db, p, document_id)
+    key = ((v.meta or {}).get("renditions") or {}).get(name)
+    if not isinstance(key, str):
+        raise NotFound()
+    with get_storage().local_path(key) as path:
+        return FileResponse(
+            path,
+            media_type="application/json",
+            headers={
+                "Content-Encoding": "gzip",
                 "Cache-Control": "private, max-age=31536000, immutable",
                 "X-Content-Type-Options": "nosniff",
             },

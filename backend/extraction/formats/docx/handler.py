@@ -2,7 +2,8 @@ from pathlib import Path
 from typing import Any
 
 from backend.document_ir.models import ExtractLimits, ExtractResult
-from backend.extraction.formats.docx.extractor import CFB_MAGIC, extract_docx
+from backend.extraction.formats.docx.extractor import extract_docx
+from backend.extraction.ooxml import CFB_MAGIC
 
 
 class DocxHandler:

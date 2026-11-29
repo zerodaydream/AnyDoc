@@ -41,7 +41,8 @@ backend/
   workers/        JobQueue protocol, procrastinate impl, task definitions
   ingestion/      pipeline orchestration, state machine
   document_ir/    IR models, SourceLocation union, text normaliser + offset maps
-  extraction/     FormatHandler protocol, registry, formats/pdf/ ...
+  extraction/     FormatHandler protocol, registry, formats/pdf/ ...; shared: ooxml.py (safe OOXML packages),
+                  tabular/ (table rules, row blocks, cell locator, table query engine), split.py
   ocr/ transcription/   (later milestones; interfaces only)
   indexing/       chunker, embeddings, FTS
   retrieval/      router, hybrid search, fusion, neighbour expansion
@@ -115,13 +116,18 @@ class Block(BaseModel):
 - `PdfLocation{kind:"pdf", regions:[{page, rects:[[x0,y0,x1,y1]...]}], char_start, char_end}`
 - `TextLocation{kind:"text", regions:[{char_start, char_end, line_start, line_end}]}` — code-point offsets into the decoded, newline-normalised text; shared by TXT and Markdown (ADR-0004)
 - `DocxLocation{kind:"docx", regions:[{para, char_start, char_end}], paragraph_start/end | table, row_start/end}` — `para` is the paragraph's index in the order the viewer (docx-preview) renders them; offsets are code points into its text (ADR-0005)
-- later: `SheetLocation{sheet, range}`, `CsvLocation{rows, cols}`, `JsonLocation{pointer/jsonpath}`, `XmlLocation{xpath}`, `SlideLocation{slide, element, rects}`, `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
+- `CsvLocation{kind:"csv", regions:[{row_start, row_end, col_start, col_end}], rows, columns, truncated}` — rows are file records from 1 (header = row 1), columns from 0; a computed result covers the cells it read (ADR-0006)
+- `XlsxLocation{kind:"xlsx", sheet, sheet_name, regions:[CellRegion], rows, columns, truncated}` — one worksheet's cells, rows and columns as the spreadsheet numbers them; labelled `Summary!A6:B6` (ADR-0007)
+- `JsonLocation{kind:"json", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — JSON / JSON Lines values by JSONPath and exact code-point span; a computed run is a slice path with the member names read in `keys` (ADR-0008)
+- later: `JsonLocation{pointer/jsonpath}`, `XmlLocation{xpath}`, `SlideLocation{slide, element, rects}`, `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 
 Each PDF block also stores a per-word box table (`format_metadata.words`: `[start, end, x0, y0, x1, y1]`) so any verified substring maps to exact rects — this is what lets the backend, not the model, produce the highlight.
 
 ## 6. Ingestion pipeline
+
+Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original.
 
 ```
 POST /api/documents (stream) → Storage.put_stream (sha256) → document_versions row
@@ -139,10 +145,12 @@ worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings �
 
 ## 7. Retrieval and answering (M1 baseline; M2 measures everything)
 
+0. **Intent routing (ADR-0009).** Each message is classified on the provider's fast model (`answering/intent.py`) while retrieval of the raw message already runs: `small_talk` gets the router's short uncited reply and the search is cancelled; `follow_up` is searched as its standalone restatement; anything else, or any routing failure or timeout (`INTENT_TIMEOUT_S`), is a document question.
 1. **Router.** If the whole document's IR ≤ `FULL_CONTEXT_TOKEN_BUDGET` (default 120k tokens, config), send all blocks labelled by `block_id`. Otherwise retrieve.
 2. **Hybrid retrieval.** Postgres FTS (`websearch_to_tsquery`, `ts_rank_cd`) + pgvector cosine (HNSW) over local embeddings (document text is not sent anywhere for indexing; only blocks used for an answer go to Gemini) → reciprocal rank fusion (k=60) → top-k chunks → expand to their blocks + neighbours.
 3. **Exact-match boost** for numbers, dates and quoted strings in the question (FTS phrase query).
-4. Reranker, contextual enrichment, query decomposition, hierarchical summaries: **not in M1**. Each is added in M2 only if it wins on the eval set.
+4. **Table queries (CSV ADR-0006, XLSX ADR-0007, JSON ADR-0008).** Formats with a `QueryTool` get one planning call (on the provider's fast model) when `wanted(meta)` (schema + question → declarative `TablePlan`; for workbooks each query names its sheet, for JSON its array path), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by AnyDoc") that cite the cells read. Failure degrades to row blocks only.
+5. Reranker, contextual enrichment, query decomposition, hierarchical summaries: **not in M1**. Each is added in M2 only if it wins on the eval set.
 
 ## 8. Citation and grounding protocol
 
@@ -182,7 +190,7 @@ Structured JSON logs with `request_id`, no document content. Metrics (counters/h
 
 ## 11. Security baseline (v1)
 
-Owner scoping everywhere · magic-byte + extension + parse-test validation · size/page limits · sandboxed parsing subprocess with limits · no HTML rendering of extracted content (text only; sanitise when HTML viewers arrive) · prompt-injection delimiting · secrets from env only · strict CORS allowlist · rate-limit hook middleware (no-op locally) · `audit_log` for upload, delete, chat, export.
+Owner scoping everywhere · magic-byte + extension + parse-test validation · size/page limits · sandboxed parsing subprocess with limits · no HTML rendering of extracted content (text only; sanitise when HTML viewers arrive) · prompt-injection delimiting · table queries are declarative plans (no code/SQL), run in the parsing sandbox, and never echo model-written values into evidence (ADR-0006) · secrets from env only · strict CORS allowlist · rate-limit hook middleware (no-op locally) · `audit_log` for upload, delete, chat, export.
 
 Deferred to M-Prod: real auth, tenant-isolation tests at scale, malware scanning, signed S3 URLs, retention, backups, edge rate limiting, secret manager.
 

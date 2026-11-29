@@ -9,12 +9,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from backend.api import chat, documents, models
+from backend.api import admin, chat, documents, models
 from backend.core.config import get_settings
 from backend.core.db import get_engine
 from backend.core.errors import AppError
 from backend.core.logging import request_id, setup_logging
 from backend.llm.factory import get_llm
+from backend.observability.tracing import flush_tracing
 from backend.workers.queue import app as queue_app
 
 log = logging.getLogger("backend.api")
@@ -34,6 +35,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log.info("llm_check", extra={"result": await get_llm().check()})
     async with queue_app.open_async():
         yield
+    flush_tracing()
     await get_engine().dispose()
 
 
@@ -75,3 +77,4 @@ app.include_router(documents.router)
 app.include_router(documents.formats_router)
 app.include_router(chat.router)
 app.include_router(models.router)
+app.include_router(admin.router)

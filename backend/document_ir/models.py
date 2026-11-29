@@ -53,8 +53,57 @@ class DocxLocation(BaseModel):
     row_end: int | None = None
 
 
+class CellRegion(BaseModel):
+    # A rectangle of cells. Rows are 1-based as the file shows them (CSV records, spreadsheet rows; header, title
+    # lines and blank rows count), columns 0-based and inclusive. See extraction/tabular/table.py.
+    row_start: int
+    row_end: int
+    col_start: int
+    col_end: int
+
+
+class CsvLocation(BaseModel):
+    kind: Literal["csv"] = "csv"
+    regions: list[CellRegion]
+    rows: int  # distinct rows covered (a computed result can cover rows far apart)
+    columns: list[str] = []  # names of the columns covered; empty = whole rows
+    truncated: bool = False  # more cells were read than the regions list (capped for size)
+
+
+class XlsxLocation(BaseModel):
+    # Cells of one worksheet. Rows and columns as the spreadsheet numbers them (row 1-based, column 0 = A).
+    kind: Literal["xlsx"] = "xlsx"
+    sheet: int  # 0-based position among the workbook's worksheets (hidden ones included, chart sheets not)
+    sheet_name: str
+    regions: list[CellRegion]
+    rows: int
+    columns: list[str] = []
+    truncated: bool = False
+
+
+class JsonRegion(BaseModel):
+    # One value of a JSON / JSON Lines file, or a run of array elements. Offsets are code points into the decoded,
+    # newline-normalised text (decoded as TXT is), lines 1-based inclusive. `path` is a JSONPath (RFC 9535):
+    # normalised for one value ("$.orders[3].total"), a slice for a run ("$.orders[3:51]").
+    path: str
+    char_start: int
+    char_end: int
+    line_start: int
+    line_end: int
+    keys: list[str] = []  # a run of objects: only these members of each element; empty = whole elements
+
+
+class JsonLocation(BaseModel):
+    kind: Literal["json"] = "json"
+    regions: list[JsonRegion]
+    nodes: int  # values covered (elements x keys for runs)
+    truncated: bool = False
+
+
 # New formats add a variant here; consumers switch on `kind`.
-SourceLocation = Annotated[PdfLocation | TextLocation | DocxLocation, Field(discriminator="kind")]
+SourceLocation = Annotated[
+    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation, Field(discriminator="kind")
+]
 
 BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]
 
@@ -85,3 +134,6 @@ class ExtractResult(BaseModel):
     page_count: int | None  # None for formats without pages
     blocks: list[IRBlock]
     metadata: dict[str, Any] = {}
+    # Files the viewer reads instead of the original, derived from it at extraction (e.g. a spreadsheet's sheets as
+    # gzipped JSON). Name -> bytes; stored next to the original and served by GET /api/documents/{id}/renditions/{name}.
+    renditions: dict[str, bytes] = {}

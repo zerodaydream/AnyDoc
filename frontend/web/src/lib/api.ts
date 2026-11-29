@@ -21,7 +21,31 @@ export type DocxLocation = {
   row_start?: number | null
   row_end?: number | null
 }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation
+/** A rectangle of cells: rows as the file numbers them from 1 (CSV records, spreadsheet rows), columns from 0. */
+export type CellRegion = { row_start: number; row_end: number; col_start: number; col_end: number }
+export type CsvRegion = CellRegion
+export type CsvLocation = {
+  kind: 'csv'
+  regions: CellRegion[]
+  rows: number // distinct rows covered
+  columns?: string[] // names of the columns covered; empty = whole rows
+  truncated?: boolean
+}
+/** Cells of one worksheet; `sheet` is its position among the workbook's worksheets (hidden ones included). */
+export type XlsxLocation = {
+  kind: 'xlsx'
+  sheet: number
+  sheet_name: string
+  regions: CellRegion[]
+  rows: number
+  columns?: string[]
+  truncated?: boolean
+}
+/** A JSON value or a run of array elements: code-point span + lines, as in TextRegion. `path` is a JSONPath for
+ * people; `keys`: only these members of each element in the run (empty = whole values). */
+export type JsonRegion = TextRegion & { path: string; keys?: string[] }
+export type JsonLocation = { kind: 'json'; regions: JsonRegion[]; nodes: number; truncated?: boolean }
+export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {
@@ -58,7 +82,9 @@ export type DocumentOut = {
   stage_detail: string | null
   error: { code: string; message: string } | null
   file_url: string
-  created_at: string
+  renditions_url?: string | null // files the viewer reads instead of the original (a workbook's sheets)
+  created_at: string // when it was added
+  ingested_at: string | null // when it became ready to ask
 }
 
 export type Segment = { text: string; citations: Citation[]; retracted?: string }
@@ -71,7 +97,7 @@ export type WebResult = {
   segments: { text: string; sources: number[] }[]
   sources: { title: string; uri: string; domain: string }[]
   search_queries: string[]
-  entry_html: string | null
+  engine?: string // the search engine that ran the query
   note: string | null
 }
 
@@ -155,9 +181,13 @@ export const api = {
     ),
   renameSession: (id: string, title: string) =>
     fetch(`/api/sessions/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ title }) }).then(json<SessionOut>),
-  deleteSession: async (id: string) => {
+  /** Hard delete. `document_deleted`: it was the document's last conversation, so the document was erased too. */
+  deleteSession: async (id: string): Promise<{ document_deleted: boolean }> => {
     const res = await fetch(`/api/sessions/${id}`, { method: 'DELETE' })
-    if (!res.ok && res.status !== 404) throw new ApiError(`http_${res.status}`, 'Could not delete the conversation.')
+    if (res.status === 404) return { document_deleted: false }
+    if (res.status === 409) throw new ApiError('still_processing', 'Its document is still being processed. Try again when it’s ready.')
+    if (!res.ok) throw new ApiError(`http_${res.status}`, 'Could not delete the conversation.')
+    return res.json() as Promise<{ document_deleted: boolean }>
   },
   messages: (sessionId: string) => fetch(`/api/sessions/${sessionId}/messages`).then(json<MessageOut[]>),
   upload: (file: File) =>
