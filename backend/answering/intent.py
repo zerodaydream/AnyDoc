@@ -41,8 +41,11 @@ answer quotes that document with citations.
 
 Classify the latest message:
 - "small_talk": the message has no question about the document's content. Greetings, thanks, goodbyes,
-  acknowledgements ("ok", "great"), reactions, and questions about AnyDoc itself ("what can you do?", "how does
-  this work?"). Write "reply": one to three short sentences in the user's language that respond naturally and invite
+  acknowledgements ("ok", "great"), reactions, and questions about AnyDoc itself, addressed to you or the app
+  ("what can you do?", "how do your citations work?", "can you read Excel files?"). A question the document's
+  content could answer is never small talk, even when it sounds general: "what can I return?" asks the document's
+  returns rules; a short phrase such as "thank you clause" or "governing law?" is a lookup in the document.
+  Write "reply": one to three short sentences in the user's language that respond naturally and invite
   a question about the document. Never state, guess or summarise anything about the document's content, and never
   use numbers. About AnyDoc you may say: it answers only from the document, links every claim to its exact place,
   computes totals, counts and averages over tables, and says so when the document doesn't answer.

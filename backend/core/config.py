@@ -1,11 +1,12 @@
 import json
 import os
+from collections.abc import Collection
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, NoDecode, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -20,18 +21,32 @@ def clamp_level(level: str, supported: list[str]) -> str:
     return min(supported, key=lambda s: (abs(THINKING_ORDER.index(s) - i), THINKING_ORDER.index(s)))
 
 
-# Non-secret product settings (models, feature flags, limits). Secrets and machine-specific values stay in .env.
+# Settings: config.json sections are flattened, "{APP_ENV}" follows the final APP_ENV.
 _CONFIG_JSON = Path(__file__).resolve().parents[1] / "config.json"
+APP_ENV_PLACEHOLDER = "{APP_ENV}"
+
+
+def flatten_config(raw: dict[str, Any], fields: Collection[str]) -> dict[str, Any]:
+    """Config keys in env-var style (`APP_ENV`), optionally grouped in sections (`"LANGSMITH": {...}`). A section is
+    a top-level object whose name isn't a setting; its keys are read as top-level keys. Unknown keys are ignored."""
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        name = key.lower()
+        if name in fields:
+            out[name] = value
+        elif isinstance(value, dict):
+            out.update({k.lower(): v for k, v in value.items() if k.lower() in fields})
+    return out
 
 
 class JsonConfigSource(PydanticBaseSettingsSource):
-    """`backend/config.json`, keys in env-var style (`APP_ENV`). ANYDOC_CONFIG_FILE="" disables it (tests)."""
+    """`backend/config.json`. ANYDOC_CONFIG_FILE="" disables it (tests)."""
 
     def __init__(self, settings_cls: type[BaseSettings]) -> None:
         super().__init__(settings_cls)
         path = os.environ.get("ANYDOC_CONFIG_FILE", str(_CONFIG_JSON))
         raw = json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else {}
-        self._data = {k.lower(): v for k, v in raw.items() if k.lower() in settings_cls.model_fields}
+        self._data = flatten_config(raw, settings_cls.model_fields.keys())
 
     def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
         return self._data.get(field_name), field_name, False
@@ -53,8 +68,6 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # Owner decision: .env is the source of truth locally; a stray shell export must not override it.
-        # backend/config.json comes after both, so a deployment can still override any key with an env var.
         return init_settings, dotenv_settings, env_settings, JsonConfigSource(settings_cls), file_secret_settings
 
     app_env: str = "local"
@@ -120,6 +133,14 @@ class Settings(BaseSettings):
     langsmith_agent_environment: str = "local"
     langsmith_project: str = "anydoc-local"
     trace_content: bool = False
+
+    @model_validator(mode="after")
+    def _fill_app_env(self) -> "Settings":
+        """`{APP_ENV}` in any text setting becomes the final APP_ENV"""
+        for name, value in self.__dict__.items():
+            if isinstance(value, str) and APP_ENV_PLACEHOLDER in value and name != "app_env":
+                object.__setattr__(self, name, value.replace(APP_ENV_PLACEHOLDER, self.app_env))
+        return self
 
     @field_validator("cors_origins", "llm_thinking_levels", mode="before")
     @classmethod

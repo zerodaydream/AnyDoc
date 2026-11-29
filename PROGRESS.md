@@ -31,9 +31,23 @@ Read this first every session. Update it last.
 - Tests: backend 422 (router unit tests; API: small talk returns without waiting for a hanging search, follow-up
   searched as restated, router timeout still answers with citations, planner on fast model), frontend 149. Brave on the
   isolated stack (fake model): small talk reply, JSON + CSV smokes green.
-- **Not verified:** live router accuracy (no labelled message set yet) and its latency on flash-lite; planning quality
-  on flash-lite. Next: a labelled routing set (greetings, typos, other languages, mixed, follow-ups) in eval/, measure
-  accuracy and questions-misread-as-small-talk (target near 0); rerun CSV/XLSX/JSON evals live.
+- Router eval: `eval/datasets/intent_routing.jsonl` (98 synthetic messages: plain, typos, 10 languages, about-AnyDoc,
+  mixed, short questions, follow-ups) + `eval/runners/run_intent.py` (calls the router directly; titles only, no
+  document content). Live on gemini-3.5-flash-lite, INTENT_TIMEOUT_S=30, concurrency 2:
+  - before the prompt fix (`intent_routing-20261129T173615Z`): 96.4% of the 83 answered; 2 questions read as small
+    talk ("thank you clause", "what can I return?").
+  - after (`intent_routing-20261129T174214Z`): **100% of the 84 answered, 0 questions read as small talk**; follow-up
+    restatements all kept required words. 14 calls failed with Gemini TransientError (429/503 after the SDK's retries,
+    ~18 s): rate limiting on the free tier. p50 ~0.75 s; tail ~18 s from those retries. In the app the 5 s timeout
+    turns such failures into document questions (safe, but small talk then gets a normal answer path).
+  - Owner (2026-11-29): keep these completed runs; no more reruns while rate limited. CSV/XLSX/JSON planning on
+    flash-lite still not measured live.
+- Config (owner, 2026-11-29): `.env` holds secrets only (DATABASE_URL, ADMIN_TOKEN, *_API_KEY). Everything else is in
+  `backend/config.json`, grouped in sections (CORE, LANGSMITH, LIMITS, LLM, GROQ, WEB_SEARCH, EMBEDDINGS) and
+  flattened on load; `{APP_ENV}` in any text setting is filled with the final APP_ENV (`LANGSMITH_AGENT_ID:
+  "anydoc-{APP_ENV}"`). Env vars still override config.json for deployments. The local `.env` still has 6 non-secret
+  lines (DATA_DIR, CORS_ORIGINS, LOCAL_OWNER_ID, LOCAL_WORKSPACE_ID, LLM_PROVIDER, LANGSMITH_ENDPOINT) with the same
+  values as config.json; .env outranks config.json, so the owner should delete them.
 
 ## M7 — JSON / JSON Lines (2026-11-29, ADR-0008, evidence D15)
 - Format module `backend/extraction/formats/json/`: `parse.py` (own iterative parser, exact spans, stdlib C

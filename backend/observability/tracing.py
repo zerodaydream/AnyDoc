@@ -98,7 +98,7 @@ def traced(name: str, run_type: str = "chain") -> Callable[[F], F]:
 
         from backend.core.config import get_settings
 
-        wrap: Any = traceable(
+        wrap: Any = cast(Any, traceable)(
             name=name,
             run_type=run_type,
             **_traceable_kwargs(get_settings(), client),
