@@ -196,7 +196,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
           </p>
         )}
         <Suspense fallback={null}>
-          <Adapter src={doc.file_url} format={doc.format ?? ''} ref={handle} onState={setState} />
+          <Adapter src={doc.file_url} renditions={doc.renditions_url} format={doc.format ?? ''} ref={handle} onState={setState} />
         </Suspense>
       </div>
     </section>

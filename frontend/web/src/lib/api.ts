@@ -21,16 +21,27 @@ export type DocxLocation = {
   row_start?: number | null
   row_end?: number | null
 }
-/** A rectangle of cells: rows are file records from 1 (header = row 1, blank lines count), columns from 0. */
-export type CsvRegion = { row_start: number; row_end: number; col_start: number; col_end: number }
+/** A rectangle of cells: rows as the file numbers them from 1 (CSV records, spreadsheet rows), columns from 0. */
+export type CellRegion = { row_start: number; row_end: number; col_start: number; col_end: number }
+export type CsvRegion = CellRegion
 export type CsvLocation = {
   kind: 'csv'
-  regions: CsvRegion[]
+  regions: CellRegion[]
   rows: number // distinct rows covered
   columns?: string[] // names of the columns covered; empty = whole rows
   truncated?: boolean
 }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation
+/** Cells of one worksheet; `sheet` is its position among the workbook's worksheets (hidden ones included). */
+export type XlsxLocation = {
+  kind: 'xlsx'
+  sheet: number
+  sheet_name: string
+  regions: CellRegion[]
+  rows: number
+  columns?: string[]
+  truncated?: boolean
+}
+export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {
@@ -67,6 +78,7 @@ export type DocumentOut = {
   stage_detail: string | null
   error: { code: string; message: string } | null
   file_url: string
+  renditions_url?: string | null // files the viewer reads instead of the original (a workbook's sheets)
   created_at: string // when it was added
   ingested_at: string | null // when it became ready to ask
 }

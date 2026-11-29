@@ -605,18 +605,18 @@ body {
 
 /* CSV grid (M5): the table as a sheet on the sunken canvas. Hairline cells, sticky header row and row numbers,
    interface face with tabular figures; number columns right-aligned. Only cells in view are rendered. */
-.ad-csv {
+.ad-grid {
   background: var(--sunken);
   --ad-cell-line: color-mix(in srgb, var(--line) 70%, transparent);
 }
-.ad-csv-grid {
+.ad-grid-body {
   position: relative;
   background: var(--bg);
   color: var(--text);
   font: 400 calc(13px * var(--ad-scale, 1)) / var(--ad-row) var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
-.ad-csv-head {
+.ad-grid-head {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -625,16 +625,16 @@ body {
   font-weight: 600;
   box-shadow: 0 1px 0 var(--line);
 }
-.ad-csv-head[data-header='false'] .ad-csv-cell {
+.ad-grid-head[data-header='false'] .ad-grid-cell {
   color: var(--text-muted);
   font-weight: 500;
 }
-.ad-csv-row {
+.ad-grid-row {
   position: absolute;
   left: 0;
   display: flex;
 }
-.ad-csv-gutter {
+.ad-grid-gutter {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -652,12 +652,12 @@ body {
   font-weight: 400;
   user-select: none;
 }
-.ad-csv-head .ad-csv-gutter {
+.ad-grid-head .ad-grid-gutter {
   z-index: 3;
   background: var(--surface);
   border-bottom: 0;
 }
-.ad-csv-cell {
+.ad-grid-cell {
   position: absolute;
   top: 0;
   height: 100%;
@@ -668,30 +668,174 @@ body {
   border-right: 1px solid var(--ad-cell-line);
   border-bottom: 1px solid var(--ad-cell-line);
 }
-.ad-csv-cell[data-num='true'] {
+.ad-grid-cell[data-num='true'] {
   text-align: right;
 }
-.ad-csv-cell[data-hit='evidence'] {
+.ad-grid-cell[data-hit='evidence'] {
   background: var(--evidence);
   box-shadow: inset 0 -2px 0 var(--accent);
   animation: ad-wash 240ms ease-out;
 }
-.ad-csv-cell[data-hit='low'] {
+.ad-grid-cell[data-hit='low'] {
   background: rgb(212 165 74 / 0.22);
   box-shadow: inset 0 -2px 0 var(--warn);
 }
-.ad-csv-cell[data-find='match'] {
+.ad-grid-cell[data-find='match'] {
   background: rgb(212 165 74 / 0.18);
 }
-.ad-csv-cell[data-find='current'] {
+.ad-grid-cell[data-find='current'] {
   background: rgb(212 165 74 / 0.45);
   outline: 1px solid var(--warn);
   outline-offset: -1px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ad-csv-cell[data-hit] {
+  .ad-grid-cell[data-hit] {
     animation: none;
   }
+}
+
+/* Spreadsheet viewer (M6): the CSV sheet plus Excel's own landmarks, kept quiet. */
+.ad-grid-merge {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.ad-grid-merge .ad-grid-cell {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+}
+.ad-grid-cell[data-letter='true'] {
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.ad-grid-cell[data-head='true'] {
+  font-weight: 600;
+}
+.ad-grid-cell[data-kind='b'] {
+  text-align: center;
+}
+.ad-grid-cell[data-kind='e'] {
+  color: var(--danger);
+}
+.ad-grid-cell[data-hidden='true'],
+.ad-grid-gutter[data-hidden='true'] {
+  color: var(--text-muted);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 45%, transparent) 6px 7px);
+}
+/* A result AnyDoc computed (the file had none): a small clay corner. Not computed: a warn corner. */
+.ad-grid-cell[data-status]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 calc(7px * var(--ad-scale, 1)) calc(7px * var(--ad-scale, 1)) 0;
+  border-color: transparent var(--accent) transparent transparent;
+}
+.ad-grid-cell[data-status='uncomputed']::after {
+  border-right-color: var(--warn);
+}
+.ad-grid-cell[data-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx {
+  background: var(--sunken);
+}
+.ad-xlsx-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text);
+  min-width: 0;
+}
+.ad-xlsx-ref {
+  flex: none;
+  min-width: 52px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ad-xlsx-fx {
+  flex: none;
+  color: var(--text-muted);
+}
+.ad-xlsx-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ad-xlsx-hint {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+.ad-xlsx-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--evidence);
+  color: var(--text);
+  font-size: 12px;
+}
+.ad-xlsx-badge[data-tone='warn'] {
+  background: rgb(212 165 74 / 0.22);
+}
+.ad-xlsx-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ad-xlsx-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-top: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ad-xlsx-tabs [role='tab']:hover {
+  color: var(--text);
+}
+.ad-xlsx-tabs [role='tab'][aria-selected='true'] {
+  border-top-color: var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.ad-xlsx-tabs [role='tab'][data-hidden='true'] {
+  font-style: italic;
+}
+.ad-xlsx-tabs [role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 /* AnyDoc mark motion. Answers the user's question, so the motion is earned; still when idle. */

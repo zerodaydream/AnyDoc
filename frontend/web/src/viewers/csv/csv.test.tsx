@@ -125,7 +125,7 @@ describe('CsvViewer', () => {
     const head = rowOf(container, 1)!
     expect(head.querySelector('[role=rowheader]')).toHaveTextContent('4')
     expect([...head.querySelectorAll('[role=columnheader]')].map((c) => c.textContent)).toEqual(['Column A', 'Version', 'Date', 'Notes'])
-    const body = [...container.querySelectorAll<HTMLElement>('.ad-csv-row')]
+    const body = [...container.querySelectorAll<HTMLElement>('.ad-grid-row')]
     expect(body.map((r) => r.querySelector('[role=rowheader]')!.textContent)).toEqual(['1', '2', '3', '5', '6'])
     expect(body[0]).toHaveTextContent('Report title line two')
     expect(body.map((r) => r.style.top)).toEqual(['28px', '56px', '84px', '112px', '140px'])
@@ -143,8 +143,8 @@ describe('CsvViewer', () => {
     const hits = [...container.querySelectorAll<HTMLElement>('[data-hit=evidence]')]
     expect(hits).toHaveLength(4)
     expect(hits.every((h) => ['7', '8', '9'].includes(h.getAttribute('aria-colindex')!))).toBe(true)
-    expect(rowOf(container, 100)!.querySelector('.ad-csv-pin')).toHaveTextContent('2')
-    expect(rowOf(container, 101)!.querySelector('.ad-csv-pin')).toBeNull()
+    expect(rowOf(container, 100)!.querySelector('.ad-grid-pin')).toHaveTextContent('2')
+    expect(rowOf(container, 101)!.querySelector('.ad-grid-pin')).toBeNull()
     act(() => ref.current!.clearHighlights())
     expect(container.querySelector('[data-hit]')).toBeNull()
   })
@@ -225,7 +225,7 @@ describe('citation click-through (csv)', () => {
     await waitFor(() => expect(rowOf(container, 2)).not.toBeNull())
     act(() => useUi.getState().activate('m1:1', 1, citation))
     await waitFor(() => expect(container.querySelectorAll('[data-hit=evidence]')).toHaveLength(3))
-    expect(rowOf(container, 2)!.querySelector('.ad-csv-pin')).toHaveTextContent('1')
+    expect(rowOf(container, 2)!.querySelector('.ad-grid-pin')).toHaveTextContent('1')
     expect(screen.getByLabelText('Evidence locations')).toHaveTextContent('1 of 3')
     expect(screen.queryByLabelText('Page number')).toBeNull()
   })

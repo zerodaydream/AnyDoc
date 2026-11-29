@@ -29,6 +29,7 @@ export type ViewerState = {
 
 export type ViewerProps = {
   src: string
+  renditions?: string | null // base URL of derived view files, for formats whose viewer doesn't parse the original
   format: string // the backend's validated format; one adapter may serve several (text + markdown)
   ref: Ref<ViewerHandle>
   onState: (s: ViewerState) => void

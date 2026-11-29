@@ -10,4 +10,5 @@ export const adapters: Partial<Record<string, ViewerAdapter>> = {
   markdown: TextViewer,
   docx: lazy(() => import('../docx/DocxViewer')),
   csv: lazy(() => import('../csv/CsvViewer')),
+  xlsx: lazy(() => import('../xlsx/XlsxViewer')),
 }
