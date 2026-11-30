@@ -154,7 +154,10 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     <section className="flex h-full min-w-0 flex-col bg-bg" aria-label="Conversation">
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto"
+        // No browser scroll anchoring: this panel places the view itself (question pinned at the top, or following
+        // the bottom). Anchoring shifted the whole chat by a line and back each time the answer grew (the spacer
+        // shrinks a frame later), and could cancel the glide to a new question (owner report 2026-11-30).
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
         onScroll={(e) => {
           if (anchoring.current) return
           const el = e.currentTarget
