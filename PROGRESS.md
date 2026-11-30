@@ -25,6 +25,17 @@ Read this first every session. Update it last.
   to run; real decks not tried yet (owner preparing samples).** Owner decisions (2026-11-30): no compromise between
   fidelity and exact highlighting; index everything a deck holds; slide viewer with `<` / `>` buttons, "impress me".
 
+## File icons + session hover card (2026-11-30, owner request)
+- Owner chose an original icon set after Untitled UI's licence proved unclear for a hosted app (it forbids exposing
+  assets in browser-accessible code); approved the PDF sample, then the set. `components/FileIcon.tsx` (all formats +
+  extension fallback), theme tokens `--icon-page/--icon-line`, `SessionOut.document_format` (API + type). Placed in
+  sidebar rows, conversation header, home list, document chips, processing screen (DESIGN.md "File icons").
+- Sidebar hover card now opens on every conversation with the full title and document: it opened only when the title
+  was cut off, so short titles showed nothing (reproduced read-only on the owner's dev app).
+- Flaky PPTX viewer test fixed (it asserted before the viewer's ready report; 1 in ~6 full runs).
+- Tests: frontend 187 (4 FileIcon), backend 505 (session `document_format` asserted in the PPTX API test). Screens
+  reviewed on an isolated stack (one document per format); temporary DB `anydoc_icons` dropped.
+
 ## M9 — PPTX (2026-11-30, ADR-0012, evidence D18)
 - Spike first (scratchpad, python-pptx only there): LibreOffice 26.8.3 headless renders page = slide size exactly;
   hidden slides need `ExportHiddenSlides`; 35/36 paragraphs and 99% of chars land inside their frames; 200 slides

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, FileText, Square } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
+import { FileIcon } from '../../components/FileIcon'
 import { Fragment, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type DocumentOut, type MessageOut, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
@@ -169,8 +170,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
           {empty && (
             <div className="pt-[12vh]">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
-                <FileText size={14} className="text-accent" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-2 pr-3 text-[13px] text-muted">
+                <FileIcon format={doc.format} filename={doc.filename} size={18} />
                 {doc.title}
                 {doc.extent && `, ${doc.extent}`}
               </span>
@@ -262,7 +263,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
           />
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted">
-              <FileText size={13} className="shrink-0" />
+              <FileIcon format={doc.format} filename={doc.filename} size={16} />
               <span className="truncate">{doc.title}</span>
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">

@@ -5,6 +5,7 @@ import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-re
 import { ChatPanel } from '../features/chat/ChatPanel'
 import { Home } from '../features/home/Home'
 import { Sidebar } from '../features/sessions/Sidebar'
+import { FileIcon } from '../components/FileIcon'
 import { Wordmark } from '../components/Logo'
 import { ProcessingState } from '../features/workspace/ProcessingState'
 import { api, TERMINAL, type SessionOut } from '../lib/api'
@@ -146,8 +147,12 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
 
 function ChatHeader({ session, indent }: { session: SessionOut; indent: boolean }) {
   return (
-    <div className={`flex h-14 shrink-0 items-center border-b border-line pr-4 ${indent ? 'pl-12' : 'pl-5'}`}>
-      <h1 className="truncate text-[14px] font-medium text-fg">{session.title ?? 'New conversation'}</h1>
+    <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-4 ${indent ? 'pl-12' : 'pl-5'}`}>
+      <FileIcon format={session.document_format} size={22} label={session.document_title} />
+      <div className="min-w-0">
+        <h1 className="truncate text-[14px] font-medium leading-5 text-fg">{session.title ?? 'New conversation'}</h1>
+        <p className="truncate text-[12px] leading-4 text-muted">{session.document_title}</p>
+      </div>
     </div>
   )
 }

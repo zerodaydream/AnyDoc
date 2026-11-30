@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { FileIcon } from '../../components/FileIcon'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { api, type SessionOut } from '../../lib/api'
 import { useUi } from '../../stores/ui'
@@ -105,7 +106,6 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
   const [notice, setNotice] = useState(false) // first delete in this browser: explain, point to the terms
   const [terms, setTerms] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const titleRef = useRef<HTMLSpanElement>(null)
   const rename = useMutation({
     mutationFn: (title: string) => api.renameSession(s.id, title),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
@@ -157,20 +157,32 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
 
   return (
     <li className="group relative">
+      {/* Every conversation shows its full title and document on hover (not only cut-off titles: a short title
+          can still sit over a cut-off document name, and readers expect the same popup on every row). */}
       <Tooltip
-        content={title}
-        when={() => !!titleRef.current && titleRef.current.scrollWidth > titleRef.current.clientWidth}
+        content={
+          <span className="flex flex-col gap-1.5">
+            <span>{title}</span>
+            <span className="flex items-center gap-2 text-[12.5px] text-muted">
+              <FileIcon format={s.document_format} size={16} />
+              <span className="min-w-0 break-words">{s.document_title}</span>
+            </span>
+          </span>
+        }
       >
         <button
           onClick={onOpen}
           onDoubleClick={() => setEditing(true)}
           aria-current={active ? 'page' : undefined}
-          className={`flex w-full flex-col rounded-lg px-2.5 py-1.5 pr-16 text-left ${
+          className={`flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-2 pr-16 text-left ${
             active ? 'bg-surface text-fg' : 'text-fg/85 hover:bg-surface/60'
           }`}
         >
-          <span ref={titleRef} className="truncate">{title}</span>
-          <span className="truncate text-[12px] leading-4 text-muted">{s.document_title}</span>
+          <FileIcon format={s.document_format} size={26} className={active ? '' : 'opacity-90'} />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate">{title}</span>
+            <span className="truncate text-[12px] leading-4 text-muted">{s.document_title}</span>
+          </span>
         </button>
       </Tooltip>
       <div

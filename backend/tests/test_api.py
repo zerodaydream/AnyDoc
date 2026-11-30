@@ -1005,6 +1005,8 @@ async def test_pptx_upload_ingest_ask_cites_slide(client: Any, monkeypatch: pyte
 
     monkeypatch.setenv("SOFFICE_PATH", "/nonexistent/soffice")  # fallback view: no render, deck.json only
     doc = await _ready(client, sample_deck(), "review.pptx", "pptx")
+    session = next(s for s in (await client.get("/api/sessions")).json() if s["id"] == doc["sid"])
+    assert session["document_format"] == "pptx"  # drives the file icon beside the conversation
     assert doc["page_count"] == 6 and doc["extent"] == "6 slides" and doc["renditions_url"]
     r = await client.get(f"{doc['renditions_url']}/deck.json")
     assert r.headers["content-encoding"] == "gzip"

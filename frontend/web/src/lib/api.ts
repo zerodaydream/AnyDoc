@@ -170,6 +170,7 @@ export type SessionOut = {
   document_id: string
   document_title: string
   document_status: DocStatus
+  document_format: string | null // validated format, for the file icon
   created_at: string
   updated_at: string
 }

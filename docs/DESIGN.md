@@ -138,6 +138,20 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - Toolbar: the view toggle never shrinks, and the Find box gives up width first. Below `sm`, the zoom percentage and
   fit-width are hidden so three modes fit at 390 px.
 
+## File icons (2026-11-30, owner-approved original artwork)
+- `components/FileIcon.tsx`: a page with a rounded folded corner, a sketch of the format's content (text lines for
+  PDF/TXT/DOCX, a heading bar for MD, a grid for CSV/XLSX, braces for JSON, a tag for XML, a slide for PPTX), and the
+  extension on the format's colour: PDF red, TXT grey, MD slate, DOC blue, CSV/XLS green, JSON amber, XML violet,
+  PPT orange. Page fill/line follow the theme (`--icon-page`, `--icon-line`); badge colours are the same in both.
+- Picked by the backend's validated format (sessions carry `document_format`), else the file name's extension.
+  Decorative beside a written name; labelled when it stands alone.
+- Placed: sidebar conversation rows (26 px), conversation header (22 px, with the document name under the title),
+  home recent documents (26 px), the empty conversation's document chip (18 px), the composer's document line
+  (16 px), the processing screen (48 px), and the sidebar hover card.
+- Sidebar hover card: every conversation shows its full title and its document (icon + full name) on hover, not only
+  cut-off titles (owner report: short titles showed no popup).
+- Untitled UI's icons were not used: their licence forbids exposing assets in browser-accessible code.
+
 ## Slide viewer (M9, PPTX)
 - One slide at a time on the sunken canvas. The slide is paper (white in both themes, hairline edge), letterboxed to
   fit. The render is LibreOffice's (pdf.js canvas); without one, slides are laid out from the file's text (frames,

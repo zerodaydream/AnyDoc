@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, FileText, Upload } from 'lucide-react'
+import { CircleAlert, Upload } from 'lucide-react'
+import { FileIcon } from '../../components/FileIcon'
 import { useRef } from 'react'
 import { api, type DocumentOut } from '../../lib/api'
 import { ago, stamp } from '../../lib/time'
@@ -91,7 +92,7 @@ export function Home() {
                     title={when(d)}
                     className="group flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-surface/50"
                   >
-                    <FileText size={17} className="shrink-0 text-muted group-hover:text-accent" />
+                    <FileIcon format={d.format} filename={d.filename} size={26} className="transition-transform duration-150 group-hover:-translate-y-px motion-reduce:transition-none" />
                     <span className="min-w-0 flex-1 truncate text-fg">{d.title}</span>
                     <span className="shrink-0 text-[13px] tabular-nums text-muted">
                       {d.extent}

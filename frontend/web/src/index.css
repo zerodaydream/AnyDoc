@@ -13,6 +13,8 @@
   --accent: #d97757;
   --accent-strong: #e08a6d;
   --on-accent: #1f1e1d;
+  --icon-page: #30302e;
+  --icon-line: #6b6a62;
   --evidence: rgb(217 119 87 / 0.22);
   --warn: #d4a54a;
   --danger: #e06c5b;
@@ -33,6 +35,8 @@
   --accent: #ad5434;
   --accent-strong: #93442a;
   --on-accent: #faf9f5;
+  --icon-page: #fdfcf9;
+  --icon-line: #b7b5a9;
   --evidence: rgb(173 84 52 / 0.18);
   --warn: #9a6b12;
   --danger: #b4392a;

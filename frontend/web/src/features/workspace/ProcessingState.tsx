@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Circle, LoaderCircle } from 'lucide-react'
+import { FileIcon } from '../../components/FileIcon'
 import { api, type DocumentOut } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 
@@ -40,6 +41,7 @@ export function ProcessingState({ doc }: { doc: DocumentOut }) {
   const current = STEPS.findIndex((s) => s.states.includes(doc.status))
   return (
     <div className="mx-auto max-w-[68ch] px-5 pt-[16vh]" aria-live="polite">
+      <FileIcon format={doc.format} filename={doc.filename} size={48} className="mb-4" />
       <p className="font-serif text-[24px] leading-8 text-fg">Preparing {doc.title}</p>
       <ol className="mt-5 flex flex-col gap-2.5">
         {STEPS.map((s, i) => (

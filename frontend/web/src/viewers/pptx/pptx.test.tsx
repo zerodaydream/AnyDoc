@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createRef } from 'react'
@@ -34,6 +34,8 @@ async function open() {
   const states: ViewerState[] = []
   render(<PptxViewer src="/f" renditions="/r" format="pptx" ref={ref} onState={(s) => states.push(s)} />)
   await screen.findByRole('group', { name: /Slide 1: Harbor Lights Annual Review, 1 of 6/ })
+  // The ready report comes from an effect after the slide is in the DOM: wait for it, not just the markup.
+  await waitFor(() => expect(states[states.length - 1]?.status).toBe('ready'))
   return { ref, states, last: () => states[states.length - 1] }
 }
 
