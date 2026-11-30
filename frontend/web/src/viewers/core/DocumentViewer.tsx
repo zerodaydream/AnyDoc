@@ -108,7 +108,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               aria-label="Page number"
               className="h-7 w-10 rounded-md border border-line bg-surface text-center tabular-nums text-fg outline-none focus:border-accent"
             />
-            <span className="tabular-nums">of {state.pages}</span>
+            <span className="whitespace-nowrap tabular-nums">of {state.pages}</span>
           </form>
         ) : null}
 

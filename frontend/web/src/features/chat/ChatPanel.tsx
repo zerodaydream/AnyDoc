@@ -146,7 +146,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     !!live &&
     (messages.some((m) => m.id === live.userMessageId) || (lastMsg?.role === 'user' && lastMsg.content === live.question))
   // The question the latest turn starts with: the live one until history has it, else the last saved question.
-  const lastQuestionId = showLive && live && !questionSaved ? null : messages.findLast((m) => m.role === 'user')?.id
+  const lastQuestionId = showLive && live && !questionSaved ? null : [...messages].reverse().find((m) => m.role === 'user')?.id
   const empty = ready && history.isSuccess && messages.length === 0 && !live
   const starters = starterQuestions(outline.data ?? [])
 

@@ -103,7 +103,7 @@ export function stopAnswer(a: LiveAnswer): LiveAnswer {
 }
 
 /** Citation numbers run across a message's segments: 1, 2, 3... */
-export function numbered(segments: Segment[]) {
+export function numbered<S extends Segment>(segments: S[]) {
   let n = 0
   return segments.map((s) => ({ ...s, numbered: s.citations.map((c) => ({ n: ++n, c })) }))
 }

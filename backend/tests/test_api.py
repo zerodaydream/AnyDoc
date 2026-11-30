@@ -520,6 +520,7 @@ async def test_formats_endpoint(client: Any) -> None:
         ("json", [".json", ".jsonc"]),
         ("jsonl", [".jsonl", ".ndjson"]),
         ("xml", [".xml", ".xsd", ".xsl", ".rss", ".atom", ".gpx", ".kml", ".plist"]),
+        ("pptx", [".pptx"]),
     ]
 
 
@@ -995,6 +996,54 @@ async def test_xml_prose_and_refused_entities(client: Any) -> None:
     await ingest(uuid.UUID(client.enqueued[-1]))
     doc = (await client.get(f"/api/documents/{doc['id']}")).json()
     assert doc["status"] == "failed" and doc["error"]["code"] == "dtd_entities"
+
+
+async def test_pptx_upload_ingest_ask_cites_slide(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    import gzip
+
+    from backend.tests.pptxgen import sample_deck
+
+    monkeypatch.setenv("SOFFICE_PATH", "/nonexistent/soffice")  # fallback view: no render, deck.json only
+    doc = await _ready(client, sample_deck(), "review.pptx", "pptx")
+    assert doc["page_count"] == 6 and doc["extent"] == "6 slides" and doc["renditions_url"]
+    r = await client.get(f"{doc['renditions_url']}/deck.json")
+    assert r.headers["content-encoding"] == "gzip"
+    deck = json.loads(r.content if r.content[:1] == b"{" else gzip.decompress(r.content))
+    assert len(deck["slides"]) == 6 and deck["rendered"] is False
+    assert (await client.get(f"{doc['renditions_url']}/slides.pdf")).status_code == 404
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "How many hours did volunteers log?"}
+    )
+    events = _sse(r.text)
+    cite = next(d["citation"] for k, d in events if k == "citation")
+    assert cite["location"]["kind"] == "pptx" and cite["ref"] == "slide 2" and cite["location"]["regions"][0]["box"]
+
+    r = await client.post(
+        f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the total Amount of Donors?"}
+    )
+    assert _sse(r.text)[-1][1]["usage"]["computed"]["queries"] == 1  # the slide table is planned over
+
+
+async def test_pptx_rendered_slides_are_served_with_ranges(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.extraction.formats.pptx import extractor
+    from backend.extraction.formats.pptx.render import Rendered
+    from backend.tests.pdfgen import Page, make_pdf
+    from backend.tests.pptxgen import Box, SlideSpec, make_pptx
+
+    pdf = make_pdf([Page([], media=(0, 0, 960, 540))])
+    # A fake render can't reach the sandbox child (it imports modules afresh): extract in-process here.
+    monkeypatch.setattr(extractor, "render_pdf", lambda path: Rendered(pdf, "", "fake"))
+    import backend.ingestion.pipeline as pipeline
+
+    monkeypatch.setattr(pipeline, "run_sandboxed", lambda fn, *a, **kw: fn(*a))
+    doc = await _ready(client, make_pptx([SlideSpec([Box("title", paras=["Only slide"])])]), "one.pptx", "pptx")
+    url = f"{doc['renditions_url']}/slides.pdf"
+    r = await client.get(url)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content == pdf
+    assert "content-encoding" not in r.headers
+    r = await client.get(url, headers={"Range": "bytes=0-7"})
+    assert r.status_code == 206 and r.content == pdf[:8]
 
 
 async def test_small_talk_is_answered_by_the_router_without_waiting_for_retrieval(

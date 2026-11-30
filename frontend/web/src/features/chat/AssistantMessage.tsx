@@ -47,7 +47,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   const streaming = received || revealed < total
   const animating = live || revealed < total // saved answers render still
   const [firstShown] = useState(revealed) // already on screen when mounted: no fade-in replay
-  const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i ? acc[i - 1] + segments[i - 1].text.length : 0], [])
+  const starts = segments.reduce<number[]>((acc, _, i) => [...acc, i ? acc[i - 1] + segments[i - 1].text.length : 0], [])
   const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
   const sources = segs.flatMap((s) => (s.retracted ? [] : s.numbered))
   const hasText = segs.some((s) => s.text && !s.retracted)

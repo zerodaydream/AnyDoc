@@ -119,9 +119,29 @@ class XmlLocation(BaseModel):
     truncated: bool = False
 
 
+class PptxRegion(BaseModel):
+    # One slide's shape, or text in its notes / a comment, or cells of a slide table or chart. Rects are slide points,
+    # origin top-left, y down (EMU / 12,700); the viewer only scales them (ADR-0012).
+    slide: int  # 1-based position in the deck, hidden slides included
+    part: Literal["slide", "notes", "comment", "chart"] = "slide"
+    shape: int | None = None  # the shape's id on its slide (cNvPr id)
+    shape_name: str = ""
+    box: Rect | None = None  # the shape's frame
+    rects: list[Rect] = []  # the cited text's word boxes on the render; empty = highlight `box`
+    char_start: int | None = None  # notes / comment: code points into that text
+    char_end: int | None = None
+    cells: list[CellRegion] = []  # table or chart: rows/columns cited (1-based rows, 0-based columns)
+    comment: int | None = None  # 0-based index among the slide's comments
+
+
+class PptxLocation(BaseModel):
+    kind: Literal["pptx"] = "pptx"
+    regions: list[PptxRegion]  # one per citation (a block is one shape, notes or comment)
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
-    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation,
+    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation | PptxLocation,
     Field(discriminator="kind"),
 ]
 

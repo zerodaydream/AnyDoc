@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **M1 implemented** (PDF slice); **M3 implemented** (TXT/Markdown, ADR-0004); **M4 implemented** (DOCX, ADR-0005). Deviations from the M0 plan are listed in `PROGRESS.md` → "Decisions made during M1". Technology choices and their evidence: `docs/TECHNOLOGY_EVALUATION.md`. Architectural decisions: `docs/adr/`.
+Status: **M1 implemented** (PDF slice); **M3 implemented** (TXT/Markdown, ADR-0004); **M4 implemented** (DOCX, ADR-0005); M5–M8 (CSV, XLSX, JSON, XML; ADR-0006–0010); **M9 implemented** (PPTX, ADR-0012). Deviations from the M0 plan are listed in `PROGRESS.md` → "Decisions made during M1". Technology choices and their evidence: `docs/TECHNOLOGY_EVALUATION.md`. Architectural decisions: `docs/adr/`.
 
 ## 1. System overview
 
@@ -117,7 +117,9 @@ class Block(BaseModel):
 - `CsvLocation{kind:"csv", regions:[{row_start, row_end, col_start, col_end}], rows, columns, truncated}` — rows are file records from 1 (header = row 1), columns from 0; a computed result covers the cells it read (ADR-0006)
 - `XlsxLocation{kind:"xlsx", sheet, sheet_name, regions:[CellRegion], rows, columns, truncated}` — one worksheet's cells, rows and columns as the spreadsheet numbers them; labelled `Summary!A6:B6` (ADR-0007)
 - `JsonLocation{kind:"json", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — JSON / JSON Lines values by JSONPath and exact code-point span; a computed run is a slice path with the member names read in `keys` (ADR-0008)
-- later: `JsonLocation{pointer/jsonpath}`, `XmlLocation{xpath}`, `SlideLocation{slide, element, rects}`, `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
+- `XmlLocation{kind:"xml", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — XPath + exact span (ADR-0010)
+- `PptxLocation{kind:"pptx", regions:[{slide, part: slide|notes|comment|chart, shape, shape_name, box, rects, char_start, char_end, cells, comment}]}` — slide points, origin top-left; `rects` are the cited words on the LibreOffice render, empty = the shape's `box`; notes/comments by offsets, tables/charts by cells (ADR-0012)
+- later: `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 
@@ -125,7 +127,7 @@ Each PDF block also stores a per-word box table (`format_metadata.words`: `[star
 
 ## 6. Ingestion pipeline
 
-Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original.
+Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON, or a deck's LibreOffice render `slides.pdf`, served raw with `Range` like the original; ADR-0012). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original.
 
 ```
 POST /api/documents (stream) → Storage.put_stream (sha256) → document_versions row

@@ -1,0 +1,568 @@
+[
+ {
+  "block_id": "pptx:1:0:5c75d66e",
+  "content": "Harbor Lights Annual Review",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 1,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:1:1:0852ca36",
+  "content": "Fiscal year 2026",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 1,
+     "part": "slide",
+     "shape": 4,
+     "shape_name": "Body 4",
+     "box": [
+      48.0,
+      129.6,
+      912.0,
+      486.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:1:2:b9753ad9",
+  "content": "Welcome everyone and thank the volunteers.",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 1,
+     "part": "notes",
+     "shape": null,
+     "shape_name": "",
+     "box": null,
+     "rects": [],
+     "char_start": 0,
+     "char_end": 42,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:3:6bf7afba",
+  "content": "Volunteer program",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:4:29a7f2f2",
+  "content": "Volunteers logged 12,480 hours\nRetention rose to 84%",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "slide",
+     "shape": 4,
+     "shape_name": "Text 4",
+     "box": [
+      60.0,
+      140.0,
+      460.0,
+      260.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:5:eb625a73",
+  "content": "Coastal cleanups: 41",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "slide",
+     "shape": 6,
+     "shape_name": "Text 6",
+     "box": [
+      520.0,
+      140.0,
+      700.0,
+      200.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:6:6753528f",
+  "content": "Schools visited: 17",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "slide",
+     "shape": 7,
+     "shape_name": "Text 7",
+     "box": [
+      720.0,
+      140.0,
+      900.0,
+      200.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:7:936d5637",
+  "content": "Harbor Lights — internal",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "slide",
+     "shape": 8,
+     "shape_name": "Footer 8",
+     "box": [
+      40.0,
+      500.0,
+      340.0,
+      530.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:2:8:f7a6faaa",
+  "content": "Comment by Mara Quint: Check the hours figure against the volunteer log.",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 2,
+     "part": "comment",
+     "shape": null,
+     "shape_name": "",
+     "box": null,
+     "rects": [],
+     "char_start": 0,
+     "char_end": 49,
+     "cells": [],
+     "comment": 0
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:3:9:399af1d9",
+  "content": "Donations by region",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 3,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:3:t4:2:10:f3089206",
+  "content": "Columns: Region | Donors | Amount\nRow 2: North | 320 | $41,200\nRow 3: South | 275 | $38,950\nRow 4: Bay | 410 | $52,300",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 3,
+     "part": "slide",
+     "shape": 4,
+     "shape_name": "Table 4",
+     "box": [
+      60.0,
+      140.0,
+      660.0,
+      340.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [
+      {
+       "row_start": 1,
+       "row_end": 4,
+       "col_start": 0,
+       "col_end": 2
+      }
+     ],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:3:11:eb299ec1",
+  "content": "Comment by Ilse Varga: Bay region includes the gala.",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 3,
+     "part": "comment",
+     "shape": null,
+     "shape_name": "",
+     "box": null,
+     "rects": [],
+     "char_start": 0,
+     "char_end": 29,
+     "cells": [],
+     "comment": 0
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:4:12:ad69ef5e",
+  "content": "Meals served",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 4,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:4:13:5a100590",
+  "content": "Chart: Meals served per quarter",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 4,
+     "part": "chart",
+     "shape": 4,
+     "shape_name": "Chart 4",
+     "box": [
+      60.0,
+      140.0,
+      660.0,
+      480.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:4:t4:2:14:6836f1c5",
+  "content": "Columns: Category | 2025 | 2026\nRow 2: Q1 | 1800 | 2100\nRow 3: Q2 | 1950 | 2300\nRow 4: Q3 | 2050 | 2600\nRow 5: Q4 | 2400 | 2950",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 4,
+     "part": "chart",
+     "shape": 4,
+     "shape_name": "Chart 4",
+     "box": [
+      60.0,
+      140.0,
+      660.0,
+      480.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [
+      {
+       "row_start": 1,
+       "row_end": 5,
+       "col_start": 0,
+       "col_end": 2
+      }
+     ],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:4:15:57c60474",
+  "content": "Q4 includes the winter shelter week.",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 4,
+     "part": "notes",
+     "shape": null,
+     "shape_name": "",
+     "box": null,
+     "rects": [],
+     "char_start": 0,
+     "char_end": 36,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:5:16:9d6b8ebf",
+  "content": "How a request flows",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 5,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:5:17:92589469",
+  "content": "Intake call\nNeeds review\nVolunteer match",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 5,
+     "part": "slide",
+     "shape": 4,
+     "shape_name": "Smartart 4",
+     "box": [
+      60.0,
+      140.0,
+      860.0,
+      340.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:5:18:d82d4c4b",
+  "content": "Picture: Photo of the new harbor food pantry",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 5,
+     "part": "slide",
+     "shape": 5,
+     "shape_name": "Picture 5",
+     "box": [
+      700.0,
+      380.0,
+      900.0,
+      500.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:5:19:fe7e8e73",
+  "content": "Rotated stamp",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 5,
+     "part": "slide",
+     "shape": 6,
+     "shape_name": "Text 6",
+     "box": [
+      60.0,
+      380.0,
+      260.0,
+      440.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:6:20:e95b6206",
+  "content": "Board appendix",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 6,
+     "part": "slide",
+     "shape": 3,
+     "shape_name": "Title 3",
+     "box": [
+      48.0,
+      21.6,
+      912.0,
+      108.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ },
+ {
+  "block_id": "pptx:6:21:1a7ab0a4",
+  "content": "Reserve fund covers 14 months",
+  "location": {
+   "kind": "pptx",
+   "regions": [
+    {
+     "slide": 6,
+     "part": "slide",
+     "shape": 4,
+     "shape_name": "Body 4",
+     "box": [
+      48.0,
+      129.6,
+      912.0,
+      486.0
+     ],
+     "rects": [],
+     "char_start": null,
+     "char_end": null,
+     "cells": [],
+     "comment": null
+    }
+   ]
+  }
+ }
+]

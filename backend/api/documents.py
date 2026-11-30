@@ -215,20 +215,27 @@ async def get_file(
 
 @router.get("/{document_id}/renditions/{name}")
 async def get_rendition(
-    document_id: uuid.UUID, name: str, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+    document_id: uuid.UUID,
+    name: str,
+    request: Request,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
 ) -> StreamingResponse:
-    """A file derived from the original for the viewer (gzipped JSON), by the name extraction gave it."""
+    """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, or a PDF
+    (rendered slides) served with Range like the original."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
-    r = await get_storage().open_range(key, None)
+    pdf = name.endswith(".pdf")
+    r = await get_storage().open_range(key, request.headers.get("range") if pdf else None)
     return StreamingResponse(
         r.body,
-        media_type="application/json",
+        status_code=r.status,
+        media_type="application/pdf" if pdf else "application/json",
         headers={
             **r.headers,
-            "Content-Encoding": "gzip",
+            **({} if pdf else {"Content-Encoding": "gzip"}),
             "Cache-Control": "private, max-age=31536000, immutable",
             "X-Content-Type-Options": "nosniff",
         },

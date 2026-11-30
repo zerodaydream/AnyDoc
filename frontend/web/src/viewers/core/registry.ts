@@ -15,4 +15,5 @@ export const adapters: Partial<Record<string, ViewerAdapter>> = {
   json: JsonViewer,
   jsonl: JsonViewer,
   xml: lazy(() => import('../xml/XmlViewer')),
+  pptx: lazy(() => import('../pptx/PptxViewer')),
 }

@@ -77,7 +77,7 @@ describe('pdf geometry', () => {
 describe('viewer registry', () => {
   it('selects by validated format only', () => {
     expect(adapters.pdf).toBeTruthy()
-    expect(adapters['pptx']).toBeUndefined()
+    expect(adapters['png']).toBeUndefined() // images arrive in M10
   })
 })
 

@@ -26,6 +26,10 @@
     "WORKER_CONCURRENCY": 2,
     "MAX_QUESTION_CHARS": 4000
   },
+  "PPTX": {
+    "SOFFICE_PATH": "",
+    "PPTX_RENDER_TIMEOUT_S": 60
+  },
   "ENABLED_FEATURES": {
     "pdf": true,
     "text": true,
@@ -35,7 +39,8 @@
     "xlsx": true,
     "json": true,
     "jsonl": true,
-    "xml": true
+    "xml": true,
+    "pptx": true
   },
   "LLM": {
     "LLM_PROVIDER": "gemini",

@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     parse_timeout_s: int = 120
     parse_memory_mb: int = 1024
     query_timeout_s: int = 30  # one table query plan (CSV), run in the parsing sandbox
+    # PPTX slides are rendered by LibreOffice headless (ADR-0012). Empty path = find `soffice` on PATH. Keep the
+    # timeout well under PARSE_TIMEOUT_S: reading the deck and matching text run after it in the same sandbox.
+    soffice_path: str = ""
+    pptx_render_timeout_s: int = 60
     worker_concurrency: int = 2
     enabled_features: dict[str, bool] = {}
 

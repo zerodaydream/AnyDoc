@@ -5,6 +5,7 @@ are refused (OOXML never has one), and nothing is extracted to disk. Password-pr
 compound files, not ZIP packages: they are refused with a clear message. Pure functions: runs inside the sandbox.
 """
 
+import posixpath
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -102,7 +103,7 @@ class Package:
             if not target or attr(r, "TargetMode") == "External":
                 continue
             path = target.lstrip("/") if target.startswith("/") else str(p.parent / target) if part else target
-            out[attr(r, "Id") or f"#{i}"] = (str(PurePosixPath(path)), kind)
+            out[attr(r, "Id") or f"#{i}"] = (posixpath.normpath(path), kind)  # "../charts/x.xml" resolved
         return out
 
     def content_type(self, part: str) -> str | None:

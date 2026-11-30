@@ -1253,3 +1253,547 @@ button.ad-jt-chev:hover {
     transition: none;
   }
 }
+
+/* --- Slide viewer (M9, PPTX) ------------------------------------------------------------------------------------ */
+/* One slide at a time on the sunken canvas: the slide is paper (white in both themes, like PDF pages), the chrome stays
+   quiet, and the `<` / `>` paddles are the one bold element: full-height rails on the slide's edges. */
+.ad-deck:focus-visible {
+  outline: none;
+}
+.ad-stage {
+  touch-action: pan-y pinch-zoom;
+}
+.ad-slide-in {
+  background: #fff;
+  border: 1px solid var(--line);
+  animation: ad-slide-from 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ad-slide-in[data-dir='-1'] {
+  animation-name: ad-slide-from-left;
+}
+@keyframes ad-slide-from {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+}
+@keyframes ad-slide-from-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(-28px);
+  }
+}
+.ad-slide-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ad-paddle {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-muted);
+  opacity: 0.35;
+  transition: opacity 160ms, background-color 160ms, color 160ms;
+  z-index: 5;
+}
+.ad-paddle[data-side='left'] {
+  left: 6px;
+}
+.ad-paddle[data-side='right'] {
+  right: 6px;
+}
+.ad-stage:hover .ad-paddle,
+.ad-paddle:focus-visible {
+  opacity: 1;
+}
+.ad-paddle:hover {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text);
+}
+.ad-paddle:active {
+  color: var(--accent);
+}
+.ad-paddle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-paddle:disabled {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .ad-paddle {
+    opacity: 0.8;
+  }
+}
+
+/* Marks: the shared wash; a whole-shape mark (no word boxes) is an outlined frame, not a block of colour. */
+.ad-hl[data-frame] {
+  background: color-mix(in srgb, var(--evidence) 55%, transparent);
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+}
+.ad-find {
+  position: absolute;
+  border: 2px solid var(--warn);
+  border-radius: 4px;
+  background: rgb(212 165 74 / 0.14);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ad-caption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px 0 16px;
+  font-size: 13px;
+}
+.ad-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ad-tag[data-tone='warn'] {
+  color: var(--warn);
+}
+.ad-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.ad-icon-btn:hover,
+.ad-icon-btn[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+}
+
+/* Scrubber: one segment per slide; past and current filled in clay, cited slides carry a dot above the track. */
+.ad-scrub {
+  position: relative;
+  padding: 6px 16px 10px;
+}
+.ad-scrub-track {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  align-items: center;
+  cursor: pointer;
+}
+.ad-scrub-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background-color 160ms, height 160ms;
+}
+.ad-scrub-track:hover .ad-scrub-seg {
+  height: 6px;
+}
+.ad-scrub-seg[data-on] {
+  background: color-mix(in srgb, var(--accent) 70%, var(--line));
+}
+.ad-scrub-seg[data-hidden] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--sunken) 2px 4px);
+}
+.ad-scrub-cite {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ad-scrub-tip {
+  position: absolute;
+  bottom: 28px;
+  transform: translateX(-50%);
+  max-width: 280px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Filmstrip */
+.ad-strip {
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding: 8px 0 16px;
+}
+.ad-strip-section {
+  margin: 12px 14px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ad-strip-item {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 10px 4px 6px;
+  align-items: flex-start;
+}
+.ad-strip-num {
+  width: 18px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+.ad-strip-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  transition: border-color 160ms;
+}
+.ad-strip-item:hover .ad-strip-thumb {
+  border-color: var(--text-muted);
+}
+.ad-strip-item[aria-current='true'] .ad-strip-thumb,
+.ad-grid-slide[aria-current='true'] .ad-strip-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ad-strip-item[aria-current='true'] .ad-strip-num {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ad-strip-item[data-hidden] .ad-strip-thumb > :first-child,
+.ad-grid-slide[data-hidden] .ad-strip-thumb > :first-child {
+  opacity: 0.45;
+}
+.ad-strip-eye {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  color: #5e5d59;
+}
+.ad-strip-cite {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 10px/1 var(--font-sans);
+}
+
+/* Panel under the slide: notes, data, comments */
+.ad-panel {
+  flex: none;
+  height: min(34%, 260px);
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.ad-panel-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 10px 0;
+}
+.ad-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+.ad-panel-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.ad-panel-tab[data-empty] {
+  opacity: 0.6;
+}
+.ad-panel-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ad-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 18px 16px;
+  font-size: 14px;
+}
+.ad-notes {
+  max-width: 72ch;
+  font: 400 16px/1.65 var(--font-serif);
+  white-space: pre-wrap;
+}
+.ad-mark-inline {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.ad-mark-inline[data-kind='evidence'] {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-mark-inline[data-kind='find'] {
+  background: rgb(212 165 74 / 0.28);
+}
+.ad-data + .ad-data {
+  margin-top: 16px;
+}
+.ad-data figcaption {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.ad-data table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ad-data th,
+.ad-data td {
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ad-data th {
+  background: var(--surface);
+  font-weight: 600;
+}
+.ad-data [data-hit] {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-comments {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+}
+.ad-comments li {
+  padding: 8px 12px;
+  border-left: 2px solid var(--line);
+}
+.ad-comments li[data-hit] {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--evidence) 40%, transparent);
+}
+.ad-comment-head {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+/* Grid of all slides */
+.ad-grid-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px 18px;
+  padding: 20px;
+  align-content: start;
+}
+.ad-grid-slide {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+}
+.ad-grid-label {
+  font-size: 13px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Outline: the Markdown page voice */
+.ad-outline-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 28px 64px;
+  font: 400 16px/1.65 var(--font-serif);
+}
+.ad-outline article {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ad-outline article[data-hidden] {
+  opacity: 0.75;
+}
+.ad-outline h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font: 600 20px/1.3 var(--font-serif);
+}
+.ad-outline h2 .ad-tag {
+  font-family: var(--font-sans);
+}
+.ad-outline-shape {
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 2px solid transparent;
+}
+.ad-outline-shape[data-hit] {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--evidence) 40%, transparent);
+}
+.ad-outline-notes {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Fallback slide layout (no render): positioned frames on the white slide, in the interface face. */
+.ad-layout-slide {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #1f1e1d;
+  font-family: var(--font-sans);
+}
+.ad-shape {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: center;
+}
+.ad-shape-title {
+  font-weight: 600;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.ad-shape-text p {
+  line-height: 1.3;
+  margin-bottom: 0.35em;
+}
+.ad-shape-text p[data-bullet]::before {
+  content: '•';
+  margin-right: 0.5em;
+  color: #5e5d59;
+}
+.ad-shape-alt {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 4%;
+  border: 1px dashed #b7b5a9;
+  color: #5e5d59;
+  font-size: 11px;
+  text-align: center;
+}
+.ad-shape-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ad-shape-table th,
+.ad-shape-table td {
+  border: 1px solid #dad7cc;
+  padding: 0.25em 0.5em;
+  text-align: left;
+}
+.ad-shape-table th {
+  background: #f0eee6;
+}
+.ad-shape-flow {
+  display: flex;
+  gap: 4%;
+  height: 100%;
+  align-items: center;
+}
+.ad-shape-flow li {
+  flex: 1;
+  padding: 0.6em;
+  border-radius: 0.4em;
+  background: #f0eee6;
+  text-align: center;
+}
+.ad-shape-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ad-shape-chart figcaption {
+  text-align: center;
+  font-weight: 600;
+}
+.ad-shape-chart svg {
+  flex: 1;
+  width: 100%;
+}
+.ad-shape-chart rect[data-series='0'] {
+  fill: #4f81bd;
+}
+.ad-shape-chart rect[data-series='1'] {
+  fill: #c0504d;
+}
+.ad-shape-chart rect[data-series='2'] {
+  fill: #9bbb59;
+}
+.ad-shape-chart rect[data-series='3'] {
+  fill: #8064a2;
+}
+.ad-shape-chart-axis {
+  display: flex;
+  justify-content: space-around;
+  color: #5e5d59;
+}
+
+.ad-deck[data-full] {
+  background: #000;
+}
+.ad-deck[data-full] .ad-slide-in {
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-slide-in {
+    animation: none;
+  }
+  .ad-paddle,
+  .ad-scrub-seg {
+    transition: none;
+  }
+}

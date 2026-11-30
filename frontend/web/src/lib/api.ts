@@ -1,6 +1,6 @@
 // Types mirror backend/api/*.py. Locations come from the backend IR only.
 
-export type Rect = [number, number, number, number] // PDF user space, origin bottom-left
+export type Rect = [number, number, number, number] // PDF user space, origin bottom-left (PPTX: slide points, top-left)
 export type PdfLocation = {
   kind: 'pdf'
   regions: { page: number; rects: Rect[] }[]
@@ -49,7 +49,30 @@ export type JsonLocation = { kind: 'json'; regions: JsonRegion[]; nodes: number;
  * people; `keys`: only these children / attributes ("@id") of each element in the run. */
 export type XmlRegion = TextRegion & { path: string; keys?: string[] }
 export type XmlLocation = { kind: 'xml'; regions: XmlRegion[]; nodes: number; truncated?: boolean }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation
+/** A slide's shape, or text in its notes / a comment, or cells of a slide table or chart. Rects and `box` are slide
+ * points, origin top-left, y down; `rects` empty = highlight the shape's `box`. */
+export type PptxRegion = {
+  slide: number // 1-based, hidden slides included
+  part: 'slide' | 'notes' | 'comment' | 'chart'
+  shape?: number | null
+  shape_name?: string
+  box?: Rect | null
+  rects: Rect[]
+  char_start?: number | null
+  char_end?: number | null
+  cells?: CellRegion[]
+  comment?: number | null
+}
+export type PptxLocation = { kind: 'pptx'; regions: PptxRegion[] }
+export type SourceLocation =
+  | PdfLocation
+  | TextLocation
+  | DocxLocation
+  | CsvLocation
+  | XlsxLocation
+  | JsonLocation
+  | XmlLocation
+  | PptxLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {

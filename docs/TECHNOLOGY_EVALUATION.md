@@ -573,3 +573,40 @@ before any call, temp copy removed, ranged reads, delete, 401 refresh, 503 as re
 Backend suite 484 passed. **Not verified:** any call against the live Drive API (no OAuth client yet); `206` and
 `Content-Range` on ranged downloads (not stated in the docs); `files.list` visibility of app-created files under
 `drive.file` (implied, not stated); throughput and latency.
+
+## D18. PPTX (M9) — added 2026-11-30
+
+**Problem.** Show slides as they look in PowerPoint (owner: "don't compromise") and still highlight the exact cited
+words, cells or shapes; read everything a deck holds (slide text, tables, notes, hidden slides, chart data, SmartArt,
+alt text, comments).
+
+**Rendering: LibreOffice headless (MPL-2.0) converts the deck to PDF; structure and citations come from our own OOXML
+reader; PDFium glyph boxes on the render are matched to the OOXML text.** Not chosen: native HTML/canvas only (exact
+boxes, but charts, SmartArt, theme effects and fonts are a long tail that never closes; it stays as the fallback
+when conversion fails); LibreOffice → PDF alone (fidelity, but citations could only say "page N": no shape identity,
+no notes, no chart data). MPL-2.0 is not AGPL/SSPL, so it is allowed in the hosted path. Run as a separate
+`soffice --headless --convert-to pdf` process per document with its own throwaway profile and a timeout, inside the
+parsing sandbox; macros are never run by headless conversion of a .pptx (no Basic in OOXML).
+
+**Spike (2026-11-30, Apple M2, LibreOffice 26.8.3.1 via Homebrew, Carlito + Caladea fonts installed).** Decks were
+generated with python-pptx in a throwaway environment (not a dependency): a 7-slide feature deck (title, bullets with
+levels, table, clustered column chart, group, 30° rotated text box, wrapped auto-fit paragraph, mixed run sizes,
+Japanese + Hindi text, a hidden slide), the same deck in Arial, and a 200-slide text deck.
+- Page size equals slide size exactly (13.333 × 7.5 in → 959.98 × 540 pt; 10 × 7.5 in → 720 × 540 pt).
+- Hidden slides are **skipped by default**; `impress_pdf_Export` with JSON filter option
+  `{"ExportHiddenSlides":{"type":"boolean","value":"true"}}` exports them (6 → 7 pages). Page *i* = slide *i*.
+- Conversion: first run 3.9 s (cold), warm 1.0 s; 200 slides 1.5 s. Peak RSS 250–433 MB (the 200-slide deck).
+- Matching paragraph text (whitespace removed) to the page's PDFium chars, choosing the occurrence inside the shape's
+  frame: feature deck 35 / 36 paragraphs matched, 573 / 580 matched chars inside their frame (the 7 outside are the
+  rotated box, whose axis-aligned frame doesn't contain rotated glyphs); 200-slide deck 1,200 / 1,200 paragraphs,
+  26,944 / 26,944 chars inside. Group transforms and layout/master placeholder geometry were applied. Mapping time
+  0.25 s for 200 slides.
+- **Failure: Japanese text rendered blank on macOS.** LibreOffice imports it (present in its ODP export) and reserves
+  its width, but draws no glyphs, with the theme's empty East Asian font, with a theme East Asian font set, with a
+  run-level `<a:ea>` (Hiragino Sans, Arial Unicode MS), and with a font-substitution rule in the profile. Hindi
+  rendered correctly (Noto Sans). Cause not found within the time-box. **Not verified:** CJK on Linux with fontconfig
+  + Noto CJK (the production path; needs the container image, a large download awaiting the owner's OK).
+  Mitigation built in: text that doesn't match the render keeps a shape-box highlight from OOXML geometry and the
+  slide is flagged, so citations still land.
+- **Not verified:** real-world decks (owner preparing samples), SmartArt and chart text placement on the render,
+  embedded fonts, right-to-left text, decks above 500 slides.

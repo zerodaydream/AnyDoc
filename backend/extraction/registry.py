@@ -24,6 +24,9 @@ from backend.extraction.formats.json.locate import label_json, locate_json
 from backend.extraction.formats.json.query import JSON_QUERIES, JSONL_QUERIES
 from backend.extraction.formats.pdf.handler import PdfHandler
 from backend.extraction.formats.pdf.locate import label_pdf, locate_pdf
+from backend.extraction.formats.pptx.handler import PptxHandler
+from backend.extraction.formats.pptx.locate import label_pptx, locate_pptx
+from backend.extraction.formats.pptx.query import PPTX_QUERIES
 from backend.extraction.formats.text.handler import MARKDOWN, TXT
 from backend.extraction.formats.text.locate import label_text, locate_text
 from backend.extraction.formats.xlsx.handler import XlsxHandler
@@ -83,6 +86,7 @@ HANDLERS: tuple[FormatHandler, ...] = (
     JSON,
     JSONL,
     XmlHandler(),
+    PptxHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
     "csv": CSV_QUERIES,
@@ -90,6 +94,7 @@ _QUERY_TOOLS: dict[str, QueryTool] = {
     "json": JSON_QUERIES,
     "jsonl": JSONL_QUERIES,
     "xml": XML_QUERIES,
+    "pptx": PPTX_QUERIES,
 }
 
 
@@ -145,6 +150,7 @@ _LOCATORS: dict[str, Locator] = {
     "xlsx": locate_xlsx,
     "json": locate_json,
     "xml": locate_xml,
+    "pptx": locate_pptx,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -154,6 +160,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "xlsx": label_xlsx,
     "json": label_json,
     "xml": label_xml,
+    "pptx": label_pptx,
 }
 
 

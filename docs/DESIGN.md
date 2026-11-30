@@ -138,6 +138,28 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - Toolbar: the view toggle never shrinks, and the Find box gives up width first. Below `sm`, the zoom percentage and
   fit-width are hidden so three modes fit at 390 px.
 
+## Slide viewer (M9, PPTX)
+- One slide at a time on the sunken canvas. The slide is paper (white in both themes, hairline edge), letterboxed to
+  fit. The render is LibreOffice's (pdf.js canvas); without one, slides are laid out from the file's text (frames,
+  bullets, tables, simple column charts, dashed alt-text chips) and the caption says "Simplified layout".
+- **The bold element: `<` / `>` paddles**, full-height 44 px rails on the slide's edges. Quiet (35%) until the stage is
+  hovered or a paddle is focused; hidden at the first / last slide; always visible on touch screens. Keys: ← → PageUp
+  PageDown Space Home End. Touch: a mostly horizontal swipe past 48 px. The new slide slides in 28 px from the side it
+  came from (220 ms; none with reduced motion).
+- Filmstrip (152 px, hidden below `md`): section names as dividers, numbered thumbnails, the current one ringed in
+  clay, hidden slides dimmed with an eye-off glyph, cited slides with the citation's number in a clay tab.
+- Caption row under the slide: number + title, tags ("Hidden in the slide show", "Simplified layout", "Some text may
+  look different" in warn), panel toggle, full screen (black surround, `<` `>` still work).
+- Scrubber: one segment per slide, filled in clay up to the current one, hidden slides hatched, a clay dot above
+  every cited slide; hover shows the slide's name, click or drag jumps.
+- Panel (remembered open/closed): **Notes** in the serif reading voice, **Data** (each table and the data behind each
+  chart, cited cells washed), **Comments** (author, date, text). A clay dot on a tab that holds evidence.
+- Evidence: cited words washed with the shared mark; a shape without word boxes gets an outlined frame; the pin sits
+  above the cited words (beside them it would cover neighbouring text on dense slides). Notes and comments get the
+  inline wash with a clay underline. Find outlines the matching shape in warn and washes matches in the panel.
+- Modes in the toolbar toggle: **Slides**, **Grid** (all slides, cited ones marked), **Outline** (every slide's text,
+  tables and notes on the Markdown page, for screen readers and small screens).
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.

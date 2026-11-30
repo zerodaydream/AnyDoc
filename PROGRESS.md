@@ -21,6 +21,47 @@ Read this first every session. Update it last.
   baseline still to run.** Owner decisions (2026-11-29): generic XML only; repeated elements are tables; viewer like
   JSON; prose gets a Reading view opened by default.
 
+- **M9 — PPTX: built and tested on `feature/m8-xml`, uncommitted (owner handles git); live-model eval baseline still
+  to run; real decks not tried yet (owner preparing samples).** Owner decisions (2026-11-30): no compromise between
+  fidelity and exact highlighting; index everything a deck holds; slide viewer with `<` / `>` buttons, "impress me".
+
+## M9 — PPTX (2026-11-30, ADR-0012, evidence D18)
+- Spike first (scratchpad, python-pptx only there): LibreOffice 26.8.3 headless renders page = slide size exactly;
+  hidden slides need `ExportHiddenSlides`; 35/36 paragraphs and 99% of chars land inside their frames; 200 slides
+  1.5 s, 433 MB. **Japanese rendered blank on macOS** (any font tried); Hindi fine. Linux + Noto CJK not verified.
+- Format module `backend/extraction/formats/pptx/`: `deck.py` (OOXML: slides, hidden, sections, titles, placeholder
+  frames from layout/master, groups, rotation, tables, chart cached data, SmartArt data, alt text, notes, classic +
+  modern comments, hyperlinks), `render.py` (soffice per document, own temp profile, fixed argv, process-group kill on
+  `PPTX_RENDER_TIMEOUT_S`, `SOFFICE_PATH`), `align.py` (OOXML text → PDFium glyphs, NFKC, best occurrence inside the
+  frame, word-by-word retry), `extractor.py` (blocks per shape / table / chart / notes / comment / picture; footer once;
+  renditions `slides.pdf` + `deck.json`), `locate.py`, `query.py` (`PptxPlan` over slide tables and charts),
+  `handler.py` (`.pptx`). No new backend dependency; LibreOffice is a system dependency (worker image updated, not built).
+- No render (LibreOffice missing, timeout, failure, page-count mismatch) → document still ready; `render_reason` in
+  metadata; viewer shows the simplified layout. Text the render didn't show keeps the shape frame and flags the slide.
+- Shared changes: `ooxml.rel_ids` resolves `../` targets; rendition endpoint serves `*.pdf` raw with `Range`;
+  `PptxLocation` added to the IR (regions like every kind); config.json `PPTX` section + `ENABLED_FEATURES.pptx`;
+  toolbar page box no longer wraps "of 8".
+- Viewer `viewers/pptx/`: paddles, keys, swipe, filmstrip, caption tags, scrubber with citation dots, Notes / Data /
+  Comments panel, Grid and Outline modes, full screen, find across slides/notes/comments, highlights from rects.
+- Eval: `eval/datasets/kittiwake_pptx_synthetic.jsonl` (12 answerable + 2 unanswerable; `gold_slides`) on a generated
+  deck (`backend/tests/pptxgen.py:eval_deck`). check_gold ok. **Not run against Gemini/Groq yet.**
+- Tests: backend 505 (19 PPTX incl. a real-LibreOffice test that skips without it, + 2 API), frontend 180 (11 PPTX).
+  E2E `frontend/web/e2e/pptx-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m9e2e`, ports 8001/5174, fake
+  model, disk storage via a scratchpad `sitecustomize`, since Drive has no OAuth client yet). Screens reviewed: dark,
+  light, grid, outline, hidden slide, mobile.
+- Fixed (owner request): the pre-existing `tsc -b` errors in `features/chat` (`numbered()` now generic so `complete`
+  survives; `findLast` → reverse `find`, ES2022 lib; unused reducer param). `npm run build` passes again.
+- DB `anydoc_m9e2e` (used by the e2e run) dropped at the owner's request.
+
+### M9 known limitations
+- Not tested on real decks (owner preparing samples): SmartArt/chart text on the render, embedded fonts, RTL, >500 slides.
+- CJK text may render blank (macOS spike); citations still land on the shape frame. Linux + Noto CJK unverified.
+- Rendering is LibreOffice's, not PowerPoint's: no animations/transitions; some effects differ.
+- Computed table results highlight the cited cells in the Data panel and the table frame on the slide (no per-cell
+  boxes for query results). Chart citations highlight the chart frame + data cells, not individual bars.
+- Master/layout-only text (not on any slide) and OLE-embedded workbooks are not read. `.ppt`, `.pptm`, `.ppsx` refused.
+- Find outlines the matching shape, not the matching words, on the render.
+
 ## Google Drive storage (2026-11-30, owner request, ADR-0011, evidence D17)
 - Local file storage removed (`backend/storage/local.py`, `DATA_DIR`). `backend/storage/gdrive.py` stores originals
   and renditions in a Drive app folder over httpx (OAuth `drive.file`, no new dependency). Files named by SHA-256 and
@@ -519,4 +560,6 @@ Read this first every session. Update it last.
    `…/fernleaf_xlsx_synthetic.jsonl`, `…/kestrel_json_synthetic.jsonl`; try real exports. 3. Owner review of M1 + M3–M7.
    4. M2 once evaluation documents arrive. 5. Run the XML baseline:
    `uv run python -m eval.runners.run_eval eval/datasets/wrenfield_xml_synthetic.jsonl`; try real XML files.
-   6. M9 PPTX after owner review of M8.
+   6. M9: try real decks; run `uv run python -m eval.runners.run_eval eval/datasets/kittiwake_pptx_synthetic.jsonl`;
+   build the worker image (LibreOffice + Noto CJK) with the owner's OK and check CJK rendering on Linux.
+   7. M10 Images/OCR after owner review of M9.
