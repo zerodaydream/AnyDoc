@@ -80,8 +80,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           onClick={toggleTheme}
           className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted hover:bg-surface hover:text-fg"
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          {theme === 'dark' ? <Sun size={15} aria-label="Light theme" /> : <Moon size={15} aria-label="Dark theme" />}
         </button>
         <button
           onClick={() => setTerms(true)}

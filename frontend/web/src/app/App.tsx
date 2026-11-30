@@ -114,7 +114,7 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
     <div className="flex h-full flex-col">
       {wide && <ChatHeader session={session} indent={!sidebarOpen} />}
       <div className="min-h-0 flex-1">
-        {doc.data.status === 'ready' ? <ChatPanel session={session} doc={doc.data} /> : <ProcessingState doc={doc.data} />}
+        {doc.data.status === 'ready' ? <ChatPanel key={session.id} session={session} doc={doc.data} /> : <ProcessingState doc={doc.data} />}
       </div>
     </div>
   )

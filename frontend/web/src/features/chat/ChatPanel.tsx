@@ -51,11 +51,15 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   }, [])
 
   // Scroll only the conversation itself. scrollIntoView would also scroll every ancestor, the page included, and
-  // shift the whole app up (owner bug report 2026-11-29).
-  useEffect(() => {
+  // shift the whole app up (owner bug report 2026-11-29). Before paint, with the room measured first: opening a
+  // conversation painted it at the top, then jumped down a frame later, then moved again when the room arrived.
+  useLayoutEffect(() => {
     const el = scroller.current
-    if (stick.current && el) el.scrollTop = el.scrollHeight
-  }, [history.data, live])
+    if (!stick.current || !el) return
+    const end = spacer.current
+    if (end) end.style.height = `${measureRoom()}px`
+    el.scrollTop = el.scrollHeight
+  }, [history.data, live, measureRoom])
   // A new question: give its turn room, then glide it to the top of the panel.
   useLayoutEffect(() => {
     const el = scroller.current

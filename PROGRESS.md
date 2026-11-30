@@ -25,6 +25,30 @@ Read this first every session. Update it last.
   to run; real decks not tried yet (owner preparing samples).** Owner decisions (2026-11-30): no compromise between
   fidelity and exact highlighting; index everything a deck holds; slide viewer with `<` / `>` buttons, "impress me".
 
+## Session switch jump fixed (2026-11-30, owner report)
+- Opening a conversation painted it at the top, then jumped to the latest turn: the scroll ran in `useEffect` (after
+  paint) and the spacer room was measured a frame later. Now a `useLayoutEffect` measures the room, then scrolls,
+  before paint. `ChatPanel` is keyed by session id, so scroll state and a live answer never carry into another
+  conversation.
+- Measured read-only on the owner's dev app (Brave, per-frame position of the latest question): before, 2 frames at
+  398 / 318 / 162 px then 24; after, 24 px from the first frame. Tests: frontend 197.
+
+## Markdown answers + no streaming caret (2026-11-30, owner request)
+- Answers were one `<p>`: a Markdown table from the model collapsed to a line of pipes. New `features/chat/markdown.ts`
+  (own parser, no new dependency: markdown-it gives no inline offsets) keeps a source offset per text run, so
+  segments still map to text. Covers paragraphs, headings, lists (nested, ordered starts), GFM tables (alignment),
+  code, quotes, rules, bold/italic/code/strike, links (http/https/mailto only; React renders, no raw HTML).
+- `AnswerMarkdown.tsx`: segments joined (prose with a space, rows/items with a line break, blank line around blocks);
+  pills after a segment's last words, or on the table row whose text shares most words with the citation quote;
+  retracted text struck through in place. While streaming: a table shows only after its separator row, rows appear
+  whole, bare list markers and unclosed `**`/backticks never flash.
+- Caret removed (`.ad-caret`, `ad-blink`); the waiting line before the first text stays.
+- Prompt: Markdown only when it helps (lists, tables for items sharing fields), whole table in one segment, cite
+  every row, no headings/HTML. **Live model output not checked yet; evals not re-run after the prompt change.**
+- Tests: frontend 197 (8 markdown + 2 AssistantMessage). Not looked at in a browser yet.
+- Pre-existing, local only: `tsc -b` fails because `@fontsource-variable/hanken-grotesk` is in package.json but not
+  in node_modules (`npm install` fixes it).
+
 ## File icons + session hover card (2026-11-30, owner request)
 - Owner chose an original icon set after Untitled UI's licence proved unclear for a hosted app (it forbids exposing
   assets in browser-accessible code); approved the PDF sample, then the set. `components/FileIcon.tsx` (all formats +

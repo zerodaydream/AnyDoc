@@ -1,0 +1,272 @@
+/**
+ * A small Markdown parser for answers that keeps the source offset of every text run, so segment citations,
+ * retractions and the word reveal still map onto the rendered text. It covers what answers use: paragraphs,
+ * headings, lists, GFM tables, code, quotes, rules and inline bold, italic, code, strikethrough and links.
+ */
+
+export type Run = {
+  text: string
+  start: number // source offset of text[0]; a run's characters are contiguous in the source
+  strong?: boolean
+  em?: boolean
+  code?: boolean
+  del?: boolean
+  href?: string
+}
+export type Align = 'left' | 'center' | 'right' | null
+export type ListItem = { depth: number; ordered: boolean; num: number; runs: Run[] }
+export type Block =
+  | { type: 'p'; runs: Run[] }
+  | { type: 'h'; level: number; runs: Run[] }
+  | { type: 'list'; items: ListItem[] }
+  | { type: 'table'; align: Align[]; head: Run[][]; rows: Run[][][] }
+  | { type: 'code'; runs: Run[] }
+  | { type: 'quote'; runs: Run[] }
+  | { type: 'hr' }
+
+type Line = { text: string; start: number }
+
+const FENCE = /^\s{0,3}(```|~~~)/
+const HEADING = /^\s{0,3}(#{1,6})\s+/
+const LIST = /^(\s*)([-*+]|(\d{1,9})[.)])\s+/
+const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
+const QUOTE = /^\s{0,3}>\s?/
+const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+const isTableStart = (lines: Line[], i: number) =>
+  lines[i].text.includes('|') && i + 1 < lines.length && lines[i + 1].text.includes('|') && TABLE_SEP.test(lines[i + 1].text)
+
+/** Does this line start a block that ends a running paragraph? */
+const startsBlock = (lines: Line[], i: number) => {
+  const t = lines[i].text
+  return FENCE.test(t) || HEADING.test(t) || HR.test(t) || QUOTE.test(t) || LIST.test(t) || isTableStart(lines, i)
+}
+
+/** Table cells of one row: [text, offset] pairs, outer pipes dropped, `\|` kept as a literal pipe. */
+function cells(line: Line): Line[] {
+  const out: Line[] = []
+  const t = line.text
+  let i = t.search(/\S/)
+  if (i < 0) return out
+  if (t[i] === '|') i++
+  let from = i
+  for (; i <= t.length; i++) {
+    if (i === t.length || (t[i] === '|' && t[i - 1] !== '\\')) {
+      const raw = t.slice(from, i)
+      const lead = raw.length - raw.trimStart().length
+      if (i < t.length || raw.trim()) out.push({ text: raw.trim(), start: line.start + from + lead })
+      from = i + 1
+    }
+  }
+  return out
+}
+
+/** Join lines of one paragraph or item into runs; a line break inside reads as a space (CommonMark soft break). */
+function inlineLines(lines: Line[], partial: boolean): Run[] {
+  const runs: Run[] = []
+  lines.forEach((l, k) => {
+    const lead = l.text.length - l.text.trimStart().length
+    const text = l.text.trim()
+    if (k && runs.length) runs.push({ text: ' ', start: l.start - 1 })
+    runs.push(...inline(text, l.start + lead, partial))
+  })
+  return runs
+}
+
+const SAFE_HREF = /^(https?:|mailto:)/i
+
+/**
+ * Inline spans. `partial`: the text is still arriving, so an opened `**` or backtick with no closer yet styles the
+ * rest (the markers never flash on screen); finished text keeps unmatched markers as written.
+ */
+export function inline(text: string, start: number, partial = false, style: Omit<Run, 'text' | 'start'> = {}): Run[] {
+  const runs: Run[] = []
+  let buf = ''
+  let bufStart = start
+  const flush = (at: number) => {
+    if (buf) runs.push({ ...style, text: buf, start: bufStart })
+    buf = ''
+    bufStart = at
+  }
+  let i = 0
+  while (i < text.length) {
+    const c = text[i]
+    const at = start + i
+    if (c === '\\' && /[\\`*_~[\]()#|>!-]/.test(text[i + 1] ?? '')) {
+      flush(at + 1)
+      buf = text[i + 1]
+      i += 2
+      continue
+    }
+    if (c === '`' && !style.code) {
+      const end = text.indexOf('`', i + 1)
+      if (end > i + 1 || (end < 0 && partial && i + 1 < text.length)) {
+        flush(at)
+        const close = end < 0 ? text.length : end
+        runs.push({ ...style, code: true, text: text.slice(i + 1, close), start: at + 1 })
+        i = close + 1
+        bufStart = start + i
+        continue
+      }
+    }
+    if (c === '[' && !style.href) {
+      const m = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(text.slice(i))
+      if (m && SAFE_HREF.test(m[2])) {
+        flush(at)
+        runs.push(...inline(m[1], at + 1, partial, { ...style, href: m[2] }))
+        i += m[0].length
+        bufStart = start + i
+        continue
+      }
+    }
+    const delim = text.startsWith('**', i) ? '**' : text.startsWith('__', i) ? '__' : text.startsWith('~~', i) ? '~~' : c === '*' || c === '_' ? c : ''
+    const key = delim === '~~' ? 'del' : delim.length === 2 ? 'strong' : 'em'
+    // Opens only before a non-space; `_` only at a word start (snake_case stays as written).
+    const opens = delim && !style[key] && /\S/.test(text[i + delim.length] ?? '') && (c !== '_' || !/\w/.test(text[i - 1] ?? ''))
+    if (opens) {
+      let end = text.indexOf(delim, i + delim.length)
+      while (end > 0 && (/\s/.test(text[end - 1]) || (delim === '*' && text[end + 1] === '*' && text.indexOf('*', end + 2) > 0))) {
+        end = text.indexOf(delim, end + 1)
+      }
+      if (end > i + delim.length || (end < 0 && partial)) {
+        flush(at)
+        const close = end < 0 ? text.length : end
+        runs.push(...inline(text.slice(i + delim.length, close), at + delim.length, partial, { ...style, [key]: true }))
+        i = close + delim.length
+        bufStart = start + i
+        continue
+      }
+    }
+    buf += c
+    i++
+  }
+  flush(start + i)
+  return runs
+}
+
+/** Parse Markdown `source` into blocks. `partial`: more text is still arriving (see `inline`). */
+export function parse(source: string, partial = false): Block[] {
+  const lines: Line[] = []
+  let at = 0
+  for (const text of source.split('\n')) {
+    lines.push({ text, start: at })
+    at += text.length + 1
+  }
+  const blocks: Block[] = []
+  let i = 0
+  while (i < lines.length) {
+    const t = lines[i].text
+    if (!t.trim()) {
+      i++
+      continue
+    }
+    if (FENCE.test(t)) {
+      const fence = FENCE.exec(t)![1]
+      const body: Line[] = []
+      for (i++; i < lines.length && !lines[i].text.trimStart().startsWith(fence); i++) body.push(lines[i])
+      i++
+      const text = body.map((l) => l.text).join('\n')
+      blocks.push({ type: 'code', runs: text ? [{ text, start: body[0].start, code: true }] : [] })
+      continue
+    }
+    const h = HEADING.exec(t)
+    if (h) {
+      blocks.push({ type: 'h', level: h[1].length, runs: inline(t.slice(h[0].length).replace(/\s#+\s*$/, '').trimEnd(), lines[i].start + h[0].length, partial) })
+      i++
+      continue
+    }
+    if (HR.test(t)) {
+      blocks.push({ type: 'hr' })
+      i++
+      continue
+    }
+    if (isTableStart(lines, i)) {
+      const align: Align[] = cells(lines[i + 1]).map(({ text: s }) =>
+        s.startsWith(':') && s.endsWith(':') ? 'center' : s.endsWith(':') ? 'right' : s.startsWith(':') ? 'left' : null,
+      )
+      const row = (l: Line) => cells(l).map((c) => inline(c.text, c.start, partial))
+      const head = row(lines[i])
+      const rows: Run[][][] = []
+      for (i += 2; i < lines.length && lines[i].text.trim() && lines[i].text.includes('|'); i++) rows.push(row(lines[i]))
+      blocks.push({ type: 'table', align, head, rows })
+      continue
+    }
+    if (QUOTE.test(t)) {
+      const body: Line[] = []
+      for (; i < lines.length && QUOTE.test(lines[i].text); i++) {
+        const m = QUOTE.exec(lines[i].text)![0]
+        body.push({ text: lines[i].text.slice(m.length), start: lines[i].start + m.length })
+      }
+      blocks.push({ type: 'quote', runs: inlineLines(body, partial) })
+      continue
+    }
+    if (LIST.test(t)) {
+      const items: ListItem[] = []
+      const base = LIST.exec(t)![1].length
+      while (i < lines.length) {
+        const m = LIST.exec(lines[i].text)
+        if (!m) break
+        const body: Line[] = [{ text: lines[i].text.slice(m[0].length), start: lines[i].start + m[0].length }]
+        // Continuation lines: indented, or plain text right under the item (a lazy line); a blank line ends the list.
+        for (i++; i < lines.length && lines[i].text.trim() && !LIST.test(lines[i].text) && !startsBlock(lines, i); i++) body.push(lines[i])
+        items.push({ depth: Math.max(0, Math.floor((m[1].length - base) / 2)), ordered: !!m[3], num: m[3] ? Number(m[3]) : 0, runs: inlineLines(body, partial) })
+      }
+      blocks.push({ type: 'list', items })
+      continue
+    }
+    const body: Line[] = []
+    for (; i < lines.length && lines[i].text.trim() && !(body.length && startsBlock(lines, i)); i++) body.push(lines[i])
+    blocks.push({ type: 'p', runs: inlineLines(body, partial) })
+  }
+  return blocks
+}
+
+type Kind = 'prose' | 'table' | 'list' | 'other'
+const kindOf = (line: string): Kind =>
+  /^\s*\|/.test(line) ? 'table' : LIST.test(line) && !HR.test(line) ? 'list' : HEADING.test(line) || FENCE.test(line) || QUOTE.test(line) ? 'other' : 'prose'
+
+/**
+ * Join answer segments into one Markdown source. Prose segments run on with a space; consecutive rows or items
+ * share a line break; anything else gets a blank line, so a table or list never swallows the sentence after it.
+ */
+export function joinSegments(texts: string[]): { source: string; starts: number[] } {
+  let source = ''
+  const starts: number[] = []
+  let prev = ''
+  for (const text of texts) {
+    if (prev && text) {
+      const a = kindOf(prev.trimEnd().split('\n').pop() ?? '')
+      const b = kindOf(text.trimStart().split('\n')[0])
+      const want = a === 'prose' && b === 'prose' ? 0 : a === b && a !== 'other' ? 1 : 2
+      const have = (/\s*$/.exec(prev)![0].match(/\n/g)?.length ?? 0) + (/^\s*/.exec(text)![0].match(/\n/g)?.length ?? 0)
+      if (want === 0) source += /\s$/.test(prev) || /^\s/.test(text) ? '' : ' '
+      else source += '\n'.repeat(Math.max(0, want - have))
+    }
+    starts.push(source.length)
+    source += text
+    if (text) prev = text
+  }
+  return { source, starts }
+}
+
+/**
+ * While text is still arriving, hold back what would flash as the wrong thing: a table row until its line is
+ * complete, a table until its separator row arrived, and a bare list or heading marker.
+ */
+export function stableCut(source: string): string {
+  let end = source.length
+  const lastNl = source.lastIndexOf('\n')
+  const last = source.slice(lastNl + 1)
+  if (/^\s*\|/.test(last) || /^\s*([-*+]|\d{1,9}[.)]|#{1,6}|>)?\s*$/.test(last)) end = lastNl + 1
+  // A table needs its header and separator rows before it shows at all.
+  const lines = source.slice(0, end).split('\n')
+  if (lines[lines.length - 1] === '') lines.pop()
+  let k = lines.length
+  while (k > 0 && /^\s*\|/.test(lines[k - 1])) k--
+  const pipeRows = lines.length - k
+  if (pipeRows > 0 && (pipeRows < 2 || !TABLE_SEP.test(lines[k + 1]))) {
+    // Back up to the start of the pipe rows (a paragraph line right before the header can be its header too).
+    end = lines.slice(0, k).reduce((n, l) => n + l.length + 1, 0)
+  }
+  return source.slice(0, Math.max(0, end))
+}

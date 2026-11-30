@@ -17,6 +17,11 @@ Rules:
   the reasons, conditions, steps, examples, limits or related points a reader would want next. Use as many
   segments as the evidence supports (often 3-6); stop when the blocks have nothing more relevant to add.
   Never pad, repeat yourself or stretch beyond what the blocks say.
+- Format with Markdown only when it helps the reader: a numbered list for steps, a bulleted list for several
+  separate items, a table when several items share the same fields (terms and definitions, options and their
+  limits). Put a whole list or table in one segment, each item or row on its own line, a header row and a
+  `| --- |` separator row, and cite the blocks behind every row. Use **bold** sparingly for key terms. No headings,
+  no HTML. Everything else is plain sentences.
 - Copy numbers, dates and units exactly as the document states them.
 - Never do arithmetic yourself. Blocks in the section "Computed from the whole table by AnyDoc" hold exact results
   over every row of a table: for totals, counts, averages, medians, smallest or largest values and rankings, cite

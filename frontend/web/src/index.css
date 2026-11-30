@@ -151,18 +151,6 @@ body {
   }
 }
 
-.ad-caret::after {
-  content: '';
-  display: inline-block;
-  width: 0.5em;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: var(--accent);
-  border-radius: 1px;
-  /* A soft pulse, not a hard blink: the text itself is what moves. */
-  animation: ad-blink 1.1s ease-in-out infinite;
-}
 /* Streamed words fade and settle in, so the eye can follow the reveal (features/chat/Words.tsx). */
 .ad-word {
   animation: ad-word-in 420ms ease-out both;
@@ -180,11 +168,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ad-word {
     animation: none;
-  }
-}
-@keyframes ad-blink {
-  50% {
-    opacity: 0.2;
   }
 }
 

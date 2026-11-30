@@ -38,6 +38,32 @@ describe('AssistantMessage', () => {
     expect(container.textContent).toContain('Adam was used to train it.12')
   })
 
+  it('renders a Markdown table with each citation on the row its quote came from', () => {
+    const c = (quote: string): Citation => ({ ...cite, quote })
+    const table = '| Term | Definition |\n|------|-----------|\n| Request | GRASP Record with Unique ID |\n| PSUR/PBRER | Periodic Safety Update Report |'
+    const { container } = render(
+      <AssistantMessage
+        id="t1"
+        status="answered"
+        segments={[
+          { text: 'Here are the rows from the glossary:', citations: [] },
+          { text: table, citations: [c('Periodic Safety Update Report/Periodic Benefit Risk Evaluation Report'), c('GRASP Record with Unique ID. It could be a request')] },
+        ]}
+      />,
+    )
+    expect(container.querySelectorAll('th')).toHaveLength(2)
+    const rows = [...container.querySelectorAll('tbody tr')]
+    expect(rows.map((r) => r.querySelector('td')?.textContent)).toEqual(['Request', 'PSUR/PBRER'])
+    expect(rows[0].textContent).toContain('GRASP Record with Unique ID2')
+    expect(rows[1].textContent).toContain('Periodic Safety Update Report1')
+    expect(container.textContent).not.toContain('|')
+  })
+
+  it('shows no caret while streaming', () => {
+    const { container } = render(<AssistantMessage id="c1" status="streaming" segments={[{ text: 'Partly there', citations: [] }]} />)
+    expect(container.querySelector('.ad-caret')).toBeNull()
+  })
+
   it('shows the suggestion under a finished answer, not while streaming', () => {
     const segs = [{ text: 'Q3 revenue was $4.2M.', citations: [cite] }]
     const { rerender } = render(<AssistantMessage id="m6" status="streaming" segments={segs} suggestion="Ask how costs changed." />)
