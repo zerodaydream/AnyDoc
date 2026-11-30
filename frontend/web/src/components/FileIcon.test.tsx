@@ -14,6 +14,13 @@ describe('FileIcon', () => {
     expect(got).toEqual(['PDF', 'TXT', 'MD', 'DOC', 'CSV', 'XLS', 'JSON', 'JSONL', 'XML', 'PPT'])
   })
 
+  it('shows an image\'s own kind on the badge', () => {
+    expect(badge(render(<FileIcon format="image" filename="IMG_0042.HEIC" />).container)).toBe('HEIC')
+    expect(badge(render(<FileIcon format="image" filename="scan.jpeg" />).container)).toBe('JPG')
+    expect(badge(render(<FileIcon format="image" />).container)).toBe('IMG')
+    expect(color(render(<FileIcon filename="receipt.png" />).container)).toBe('#1D7F86')
+  })
+
   it('falls back to the file name, then to the extension, then to FILE', () => {
     expect(badge(render(<FileIcon filename="Q3 Review.PPTX" />).container)).toBe('PPT')
     expect(badge(render(<FileIcon filename="photo.webp" />).container)).toBe('WEBP')

@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # timeout well under PARSE_TIMEOUT_S: reading the deck and matching text run after it in the same sandbox.
     soffice_path: str = ""
     pptx_render_timeout_s: int = 60
+    # Formats that may run OCR (images, scanned PDF pages, ADR-0013) get a longer sandbox budget: ~5 s per page on CPU.
+    ocr_timeout_s: int = 1800
     worker_concurrency: int = 2
     enabled_features: dict[str, bool] = {}
 
@@ -116,6 +118,12 @@ class Settings(BaseSettings):
     # leaves room for instructions, schema, question and history.
     groq_context_token_budget: int = 4000
     max_question_chars: int = 4000
+    # Vision model (ADR-0013): describes pictures and reads handwriting/signatures the OCR couldn't. Sends page images
+    # and crops to the provider; off when false. Results are labelled as AI readings, never as document text.
+    vision_enabled: bool = True
+    vision_model: str = "gemini-3.5-flash-lite"
+    vision_max_calls: int = 40  # per document version; the rest are skipped and counted in metadata
+    vision_concurrency: int = 2
     full_context_token_budget: int = 120_000
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)

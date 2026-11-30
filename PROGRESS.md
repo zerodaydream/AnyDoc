@@ -25,6 +25,65 @@ Read this first every session. Update it last.
   to run; real decks not tried yet (owner preparing samples).** Owner decisions (2026-11-30): no compromise between
   fidelity and exact highlighting; index everything a deck holds; slide viewer with `<` / `>` buttons, "impress me".
 
+- **M10 — Images + scanned PDFs: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals
+  skipped at the owner's request; real scans and live vision not tried yet.**
+
+## M10 — Images + scanned PDFs (2026-11-30, ADR-0013, evidence D19)
+- Owner decisions (2026-11-30): scanned PDF pages in this milestone; English; HEIC; a vision model describes pictures
+  without text, clearly labelled; handwriting/signatures left to Claude: unread ink is read by the vision model and
+  labelled, a signature reading never claims who signed.
+- Spike (scratchpad): RapidOCR PP-OCRv6 small chosen over v6 medium (4x slower) and v5 English rec (worse). Our own
+  per-line recognition with wide-line splitting: CER 3.43% → 0.04% on clean pages. Orientation check: 90/180/270
+  turns read at CER 0.05%. pi-heif chosen over pillow-heif (GPLv2 wheels).
+- `backend/ocr/` (engine, layout, types, blocks): detection → orientation → per-line recognition with word boxes from
+  CTC columns → XY-cut reading order → paragraphs/headings; stray ink outside text boxes → unread regions (read) or
+  figures (described); blank pages skipped. Boxes in the input frame; formats map them.
+- Format `formats/image/` (`.png .jpg .jpeg .webp .tif .tiff .gif .bmp .heic .heif`): 100 MP cap before decoding,
+  EXIF rotation, transparency on white, multi-page TIFF, renditions `page-N.webp` + `ocr.json`, original served as
+  octet-stream. `ImageLocation` (normalised rects).
+- PDF: pages with no text layer (or < 20 chars and a page-sized image) are rendered and OCR'd; boxes to user space via
+  `FPDF_DeviceToPage` (verified 0/90/180/270 with CropBox offset), so `locate_pdf` and the PDF viewer are unchanged.
+  `no_text_layer` failure removed.
+- Vision step (`backend/vision/`, one pipeline step): extractors emit `VisionTask` placeholders (id + location from
+  the detector); `LLMProvider.see` (Gemini; Groq refuses; fake for tests) returns `{kind, text}`; labelled content,
+  one word box over the region, empty readings dropped, ordinals renumbered, `meta.vision` summary, `VISION_MAX_CALLS`
+  cap, never fails a document. Prompt marks `origin="ai_vision"`; validator flag `ai_vision`.
+- Shared: handlers with `uses_ocr` get `OCR_TIMEOUT_S` (1800); rendition endpoint serves `.webp`; config `VISION`
+  section + `ENABLED_FEATURES.image`. New deps: rapidocr, onnxruntime, pillow, pi-heif.
+- Viewer `viewers/image/`: stacked pages, evidence in screen space (upright on turned pages, joined per line), dashed
+  AI marks, invisible selectable text layer, auto-upright + rotate, find, Text mode (low-confidence words underlined).
+  Pills: dashed outline + "read by AI vision" for vision citations; PDF viewer marks them too. Image file icon.
+- Tests: backend 543 (36 in test_ocr.py + 2 API), frontend 210 (12 image + 1 icon). mypy strict, ruff, tsc, eslint
+  clean. E2E `frontend/web/e2e/image-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m10e2e`, ports
+  8001/5174, fake model, disk storage via a scratchpad sitecustomize): OCR citation, AI signature reading, Text mode,
+  find, rotate, sideways photo upright, scanned PDF cited, light theme, phone. Screens reviewed.
+- Evals skipped at the owner's request (2026-11-30).
+
+- Owner report (2026-11-30): image/PPTX/XLSX viewers said "no viewer files. Upload it again" while processing
+  (renditions only exist when ready). DocumentViewer now shows a shared preparing state (`ViewerPreparing`) for formats
+  in `usesRenditions` until ready. Find, zoom and fit-width are disabled until the viewer reports ready (owner
+  request). Progress bar + percentage added; the blank white page after ingestion (image still downloading from
+  Drive) is covered: ImageViewer reports ready only when page 1 has loaded (preloaded alongside ocr.json), and
+  DocumentViewer shows "Opening your image" meanwhile. 
+- Extraction progress (owner request, 2026-11-30): `extraction/progress.py` (`report(fraction, label)`, no-op outside
+  the sandbox, ≤3/s, the end always sent); the sandbox forwards reports on the result pipe (`on_progress`); the
+  pipeline shows them in the 10–40% band as `stage_detail` ("Reading scanned page 7 of 40"), written only while the
+  version is `processing` and never backwards, and awaits pending writes before the next stage. PDF (text pass 0–10%,
+  scanned pages the rest) and images report. ProcessingState shows the live detail. Verified live on a 12-page scan.
+- Vision cost fix found in that run: a whole page is described only when it has < 80 recognised chars (it fired on
+  sparse text pages: 12 calls for a 12-page text scan, now 0). `OcrPage.text_coverage` removed.
+- Dead code removed: `extract_pdf(on_page=…)` (never passed), `LOW_WORD`, `ad-img-pin` class. Sweep of every
+  top-level name and new CSS class in M10 code: no other unused ones.
+- Tests: backend 549 (5 progress + no-vision-on-text-scan), frontend 215 (2 ProcessingState). Tests: frontend 212. Checked in Brave, dark + light.
+
+### M10 known limitations
+- Tested on generated pages only; real scans, phone photos and handwriting not tried (owner samples needed).
+- Vision model's image support and handwriting accuracy not checked live (fake model only in this session).
+- Pictures inside native-text PDFs, DOCX and PPTX are not described; only images and scanned pages.
+- English only. Heavy noise (4% salt) still defeats OCR. Tables on scans read cell by cell (no table structure).
+- ~5 s a page on CPU: a 500-page scan takes ~40 min; progress shows only "Reading the file".
+- Linux container memory under `RLIMIT_AS` with onnxruntime not measured. DB `anydoc_m10e2e` left in place.
+
 ## Session switch jump fixed (2026-11-30, owner report)
 - Opening a conversation painted it at the top, then jumped to the latest turn: the scroll ran in `useEffect` (after
   paint) and the spacer room was measured a frame later. Now a `useLayoutEffect` measures the room, then scrolls,

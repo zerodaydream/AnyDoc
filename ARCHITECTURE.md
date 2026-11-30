@@ -43,7 +43,9 @@ backend/
   document_ir/    IR models, SourceLocation union, text normaliser + offset maps
   extraction/     FormatHandler protocol, registry, formats/pdf/ ...; shared: ooxml.py (safe OOXML packages),
                   tabular/ (table rules, row blocks, cell locator, table query engine), split.py
-  ocr/ transcription/   (later milestones; interfaces only)
+  ocr/            local OCR (RapidOCR): engine, layout, OcrPage -> IR blocks + vision tasks (ADR-0013)
+  vision/         vision model step: fills VisionTask placeholders with labelled readings (ADR-0013)
+  transcription/  (later milestone; interfaces only)
   indexing/       chunker, embeddings, FTS
   retrieval/      router, hybrid search, fusion, neighbour expansion
   llm/            LLMProvider protocol, prompts, schemas; providers/gemini/
@@ -119,7 +121,8 @@ class Block(BaseModel):
 - `JsonLocation{kind:"json", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — JSON / JSON Lines values by JSONPath and exact code-point span; a computed run is a slice path with the member names read in `keys` (ADR-0008)
 - `XmlLocation{kind:"xml", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — XPath + exact span (ADR-0010)
 - `PptxLocation{kind:"pptx", regions:[{slide, part: slide|notes|comment|chart, shape, shape_name, box, rects, char_start, char_end, cells, comment}]}` — slide points, origin top-left; `rects` are the cited words on the LibreOffice render, empty = the shape's `box`; notes/comments by offsets, tables/charts by cells (ADR-0012)
-- later: `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
+- `ImageLocation{kind:"image", regions:[{page, rects}], char_start, char_end}` — rects normalised 0..1 of the upright page rendition, origin top-left; scanned PDF pages use `PdfLocation` (ADR-0013)
+- later: `MediaLocation{start_ms, end_ms, word_ids}`.
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 

@@ -64,10 +64,10 @@ def test_truncated_pdf_fails_gracefully(tmp_path: Path) -> None:
         extract_pdf(_write(tmp_path, data[: len(data) // 3]), 500)
 
 
-def test_no_text_layer(tmp_path: Path) -> None:
-    with pytest.raises(InvalidFile) as e:
-        extract_pdf(_write(tmp_path, make_pdf([Page([])])), 500)
-    assert e.value.code == "no_text_layer"
+def test_page_without_text_layer_is_not_an_error(tmp_path: Path) -> None:
+    # Scans are OCR'd since M10 (test_ocr.py); a blank page simply yields nothing.
+    r = extract_pdf(_write(tmp_path, make_pdf([Page([])])), 500)
+    assert r.blocks == [] and r.metadata["pages_without_text"] == [1]
 
 
 def test_page_limit(tmp_path: Path) -> None:

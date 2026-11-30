@@ -73,6 +73,12 @@ class LLMProvider(Protocol):
         """Yield ("thought", text) reasoning summaries and ("text", json) answer deltas conforming to `schema`."""
         ...
 
+    async def see(
+        self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str
+    ) -> str:
+        """One JPEG image + prompt -> JSON text conforming to `schema`. Raises UnsupportedOption without vision."""
+        ...
+
     async def describe_models(self, model_ids: list[str]) -> list[dict[str, Any]]:
         """Metadata for the picker: input/output token limits, whether the model thinks. No generation."""
         ...

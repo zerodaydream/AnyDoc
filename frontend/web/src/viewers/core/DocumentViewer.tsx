@@ -4,7 +4,8 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { api, type DocumentOut } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 import type { ViewerHandle, ViewerState } from './contract'
-import { adapters } from './registry'
+import { adapters, usesRenditions } from './registry'
+import { ViewerPreparing } from './ViewerPreparing'
 
 const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-40'
 
@@ -12,6 +13,8 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
   const Adapter = doc.format ? adapters[doc.format] : undefined
   const handle = useRef<ViewerHandle>(null)
   const [state, setState] = useState<ViewerState>({ status: 'loading' })
+  // Fixed at mount (the viewer is keyed by document): did this document open while still being prepared?
+  const [wasPreparing] = useState(() => usesRenditions.has(doc.format ?? '') && doc.status !== 'ready')
   const [query, setQuery] = useState('')
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [outlineOpen, setOutlineOpen] = useState(false)
@@ -27,8 +30,9 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
 
   useEffect(() => {
     if (!active || state.status !== 'ready') return
-    const low = active.citation.flags.includes('low_confidence')
-    handle.current?.highlight([{ location: active.citation.location, lowConfidence: low, label: String(active.n) }])
+    const { flags, location } = active.citation
+    const low = flags.includes('low_confidence')
+    handle.current?.highlight([{ location, lowConfidence: low, ai: flags.includes('ai_vision'), label: String(active.n) }])
     handle.current?.navigateTo(active.citation.location, 0)
   }, [active, state.status])
 
@@ -54,6 +58,9 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
   }
 
   if (!Adapter) return <p className="p-8 text-muted">This file type can’t be displayed yet.</p>
+  const preparing = usesRenditions.has(doc.format ?? '') && doc.status !== 'ready'
+  // Find and zoom act on a loaded viewer only: off while the document is preparing, loading or failed to show.
+  const idle = state.status !== 'ready'
 
   return (
     <section className="flex h-full min-w-0 flex-col bg-sunken" aria-label="Document viewer">
@@ -128,7 +135,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
 
         <div className="ml-auto flex min-w-0 items-center gap-0.5">
           <form
-            className="mr-1 hidden h-8 min-w-0 items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent/70 sm:flex"
+            className={`mr-1 hidden h-8 min-w-0 items-center rounded-lg border border-line bg-surface pl-2 focus-within:border-accent/70 sm:flex ${idle ? 'opacity-40' : ''}`}
             role="search"
             onSubmit={(e) => {
               e.preventDefault()
@@ -147,9 +154,10 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               }}
               placeholder="Find"
               aria-label="Find in document"
+              disabled={idle}
               className="h-full w-28 min-w-10 shrink bg-transparent px-2 text-[13px] text-fg outline-none placeholder:text-muted lg:w-40"
             />
-            {query && (
+            {query && !idle && (
               <>
                 <button type="button" className={btn} onClick={() => handle.current?.search(query, true)} aria-label="Previous match">
                   <ChevronUp size={14} />
@@ -160,14 +168,14 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               </>
             )}
           </form>
-          <button className={btn} onClick={() => handle.current?.zoom('out')} aria-label="Zoom out">
+          <button className={btn} onClick={() => handle.current?.zoom('out')} disabled={idle} aria-label="Zoom out">
             <Minus size={15} />
           </button>
           <span className="hidden w-11 text-center text-[13px] tabular-nums text-muted sm:inline">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
-          <button className={btn} onClick={() => handle.current?.zoom('in')} aria-label="Zoom in">
+          <button className={btn} onClick={() => handle.current?.zoom('in')} disabled={idle} aria-label="Zoom in">
             <Plus size={15} />
           </button>
-          <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} aria-label="Fit to width" title="Fit to width">
+          <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} disabled={idle} aria-label="Fit to width" title="Fit to width">
             <Maximize2 size={14} />
           </button>
           {state.modes && (
@@ -195,9 +203,18 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
             {state.message}
           </p>
         )}
-        <Suspense fallback={null}>
-          <Adapter src={doc.file_url} renditions={doc.renditions_url} format={doc.format ?? ''} ref={handle} onState={setState} />
-        </Suspense>
+        {preparing ? (
+          <ViewerPreparing doc={doc} />
+        ) : (
+          <>
+            <Suspense fallback={null}>
+              <Adapter src={doc.file_url} renditions={doc.renditions_url} format={doc.format ?? ''} ref={handle} onState={setState} />
+            </Suspense>
+            {/* Until the viewer has something to show (e.g. the first page image), keep the sheet on screen instead of
+                a blank page. Straight after preparing it stays put; otherwise it appears only for slow loads. */}
+            {state.status === 'loading' && <ViewerPreparing doc={doc} opening delayed={!wasPreparing} />}
+          </>
+        )}
       </div>
     </section>
   )

@@ -10,6 +10,7 @@ class PdfHandler:
     label: str = "PDF"
     extensions: tuple[str, ...] = (".pdf",)
     media_type: str = "application/pdf"
+    uses_ocr: bool = True  # scanned pages are OCR'd (ADR-0013)
 
     def sniff(self, head: bytes) -> bool:
         # The spec allows junk before the header; readers accept it within the first 1 KiB.

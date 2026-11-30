@@ -19,6 +19,8 @@ from backend.extraction.formats.csv.locate import label_csv, locate_csv
 from backend.extraction.formats.csv.query import CSV_QUERIES
 from backend.extraction.formats.docx.handler import DocxHandler
 from backend.extraction.formats.docx.locate import label_docx, locate_docx
+from backend.extraction.formats.image.handler import ImageHandler
+from backend.extraction.formats.image.locate import label_image, locate_image
 from backend.extraction.formats.json.handler import JSON, JSONL
 from backend.extraction.formats.json.locate import label_json, locate_json
 from backend.extraction.formats.json.query import JSON_QUERIES, JSONL_QUERIES
@@ -87,6 +89,7 @@ HANDLERS: tuple[FormatHandler, ...] = (
     JSONL,
     XmlHandler(),
     PptxHandler(),
+    ImageHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
     "csv": CSV_QUERIES,
@@ -151,6 +154,7 @@ _LOCATORS: dict[str, Locator] = {
     "json": locate_json,
     "xml": locate_xml,
     "pptx": locate_pptx,
+    "image": locate_image,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -161,6 +165,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "json": label_json,
     "xml": label_xml,
     "pptx": label_pptx,
+    "image": label_image,
 }
 
 

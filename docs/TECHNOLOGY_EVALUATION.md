@@ -610,3 +610,51 @@ Japanese + Hindi text, a hidden slide), the same deck in Arial, and a 200-slide 
   slide is flagged, so citations still land.
 - **Not verified:** real-world decks (owner preparing samples), SmartArt and chart text placement on the render,
   embedded fonts, right-to-left text, decks above 500 slides.
+
+## D19. Images and scanned PDF pages: local OCR + vision model (M10) — added 2026-11-30
+
+**Problem.** Read text in images (PNG, JPEG, WebP, TIFF, GIF, BMP, HEIC) and in scanned PDF pages, locally, with word
+boxes for exact highlights. Owner (2026-11-30): English for now; scanned PDFs in M10; HEIC wanted; pictures without
+text described by a vision model, clearly labelled; handwriting and signatures left to Claude's judgment.
+
+**OCR engine: RapidOCR 3.10.0 (Apache-2.0) with PP-OCRv6 small detection + recognition (Apache-2.0 model weights,
+shipped inside the wheel, 31 MB; no download at run time) on onnxruntime 1.32.0 (MIT), CPU.** Transitive:
+opencv-python-headless (Apache-2.0), pyclipper (MIT), shapely (BSD-3), omegaconf (BSD-3), colorlog (MIT), tqdm
+(MPL-2.0/MIT), requests (Apache-2.0), six (MIT). Not chosen: Tesseract (its Homebrew lib is broken on this machine and
+it needs a system package in the image), docTR (PyTorch-sized), Surya (licence restricts commercial use), PaddleOCR
+full stack (heavy), Apple Vision (macOS only, not the hosted path).
+
+**Spike (2026-11-30, Apple M2, CPU, synthetic English pages with known text and boxes: 3 fonts × 200 dpi / 100 dpi /
+small type, with JPEG q30, blur, skew 2°, 90° turn, 4% salt noise).** Configs, 36 pages each (1,776 lines):
+
+| config | mean CER | bad lines | s/page median / max | peak RSS |
+|---|---|---|---|---|
+| v6 small (default) | 6.41% | 148 | 5.69 / 14.80 | 1216 MB |
+| v6 small, max_side_len 3000 | 5.80% | 134 | 4.62 / 12.35 | 1248 MB |
+| v6 medium | 4.97% | 103 | 19.82 / 74.04 | 1650 MB |
+| v6 det + v5 English rec | 7.67% | 160 | 4.89 / 10.85 | 927 MB |
+
+- Most error came from one failure: lines wider than ~12× their height came back garbled (e.g. a 42-line page: 40
+  exact, 2 garbled — the two longest). **Fix: we run detection, then recognise each line ourselves, cutting lines
+  wider than 12× their height at the widest blank gap.** 6 clean pages: CER 3.43% → 0.04%, bad lines 9 → 0, +8% time.
+  4 onnxruntime threads vs auto: no measurable difference.
+- 90° turned pages: CER ~68% as shipped (its classifier only flips 180°). **Fix: orientation check** (tall boxes →
+  try 90/270, else 0/180; the turn whose 8 largest lines the recogniser scores highest wins). After: CER 0.05% at
+  0/90/180/270. First-word box x-IoU against truth 0.79–0.96.
+- Gotcha: RapidOCR keeps `use_det/use_cls/use_rec` from the previous call; we pass all three every time.
+- Heavy salt noise (4% of pixels) still fails (0 lines on some pages); real scans rarely look like that. Not tuned.
+- Measured in the app path: a 1400×1000 PNG in 1.5 s (engine load 0.8 s, detection 0.8 s).
+
+**Handwriting, signatures, pictures.** The detector only finds text-like ink. Ink outside every text box is found
+with a coarse grid and connected components (numpy, no new dependency): small blobs (signatures, stamps, ticks) and
+lines the recogniser scores below 0.6 become *read* tasks; large blobs (photos, charts inside a page) and whole pages
+with under 80 recognised characters become *describe* tasks. The vision model (Gemini via `LLMProvider.see`, model from config) returns
+only `{kind, text}`; boxes come from our detector (rule 2). Readings are labelled as AI readings everywhere (prompt
+attribute, `ai_vision` citation flag, dashed mark, pill title). A signature reading never claims who signed.
+
+**HEIC: pi-heif 1.4.0 (decode only; LGPLv3 binary wheel bundling libheif + libde265).** Not chosen: pillow-heif —
+its wheels are GPLv2 because they bundle the x265 encoder. Pillow 13.0.0 (MIT-CMU, per its metadata) for decoding everything else.
+
+**Not verified:** real scans and phone photos (owner samples), handwriting accuracy of the vision model, the
+vision model ID's image support on the live API (no call made in this session), 500-page scanned PDFs (time ≈ 5 s ×
+pages; `OCR_TIMEOUT_S` 1800), Linux container memory under `RLIMIT_AS` with onnxruntime.

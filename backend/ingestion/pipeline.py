@@ -1,9 +1,10 @@
-"""Ingestion: stored original -> sandboxed extract -> IR blocks -> chunks + FTS + embeddings -> ready."""
+"""Ingestion: stored original -> sandboxed extract -> vision readings -> IR blocks -> chunks + FTS + embeddings."""
 
 import asyncio
 import logging
 import uuid
 from collections.abc import Callable
+from concurrent.futures import Future
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
@@ -13,13 +14,14 @@ from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
 from backend.core.models import Block, Chunk, DocumentVersion
-from backend.document_ir.models import ExtractLimits, ExtractResult
+from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.registry import handler_for
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.chunker import chunk_blocks
 from backend.indexing.embeddings import get_embedder
 from backend.observability.tracing import trace_metadata, traced
 from backend.storage import get_storage
+from backend.vision.service import fill as fill_vision
 
 log = logging.getLogger(__name__)
 
@@ -49,10 +51,37 @@ _ALLOWED: dict[str, set[str]] = {
     "ready": set(),
 }
 EMBED_BATCH = 64
+# Document progress while the file is read: extraction reports 0..1 (extraction/progress.py), shown in this band.
+# Vision readings start at 0.4, indexing at 0.5.
+READ_START, READ_END = 0.1, 0.4
 
 
 class Cancelled(Exception):
     pass
+
+
+async def show_progress(version_id: uuid.UUID, fraction: float, label: str) -> None:
+    """Extraction progress on the document. Only while it is still being read: a late report never overwrites a
+    later stage, a cancel, or a higher value."""
+    value = READ_START + (READ_END - READ_START) * fraction
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(DocumentVersion)
+            .where(
+                DocumentVersion.id == version_id,
+                DocumentVersion.status == "processing",
+                DocumentVersion.progress <= value,
+            )
+            .values(progress=value, stage_detail=label)
+        )
+        await db.commit()
+
+
+def _merge_vision(blocks: list[IRBlock], filled: list[IRBlock]) -> list[IRBlock]:
+    """Swap vision placeholders for their readings, drop the unfilled ones, renumber ordinals without gaps."""
+    by_id = {b.block_id: b for b in filled}
+    kept = [by_id.get(b.block_id, b) for b in blocks if b.content or b.block_id in by_id]
+    return [b.model_copy(update={"ordinal": i}) for i, b in enumerate(kept)]
 
 
 async def set_state(db: AsyncSession, version_id: uuid.UUID, state: str, **fields: Any) -> None:
@@ -83,26 +112,47 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 db,
                 version_id,
                 "processing",
-                progress=0.1,
+                progress=READ_START,
                 stage_detail="Reading the file",
                 error_code=None,
                 error_detail=None,
             )
             handler = handler_for(v.detected_format or "")
+            loop = asyncio.get_running_loop()
+            reports: list[Future[None]] = []
+
+            def on_progress(fraction: float, label: str) -> None:  # called on the sandbox's waiting thread
+                reports.append(asyncio.run_coroutine_threadsafe(show_progress(version_id, fraction, label), loop))
+
             async with get_storage().local_path(v.storage_key) as path:
                 result: ExtractResult = await asyncio.to_thread(
                     run_sandboxed,
                     handler.extract,
                     path,
                     ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars),
-                    timeout_s=s.parse_timeout_s,
+                    # OCR runs ~5 s a page on CPU: formats that may OCR get the longer budget.
+                    timeout_s=s.ocr_timeout_s if getattr(handler, "uses_ocr", False) else s.parse_timeout_s,
                     mem_mb=s.parse_memory_mb,
+                    on_progress=on_progress,
                 )
+            # Every progress write lands before the next stage is set, so none can overwrite it.
+            await asyncio.gather(*(asyncio.wrap_future(f) for f in reports), return_exceptions=True)
             check()
+            blocks: list[IRBlock] = result.blocks
+            vision: dict[str, Any] = {}
+            if result.vision:
+                await set_state(db, version_id, "processing", progress=READ_END, stage_detail="Looking at pictures")
+                filled, vision = await fill_vision(result.vision)
+                blocks = _merge_vision(result.blocks, filled)
+                check()
             # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
             storage = get_storage()
             renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
-            meta = {**result.metadata, **({"renditions": renditions} if renditions else {})}
+            meta = {
+                **result.metadata,
+                **({"renditions": renditions} if renditions else {}),
+                **({"vision": vision} if vision else {}),
+            }
 
             # Retry-safe: wipe partial output of an earlier attempt.
             await db.execute(delete(Chunk).where(Chunk.version_id == version_id))
@@ -122,7 +172,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                     section_path=b.section_path,
                     token_estimate=b.token_estimate,
                 )
-                for b in result.blocks
+                for b in blocks
             )
             await db.commit()
             await set_state(
@@ -135,7 +185,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 meta=meta,
             )
 
-            drafts = chunk_blocks(result.blocks)
+            drafts = chunk_blocks(blocks)
             embedder = get_embedder()
             for i in range(0, len(drafts), EMBED_BATCH):
                 check()

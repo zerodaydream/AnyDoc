@@ -2,7 +2,7 @@
 
 Open a document, ask it questions, and click any answer to see the exact evidence highlighted in the original file.
 
-**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX), M7 (JSON), M8 (XML) and M9 (PPTX) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`, XML (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`), `.pptx`. PPTX slides are rendered by LibreOffice when it is installed (`brew install --cask libreoffice`; set `SOFFICE_PATH` if it isn't on `PATH`); without it, slides show in a simplified layout and everything stays searchable and citable. See `PROGRESS.md`.
+**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX), M7 (JSON), M8 (XML), M9 (PPTX) and M10 (images + scanned PDFs, local OCR) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`, XML (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`), `.pptx`, images (`.png .jpg .jpeg .webp .tif .tiff .gif .bmp .heic .heif`); scanned PDF pages are OCR'd locally (RapidOCR, CPU, no download). Pictures and handwriting/signatures the OCR can't read are described by the vision model (`VISION` in `backend/config.json`) and labelled as AI readings. PPTX slides are rendered by LibreOffice when it is installed (`brew install --cask libreoffice`; set `SOFFICE_PATH` if it isn't on `PATH`); without it, slides show in a simplified layout and everything stays searchable and citable. See `PROGRESS.md`.
 
 ## Run locally (default: Postgres in Docker, API + worker native)
 

@@ -56,7 +56,7 @@ export function ProcessingState({ doc }: { doc: DocumentOut }) {
             <span>
               {s.label}
               {i === current && s.label === 'Indexing' && ` (${Math.round(doc.progress * 100)}%)`}
-              {i === current && s.states.includes('processing') && doc.extent ? ` (${doc.extent})` : ''}
+              {i === current && s.states.includes('processing') && <ReadingDetail doc={doc} />}
             </span>
           </li>
         ))}
@@ -66,4 +66,11 @@ export function ProcessingState({ doc }: { doc: DocumentOut }) {
       </button>
     </div>
   )
+}
+
+/** What reading is doing now ("Reading scanned page 7 of 40", from extraction progress), else the file's size. */
+function ReadingDetail({ doc }: { doc: DocumentOut }) {
+  const live = doc.stage_detail && doc.stage_detail !== 'Reading the file' ? doc.stage_detail : null
+  if (live) return <span className="text-muted"> · {live}</span>
+  return doc.extent ? <> ({doc.extent})</> : null
 }

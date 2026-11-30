@@ -3,11 +3,13 @@
 import multiprocessing as mp
 import resource
 import sys
+import time
 from collections.abc import Callable
 from multiprocessing.connection import Connection
 from typing import Any
 
 from backend.core.errors import InvalidFile
+from backend.extraction import progress
 
 _ctx = mp.get_context("spawn")
 
@@ -18,6 +20,7 @@ def _child(conn: Connection, mem_mb: int, fn: Callable[..., Any], args: tuple[An
         if sys.platform != "darwin":
             limit = mem_mb * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        progress.attach(lambda fraction, label: conn.send(("progress", (fraction, label))))
         conn.send(("ok", fn(*args)))
     except InvalidFile as e:
         conn.send(("invalid", (e.code, e.message)))
@@ -29,19 +32,32 @@ def _child(conn: Connection, mem_mb: int, fn: Callable[..., Any], args: tuple[An
         conn.close()
 
 
-def run_sandboxed(fn: Callable[..., Any], *args: Any, timeout_s: float, mem_mb: int) -> Any:
-    """Call fn(*args) in a fresh process. fn and its result must be picklable."""
+def run_sandboxed(
+    fn: Callable[..., Any],
+    *args: Any,
+    timeout_s: float,
+    mem_mb: int,
+    on_progress: Callable[[float, str], None] | None = None,
+) -> Any:
+    """Call fn(*args) in a fresh process. fn and its result must be picklable. Progress the child reports (see
+    extraction/progress.py) arrives on the same pipe before the result and goes to `on_progress`."""
     parent, child = _ctx.Pipe(duplex=False)
     proc = _ctx.Process(target=_child, args=(child, mem_mb, fn, args), daemon=True)
     proc.start()
     child.close()
+    deadline = time.monotonic() + timeout_s
     try:
-        if not parent.poll(timeout_s):
-            raise InvalidFile("parse_timeout", f"Reading this file took longer than {int(timeout_s)} s.")
-        try:
-            kind, payload = parent.recv()
-        except EOFError:
-            raise InvalidFile("parse_crashed", "The file crashed the reader. It may be damaged.") from None
+        while True:
+            if not parent.poll(max(0.0, deadline - time.monotonic())):
+                raise InvalidFile("parse_timeout", f"Reading this file took longer than {int(timeout_s)} s.")
+            try:
+                kind, payload = parent.recv()
+            except EOFError:
+                raise InvalidFile("parse_crashed", "The file crashed the reader. It may be damaged.") from None
+            if kind != "progress":
+                break
+            if on_progress:
+                on_progress(*payload)
     finally:
         parent.close()
         if proc.is_alive():

@@ -1,7 +1,8 @@
 import type { ComponentType, Ref } from 'react'
 import type { SourceLocation } from '../../lib/api'
 
-export type Highlight = { location: SourceLocation; lowConfidence?: boolean; label?: string }
+// ai: an AI vision reading (a picture described, handwriting or a signature read), not the document's own text.
+export type Highlight = { location: SourceLocation; lowConfidence?: boolean; ai?: boolean; label?: string }
 
 /** Imperative handle every viewer adapter implements. Chat/citation code depends only on this. */
 export type ViewerHandle = {

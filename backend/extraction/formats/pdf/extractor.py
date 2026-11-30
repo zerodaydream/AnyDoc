@@ -5,20 +5,26 @@ Runs inside the parsing sandbox: pure function, no DB, no network.
 
 import hashlib
 import statistics
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
+from typing import Any
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from backend.core.errors import InvalidFile
-from backend.document_ir.models import ExtractResult, IRBlock, PdfLocation, PdfRegion
+from backend.document_ir.models import ExtractResult, IRBlock, PdfLocation, PdfRegion, VisionTask
+from backend.extraction.formats.pdf.ocr import is_scan, ocr_page
+from backend.extraction.progress import report
 
 _LINE_BREAKS = {"\r", "\n"}
 _SOFT_HYPHENS = {0x02, 0xAD, 0xFFFE}
 _VERSION = version("pypdfium2")
+OCR_BELOW = 20  # with fewer text-layer characters and a page-sized image, a page is a scan (e.g. a stamped header)
+SCAN_IMAGE_SHARE = 0.3
+TEXT_SHARE = 0.1  # progress share of reading every page's text layer; OCR of scanned pages fills the rest
+OCR_ENGINE = f"rapidocr-{version('rapidocr')} PP-OCRv6-small"
 
 
 @dataclass(slots=True)
@@ -168,7 +174,9 @@ def _build_block(lines: list[Line], page_no: int, idx: int, ordinal: int, body_s
     )
 
 
-def extract_pdf(path: Path, max_pages: int, on_page: Callable[[int, int], None] | None = None) -> ExtractResult:
+def extract_pdf(path: Path, max_pages: int) -> ExtractResult:
+    """Pass 1 reads every page's text layer (for the body font size); pass 2 builds blocks page by page, OCR-ing pages
+    with less than OCR_BELOW characters of text (scans) so their bitmaps never pile up in memory."""
     doc = open_pdf(path)
     try:
         page_count = len(doc)
@@ -181,39 +189,58 @@ def extract_pdf(path: Path, max_pages: int, on_page: Callable[[int, int], None] 
                 pages.append(_page_lines(page))
             finally:
                 page.close()
-            if on_page:
-                on_page(i + 1, page_count)
+            report(TEXT_SHARE * (i + 1) / page_count, f"Reading page {i + 1} of {page_count}")
         title = (doc.get_metadata_dict().get("Title") or "").strip()
+        all_sizes = [ln.size for p in pages for ln in p]
+        body_size = statistics.median(all_sizes) if all_sizes else 0.0
+
+        candidates = sum(sum(len(w.text) for ln in p for w in ln.words) < OCR_BELOW for p in pages)
+        blocks: list[IRBlock] = []
+        tasks: list[VisionTask] = []
+        ocr_pages: list[dict[str, int]] = []
+        checked = 0
+        section: list[str] = []
+        for page_no, lines in enumerate(pages, start=1):
+            chars = sum(len(w.text) for ln in lines for w in ln.words)
+            if chars < OCR_BELOW:
+                page = doc[page_no - 1]
+                try:
+                    scanned = None
+                    if chars == 0 or is_scan(page, SCAN_IMAGE_SHARE):
+                        report(
+                            TEXT_SHARE + (1 - TEXT_SHARE) * checked / candidates,
+                            f"Reading scanned page {page_no} of {page_count}",
+                        )
+                        scanned = ocr_page(page, page_no, len(blocks), section)
+                finally:
+                    page.close()
+                checked += 1
+                if scanned:
+                    out, todo, section, info = scanned
+                    blocks += out
+                    tasks += todo
+                    ocr_pages.append(info)
+                    continue
+            groups: list[list[Line]] = []
+            for ln in lines:
+                if groups and _same_block(groups[-1][-1], ln):
+                    groups[-1].append(ln)
+                else:
+                    groups.append([ln])
+            for idx, g in enumerate(groups):
+                b = _build_block(g, page_no, idx, len(blocks), body_size)
+                if b.type == "heading":
+                    section = [b.content[:200]]
+                b.section_path = list(section)
+                blocks.append(b)
     finally:
         doc.close()
 
-    all_sizes = [ln.size for p in pages for ln in p]
-    if not all_sizes:
-        raise InvalidFile(
-            "no_text_layer",
-            "This PDF has no selectable text (it may be scanned). Scanned documents are supported in a later version.",
-        )
-    body_size = statistics.median(all_sizes)
-
-    blocks: list[IRBlock] = []
-    section: list[str] = []
-    for page_no, lines in enumerate(pages, start=1):
-        groups: list[list[Line]] = []
-        for ln in lines:
-            if groups and _same_block(groups[-1][-1], ln):
-                groups[-1].append(ln)
-            else:
-                groups.append([ln])
-        for idx, g in enumerate(groups):
-            b = _build_block(g, page_no, idx, len(blocks), body_size)
-            if b.type == "heading":
-                section = [b.content[:200]]
-            b.section_path = list(section)
-            blocks.append(b)
-
-    empty_pages = [i for i, p in enumerate(pages, start=1) if not p]
-    return ExtractResult(
-        page_count=page_count,
-        blocks=blocks,
-        metadata={"title": title, "pages_without_text": empty_pages, "extractor": f"pypdfium2-{_VERSION}"},
-    )
+    report(1.0, f"Read {page_count} page{'' if page_count == 1 else 's'}")
+    meta: dict[str, Any] = {"title": title, "extractor": f"pypdfium2-{_VERSION}"}
+    if ocr_pages:
+        meta["ocr"] = {"engine": OCR_ENGINE, "pages": ocr_pages}
+    # Pages that ended with no text at all, neither native nor recognised (blank pages, or pictures only).
+    with_text = {b.page for b in blocks if b.content}
+    meta["pages_without_text"] = [i for i in range(1, page_count + 1) if i not in with_text]
+    return ExtractResult(page_count=page_count, blocks=blocks, vision=tasks, metadata=meta)

@@ -1784,3 +1784,264 @@ button.ad-jt-chev:hover {
     transition: none;
   }
 }
+
+/* Image viewer (M10). Evidence and the OCR text layer are percent boxes inside the sheet, so zoom never repaints; the
+   sheet turns as a whole, so marks follow a page shown upright. */
+.ad-hl[data-ai='true'] {
+  /* An AI vision reading (picture, handwriting, signature): a dashed edge, never the solid mark of printed text. */
+  border: 2px dashed var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--evidence) 45%, transparent);
+}
+.ad-hl[data-ai='true'][data-low='true']:not(.ad-pin) {
+  border-color: var(--warn);
+}
+.ad-img-page {
+  position: relative;
+  margin: 16px auto;
+}
+.ad-img-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  container-type: size;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.ad-img-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.ad-img-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.ad-img-text {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.ad-img-line > span {
+  position: absolute;
+  overflow: hidden;
+  color: transparent;
+  line-height: 1;
+  white-space: pre;
+  cursor: text;
+}
+.ad-img-text ::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
+}
+.ad-img-target {
+  position: absolute;
+  pointer-events: none;
+}
+.ad-img-rotate {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.ad-img-page:hover .ad-img-rotate,
+.ad-img-rotate:focus-visible {
+  opacity: 1;
+}
+.ad-img-rotate:hover {
+  color: var(--text);
+}
+@media (hover: none) {
+  .ad-img-rotate {
+    opacity: 1;
+  }
+}
+.ad-img-reading {
+  max-width: 68ch;
+  margin: 24px auto;
+  padding: 0 24px;
+  font: 16px/28px var(--font-serif);
+  color: var(--text);
+}
+.ad-img-reading h3 {
+  margin: 0 0 8px;
+  font: 600 13px/20px var(--font-sans);
+  color: var(--text-muted);
+}
+.ad-img-reading p {
+  margin: 0 0 6px;
+}
+.ad-img-hit {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-img-low {
+  text-decoration: underline dotted var(--warn) 1.5px;
+  text-underline-offset: 4px;
+}
+.ad-img-none {
+  font: italic 14px/22px var(--font-sans);
+  color: var(--text-muted);
+}
+
+/* Preparing state for viewers whose files are made during processing: a paper sheet being read, a clay scan line
+   passing down it, skeleton lines breathing. Still under reduced motion. */
+.ad-prep-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 132px;
+  height: 168px;
+  padding: 22px 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.ad-prep-sheet > span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  animation: ad-prep-breathe 1.8s ease-in-out infinite;
+}
+.ad-prep-sheet > span:nth-child(2n) {
+  animation-delay: 0.3s;
+}
+.ad-prep-sheet > span:nth-child(3n) {
+  animation-delay: 0.6s;
+}
+.ad-prep-sheet.is-stopped > span {
+  animation: none;
+  opacity: 0.6;
+}
+.ad-prep-scan {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 36px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 22%, transparent));
+  border-bottom: 2px solid var(--accent);
+  animation: ad-prep-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ad-prep-dots i {
+  font-style: normal;
+  animation: ad-prep-dot 1.4s infinite;
+}
+.ad-prep-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ad-prep-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ad-prep-scan {
+  from {
+    transform: translateY(-36px);
+  }
+  to {
+    transform: translateY(168px);
+  }
+}
+@keyframes ad-prep-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes ad-prep-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-prep-scan {
+    display: none;
+  }
+  .ad-prep-sheet > span,
+  .ad-prep-dots i {
+    animation: none;
+    opacity: 1;
+  }
+}
+.ad-prep-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.ad-prep-bar > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 400ms ease-out;
+}
+/* Sheen over the filled part: the bar visibly runs even while one long step (OCR) holds the same value. */
+.ad-prep-bar > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: ad-prep-sheen 1.6s ease-in-out infinite;
+}
+/* Opening: no figure to show, a short segment slides across. */
+.ad-prep-bar.is-opening > span {
+  width: 30%;
+  animation: ad-prep-slide 1.2s ease-in-out infinite;
+}
+/* Fast-loading viewers (PDF, text) never flash it: it fades in only if loading takes over 250 ms. */
+.ad-prep-delayed {
+  animation: ad-prep-in 200ms ease-out 250ms both;
+}
+@keyframes ad-prep-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes ad-prep-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@keyframes ad-prep-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-prep-bar > span::after,
+  .ad-prep-delayed {
+    animation: none;
+  }
+  .ad-prep-bar.is-opening > span {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}

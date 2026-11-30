@@ -139,13 +139,35 @@ class PptxLocation(BaseModel):
     regions: list[PptxRegion]  # one per citation (a block is one shape, notes or comment)
 
 
+class ImageRegion(BaseModel):
+    page: int  # 1-based frame (multi-page TIFF); 1 for single images
+    rects: list[Rect]  # normalised [x0, y0, x1, y1] of the upright page rendition, origin top-left, 0..1
+
+
+class ImageLocation(BaseModel):
+    kind: Literal["image"] = "image"
+    regions: list[ImageRegion]
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
-    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation | PptxLocation,
+    PdfLocation
+    | TextLocation
+    | DocxLocation
+    | CsvLocation
+    | XlsxLocation
+    | JsonLocation
+    | XmlLocation
+    | PptxLocation
+    | ImageLocation,
     Field(discriminator="kind"),
 ]
 
-BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]
+# figure: an AI vision description of a picture; handwriting: an AI vision reading of ink the OCR couldn't read
+# (handwriting, a signature, a stamp, a checkbox). Both carry format_metadata["origin"] == "vision".
+BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table", "figure", "handwriting"]
 
 
 class IRBlock(BaseModel):
@@ -170,6 +192,16 @@ class ExtractLimits(BaseModel):
     max_chars: int
 
 
+class VisionTask(BaseModel):
+    """Work for the vision model, filled by the pipeline after extraction (ADR-0013). The extractor owns the block's
+    id and location (from the OCR detector); the model only supplies its text."""
+
+    task: Literal["describe", "read"]  # describe a whole page / read one region of ink
+    block: IRBlock  # content is empty until filled
+    image: bytes  # JPEG: the page (describe) or the region with a margin (read)
+    context: str = ""  # OCR text near the region, to help reading; untrusted document text
+
+
 class ExtractResult(BaseModel):
     page_count: int | None  # None for formats without pages
     blocks: list[IRBlock]
@@ -177,3 +209,4 @@ class ExtractResult(BaseModel):
     # Files the viewer reads instead of the original, derived from it at extraction (e.g. a spreadsheet's sheets as
     # gzipped JSON). Name -> bytes; stored next to the original and served by GET /api/documents/{id}/renditions/{name}.
     renditions: dict[str, bytes] = {}
+    vision: list[VisionTask] = []  # pictures and unread ink for the vision model (images, scanned PDF pages)

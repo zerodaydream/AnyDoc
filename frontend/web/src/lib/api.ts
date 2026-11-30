@@ -64,6 +64,9 @@ export type PptxRegion = {
   comment?: number | null
 }
 export type PptxLocation = { kind: 'pptx'; regions: PptxRegion[] }
+/** Rects are normalised [x0, y0, x1, y1] (0..1, origin top-left) of the page image the viewer shows. */
+export type ImageRegion = { page: number; rects: Rect[] }
+export type ImageLocation = { kind: 'image'; regions: ImageRegion[]; char_start?: number | null; char_end?: number | null }
 export type SourceLocation =
   | PdfLocation
   | TextLocation
@@ -73,6 +76,7 @@ export type SourceLocation =
   | JsonLocation
   | XmlLocation
   | PptxLocation
+  | ImageLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {

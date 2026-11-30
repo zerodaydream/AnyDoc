@@ -174,6 +174,27 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - Modes in the toolbar toggle: **Slides**, **Grid** (all slides, cited ones marked), **Outline** (every slide's text,
   tables and notes on the Markdown page, for screen readers and small screens).
 
+## Image viewer (M10, images and scans)
+- Pages stacked on the sunken canvas, each a white sheet with a hairline edge, fit to width; `Image` / `Text` modes in
+  the toolbar toggle. Pages OCR found sideways are shown upright; a quiet rotate button (top right of each page,
+  visible on hover, focus and touch screens) turns a page 90° at a time.
+- Evidence uses the shared wash and margin pin, drawn in screen space so the clay bar and numeral stay upright on a
+  turned page; words of one line join into one mark. A citation covering most of the page is an outlined frame.
+- **AI readings** (a picture described, handwriting or a signature read by the vision model): a dashed clay edge on the
+  mark, a dashed outline on the pill, "read by AI vision" after the location, and the pill's title "Read by AI from a
+  picture: check the original". Low-confidence OCR keeps `--warn`.
+- An invisible text layer over each page lets people select and copy what OCR read; find outlines matches in warn.
+- Text mode: what OCR read, in the serif reading voice, one paragraph per line; low-confidence words get a dotted warn
+  underline with their confidence on hover; cited words are washed.
+- File icon: teal badge with a picture glyph; the badge shows the image's own kind (JPG, PNG, HEIC…).
+- While an image, deck or workbook is still processing (its viewer files don't exist yet) the viewer pane shows a
+  paper sheet with breathing skeleton lines and a clay scan line passing down it, "Preparing your image/slides/sheets",
+  the live stage, a clay progress bar (document progress, with a sheen so long steps visibly run) and its percentage,
+  and "It appears here as soon as it's ready". When processing ends it becomes "Opening your image" with a sliding
+  bar until the viewer has something to show (first page image decoded), so no blank page appears; for other formats
+  it fades in only if loading takes over 250 ms. Static under reduced motion; "No preview for this file" if
+  processing failed. Owner report 2026-11-30: it used to say "no viewer files" during processing.
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.

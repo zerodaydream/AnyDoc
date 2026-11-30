@@ -44,6 +44,7 @@ export default function PdfViewer({ src, ref, onState }: ViewerProps) {
           const el = document.createElement('div')
           el.className = 'ad-hl'
           el.dataset.low = String(!!h.lowConfidence)
+          el.dataset.ai = String(!!h.ai) // scanned pages: a signature or handwriting read by AI vision
           Object.assign(el.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
           view.div.appendChild(el)
         }

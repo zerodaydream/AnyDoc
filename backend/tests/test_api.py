@@ -521,6 +521,7 @@ async def test_formats_endpoint(client: Any) -> None:
         ("jsonl", [".jsonl", ".ndjson"]),
         ("xml", [".xml", ".xsd", ".xsl", ".rss", ".atom", ".gpx", ".kml", ".plist"]),
         ("pptx", [".pptx"]),
+        ("image", [".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".gif", ".bmp", ".heic", ".heif"]),
     ]
 
 
@@ -1127,3 +1128,37 @@ async def test_table_planning_runs_on_the_fast_model(client: Any) -> None:
     )
     usage = _sse(r.text)[-1][1]["usage"]
     assert usage["computed"]["model"] == get_settings().llm_fast_model and usage["computed"]["queries"] == 1
+
+
+async def test_image_upload_ingest_ask_cites_vision_reading(client: Any) -> None:
+    from backend.tests.ocrgen import save, scribble, text_page
+
+    img, _ = text_page(["Board minutes for 30 November 2026", "Signature:"], size=(1200, 600))
+    scribble(img, 260, 190)
+    doc = await _ready(client, save(img, "PNG"), "minutes.png", "image")
+    assert doc["extent"] == "1,200 × 600 px" and doc["page_count"] == 1 and doc["renditions_url"]
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"] == "application/octet-stream"  # the browser never renders the original
+    r = await client.get(f"{doc['renditions_url']}/page-1.webp")
+    assert (
+        r.headers["content-type"] == "image/webp" and "content-encoding" not in r.headers and r.content[:4] == b"RIFF"
+    )
+    r = await client.get(f"{doc['renditions_url']}/ocr.json")
+    assert r.headers["content-encoding"] == "gzip"
+
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Who approved the minutes?"})
+    cite = next(d["citation"] for k, d in _sse(r.text) if k == "citation")
+    # The fake vision model read the scribble as "Approved by the board": cited, located, flagged as an AI reading.
+    assert cite["location"]["kind"] == "image" and cite["ref"] == "the image"
+    assert "ai_vision" in cite["flags"] and cite["location"]["regions"][0]["rects"]
+
+
+async def test_scanned_pdf_upload_is_ocrd_and_cited(client: Any) -> None:
+    from backend.tests.ocrgen import scanned_pdf, text_page
+
+    img, _ = text_page(["The deposit is held by Heron Quay Lettings for twelve months"], size=(1275, 1650))
+    doc = await _ready(client, scanned_pdf([img]), "scan.pdf", "pdf")
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Who holds the deposit?"})
+    cite = next(d["citation"] for k, d in _sse(r.text) if k == "citation")
+    assert cite["location"]["kind"] == "pdf" and cite["page"] == 1 and cite["location"]["regions"][0]["rects"]
+    assert "ai_vision" not in cite["flags"]

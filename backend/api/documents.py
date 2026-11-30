@@ -221,21 +221,21 @@ async def get_rendition(
     p: Principal = Depends(get_principal),
     db: AsyncSession = Depends(session_dep),
 ) -> StreamingResponse:
-    """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, or a PDF
-    (rendered slides) served with Range like the original."""
+    """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, a WebP page
+    image, or a PDF (rendered slides) served with Range like the original."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
-    pdf = name.endswith(".pdf")
+    pdf, webp = name.endswith(".pdf"), name.endswith(".webp")
     r = await get_storage().open_range(key, request.headers.get("range") if pdf else None)
     return StreamingResponse(
         r.body,
         status_code=r.status,
-        media_type="application/pdf" if pdf else "application/json",
+        media_type="application/pdf" if pdf else "image/webp" if webp else "application/json",
         headers={
             **r.headers,
-            **({} if pdf else {"Content-Encoding": "gzip"}),
+            **({} if pdf or webp else {"Content-Encoding": "gzip"}),
             "Cache-Control": "private, max-age=31536000, immutable",
             "X-Content-Type-Options": "nosniff",
         },
