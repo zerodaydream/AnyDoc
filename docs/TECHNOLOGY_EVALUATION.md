@@ -542,3 +542,34 @@ smoke still green. Generated 1.82 MB `.xml` with 15k records (2 attributes + 4 c
 process, one grouped sum 1.65 s, peak RSS 197 MB. Cost is spread over parsing (~0.8 s), table building and the
 shared column profiling; no single hot spot. **Not verified:** real-world XML (feeds, GPX/KML, plists, DocBook/TEI),
 non-UTF-8 files that rely on their `encoding=` declaration, live-model planning quality.
+
+## D17. Google Drive file storage — added 2026-11-30
+
+**Problem.** Owner request: keep uploaded originals and viewer renditions in Google Drive instead of `var/data`, and
+choose an approach that can later serve real users (ADR-0011).
+
+**Client: Drive API v3 REST over `httpx` (already a dependency); no new dependency.** The store needs six calls
+(token refresh, files.list, folder create, resumable upload, get `alt=media`, delete). Not chosen:
+`google-api-python-client` + `google-auth` + `google-auth-oauthlib` (Apache-2.0, but synchronous, three packages
+plus `httplib2`, and it would need a thread per call in our async API/worker).
+
+**Auth: OAuth refresh token with scope `drive.file`.** Google lists `drive.file` under non-sensitive scopes
+"recommended for most use cases" and `drive` under restricted scopes ("If you store restricted scope data on
+servers … you must go through a security assessment")
+(developers.google.com/workspace/drive/api/guides/api-specific-auth, read 2026-11-30). Service accounts were not
+chosen: they cannot hold files in a personal Gmail My Drive; that needs a Workspace Shared Drive.
+
+**Protocol facts used (Google docs, read 2026-11-30).** Resumable upload: `POST …/upload/drive/v3/files?
+uploadType=resumable` returns a `Location` session URI; chunks are multiples of 256 KiB except the last; `308` means
+continue, and the `Range` response header says where (guides/manage-uploads). Search: `appProperties has { key='k'
+and value='v' }` (guides/search-files). Download: `files.get` with `alt=media`; a `Range` header selects bytes
+(reference files/get, guides/manage-downloads). Delete skips the trash (reference files/delete). OAuth:
+loopback `http://127.0.0.1:port` redirect, token endpoint `https://oauth2.googleapis.com/token`; External apps in
+"Testing" status get refresh tokens that expire in 7 days (identity/protocols/oauth2, oauth2/native-app).
+
+**Measured / verified.** 8 unit tests against an in-process fake of those endpoints (`httpx.MockTransport`): folder
+creation and reuse across processes, dedupe, 256 KiB chunk rule, resume from a short `Range`, size/empty limits
+before any call, temp copy removed, ranged reads, delete, 401 refresh, 503 as retryable, revoked token message.
+Backend suite 484 passed. **Not verified:** any call against the live Drive API (no OAuth client yet); `206` and
+`Content-Range` on ranged downloads (not stated in the docs); `files.list` visibility of app-created files under
+`drive.file` (implied, not stated); throughput and latency.

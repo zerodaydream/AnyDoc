@@ -71,12 +71,17 @@ class Settings(BaseSettings):
         return init_settings, dotenv_settings, env_settings, JsonConfigSource(settings_cls), file_secret_settings
 
     app_env: str = "local"
-    data_dir: Path = Path("./var/data")
     database_url: str = "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]  # comma-separated in env
 
     local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
     local_workspace_id: UUID = UUID("62671d53-cf13-438b-84f9-02f008942491")
+    # Google Drive file storage.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_refresh_token: str = ""
+    gdrive_folder_name: str = "AnyDoc_Ingestion_V1"  # only used when the app folder is first created
+    gdrive_auth_port: int = 8765  # consent redirect http://127.0.0.1:<port>, registered on the Web OAuth client
     admin_token: str = ""  # enables /api/admin/* (sent as X-Admin-Token); empty = admin endpoints don't exist
 
     max_upload_mb: int = 100

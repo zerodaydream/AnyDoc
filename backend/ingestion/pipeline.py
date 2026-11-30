@@ -19,7 +19,7 @@ from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.chunker import chunk_blocks
 from backend.indexing.embeddings import get_embedder
 from backend.observability.tracing import trace_metadata, traced
-from backend.storage.local import get_storage
+from backend.storage import get_storage
 
 log = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 error_detail=None,
             )
             handler = handler_for(v.detected_format or "")
-            with get_storage().local_path(v.storage_key) as path:
+            async with get_storage().local_path(v.storage_key) as path:
                 result: ExtractResult = await asyncio.to_thread(
                     run_sandboxed,
                     handler.extract,
@@ -101,7 +101,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             check()
             # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
             storage = get_storage()
-            renditions = {name: storage.put_bytes(data).key for name, data in result.renditions.items()}
+            renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
             meta = {**result.metadata, **({"renditions": renditions} if renditions else {})}
 
             # Retry-safe: wipe partial output of an earlier attempt.

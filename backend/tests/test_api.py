@@ -281,7 +281,7 @@ async def test_deleting_the_last_conversation_erases_the_document(client: Any) -
 
     from backend.core.db import get_sessionmaker
     from backend.core.models import AuditLog, Block, Chunk, DocumentVersion, Message
-    from backend.storage.local import get_storage
+    from backend.storage import get_storage
 
     data = f"Region,Revenue\nWest,120\nEast,{uuid.uuid4().int % 1000}\n".encode()  # bytes no other test stores
     doc = await _ready_csv(client, data, "erase.csv")
@@ -302,8 +302,7 @@ async def test_deleting_the_last_conversation_erases_the_document(client: Any) -
             assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid)) == 0
         actions = list(await db.scalars(select(AuditLog.action).where(AuditLog.target == doc["id"])))
         assert "document.delete" in actions  # the record says it happened, with no content
-    with get_storage().local_path(key) as path:
-        assert not path.exists()
+    assert not await get_storage().exists(key)
 
 
 async def test_deleting_a_conversation_while_its_document_is_processing_is_refused(client: Any) -> None:
@@ -692,7 +691,7 @@ async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
 
     from backend.core.db import get_sessionmaker
     from backend.core.models import DocumentVersion
-    from backend.storage.local import get_storage
+    from backend.storage import get_storage
     from backend.tests.xlsxgen import XSheet, build
 
     s = XSheet("S")
@@ -707,10 +706,10 @@ async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
         meta = await db.scalar(select(DocumentVersion.meta).where(DocumentVersion.document_id == doc["id"]))
     assert meta is not None
     keys = list(meta["renditions"].values())
-    assert keys and all(get_storage().local_path(k).__enter__().exists() for k in keys)
+    assert keys and all([await get_storage().exists(k) for k in keys])
     r = await client.delete(f"/api/sessions/{sid}")
     assert r.json() == {"document_deleted": True}
-    assert not any(get_storage().local_path(k).__enter__().exists() for k in keys)
+    assert not any([await get_storage().exists(k) for k in keys])
 
 
 async def test_password_protected_xlsx_fails_gracefully(client: Any) -> None:
@@ -861,7 +860,7 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
     from backend.core.config import get_settings
     from backend.core.db import get_sessionmaker
     from backend.core.models import Block, ChatSession, Chunk, DocumentVersion, Message
-    from backend.storage.local import get_storage
+    from backend.storage import get_storage
 
     data = f"Region,Revenue\nWest,120\nEast,{uuid.uuid4().int % 1000}\n".encode()  # bytes no other test stores
     doc = await _ready_csv(client, data, "admin.csv")
@@ -883,8 +882,7 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
         ).one()
         for model in (Block, Chunk, Message):  # there is something to delete
             assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid))
-    with get_storage().local_path(key) as path:
-        assert path.exists()
+    assert await get_storage().exists(key)
 
     admin = {"X-Admin-Token": "s3cret"}
     assert (await client.delete(url, headers=admin)).status_code == 204
@@ -895,12 +893,10 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
         assert not await db.scalar(select(func.count()).where(ChatSession.document_id == doc["id"]))
         for model in (Block, Chunk, Message):
             assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid)) == 0
-    with get_storage().local_path(key) as path:
-        assert path.exists()  # the twin still uses these bytes
+    assert await get_storage().exists(key)  # the twin still uses these bytes
 
     assert (await client.delete(f"/api/admin/documents/{twin['id']}", headers=admin)).status_code == 204
-    with get_storage().local_path(key) as path:
-        assert not path.exists()  # last reference gone: the file goes too
+    assert not await get_storage().exists(key)  # last reference gone: the file goes too
 
 
 async def test_admin_delete_refuses_a_document_still_processing(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:

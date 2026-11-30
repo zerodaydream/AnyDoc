@@ -37,7 +37,7 @@ backend/
   api/            routers, SSE, error mapping, dependencies
   core/           config (pydantic-settings), db session, principal, errors, ids
   security/       auth interface + local stub, upload validation, rate-limit hooks, audit log
-  storage/        Storage protocol, LocalDiskStorage, (S3Storage later)
+  storage/        Storage protocol, GoogleDriveStorage (ADR-0011)
   workers/        JobQueue protocol, procrastinate impl, task definitions
   ingestion/      pipeline orchestration, state machine
   document_ir/    IR models, SourceLocation union, text normaliser + offset maps
@@ -59,7 +59,7 @@ All are `typing.Protocol`s with a local implementation now and a production one 
 
 | Interface | Local (v1) | Production | Key methods |
 |---|---|---|---|
-| `Storage` | `LocalDiskStorage` (content-addressed under `DATA_DIR`) | `S3Storage` (R2/MinIO) | `put_stream`, `open_range`, `stat`, `delete`, `access_url(key, ttl)` |
+| `Storage` | `GoogleDriveStorage` (content-addressed in a Drive app folder, OAuth `drive.file`) | per-user Drive tokens, or `S3Storage` for app-owned files | `put_stream`, `put_bytes`, `local_path` (temp copy), `open_range`, `exists`, `delete` |
 | `JobQueue` | procrastinate on Postgres | same, separate DB or host | `enqueue(name, payload, idempotency_key)`, `cancel(job_id, abort)`, `progress(job_id)` |
 | `AuthProvider` | `LocalSingleUserAuth` (fixed owner/workspace from config) | OIDC/JWT | `authenticate(request) -> Principal` |
 | `LLMProvider` | `GeminiProvider`, `FakeProvider` for tests/offline | same | `generate`, `stream`, `generate_structured`, `embed`, `count_tokens` |
@@ -67,9 +67,7 @@ All are `typing.Protocol`s with a local implementation now and a production one 
 | `Tracer` | LangSmith wrapper, no-op fallback | + OpenTelemetry | `@traced(name, kind)`, `trace_metadata(**kv)` |
 | `Embedder` | `SentenceTransformerEmbedder` (harrier-oss-v1-270m, MPS/CPU) | same, or `GeminiEmbedder` | `embed_documents`, `embed_query`, `dim`, `model_id` |
 
-`Storage.access_url` returns an API path (`/api/files/{id}/content`) locally and a signed URL in production, so the frontend never cares which.
-
-Uploads stream to storage in chunks (`UploadFile` read in 1 MiB pieces, hashed as it goes); the API never buffers a whole file. Viewer reads use HTTP `Range` (pdf.js range requests), so large PDFs load progressively.
+Uploads stream to a private temp file (hashed and size-checked as they go), then go to Drive by resumable upload in 8 MiB chunks; the API never buffers a whole file. Viewer reads stream from Drive and pass HTTP `Range` through (pdf.js range requests), so large PDFs load progressively.
 
 ## 4. Data model (Postgres)
 

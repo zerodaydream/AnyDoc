@@ -2,9 +2,10 @@ import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +17,7 @@ from backend.core.models import AuditLog, Block, Document, DocumentVersion
 from backend.extraction.registry import describe, detect, enabled_handlers, handler_for
 from backend.ingestion.pipeline import set_state
 from backend.security.auth import Principal, get_principal
-from backend.storage.local import get_storage
+from backend.storage import get_storage
 from backend.workers import queue
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -184,44 +185,54 @@ async def get_document(
     return _out(*await _load(db, p, document_id))
 
 
+def _disposition(filename: str) -> str:
+    quoted = quote(filename)
+    return f"inline; filename*=utf-8''{quoted}" if quoted != filename else f'inline; filename="{filename}"'
+
+
 @router.get("/{document_id}/file")
 async def get_file(
-    document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
-) -> FileResponse:
+    document_id: uuid.UUID,
+    request: Request,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> StreamingResponse:
     _, v = await _load(db, p, document_id)
-    with get_storage().local_path(v.storage_key) as path:
-        # FileResponse serves HTTP Range requests, so pdf.js loads large files progressively.
-        return FileResponse(
-            path,
-            media_type=handler_for(v.detected_format or "").media_type,
-            filename=v.filename,
-            content_disposition_type="inline",
-            headers={
-                "Cache-Control": "private, max-age=31536000, immutable",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+    # The Range header goes through to Drive, so pdf.js loads large files progressively.
+    r = await get_storage().open_range(v.storage_key, request.headers.get("range"))
+    return StreamingResponse(
+        r.body,
+        status_code=r.status,
+        media_type=handler_for(v.detected_format or "").media_type,
+        headers={
+            **r.headers,
+            "Content-Disposition": _disposition(v.filename),
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/{document_id}/renditions/{name}")
 async def get_rendition(
     document_id: uuid.UUID, name: str, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
-) -> FileResponse:
+) -> StreamingResponse:
     """A file derived from the original for the viewer (gzipped JSON), by the name extraction gave it."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
-    with get_storage().local_path(key) as path:
-        return FileResponse(
-            path,
-            media_type="application/json",
-            headers={
-                "Content-Encoding": "gzip",
-                "Cache-Control": "private, max-age=31536000, immutable",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+    r = await get_storage().open_range(key, None)
+    return StreamingResponse(
+        r.body,
+        media_type="application/json",
+        headers={
+            **r.headers,
+            "Content-Encoding": "gzip",
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/{document_id}/cancel", status_code=202)

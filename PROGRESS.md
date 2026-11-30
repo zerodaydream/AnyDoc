@@ -21,6 +21,22 @@ Read this first every session. Update it last.
   baseline still to run.** Owner decisions (2026-11-29): generic XML only; repeated elements are tables; viewer like
   JSON; prose gets a Reading view opened by default.
 
+## Google Drive storage (2026-11-30, owner request, ADR-0011, evidence D17)
+- Local file storage removed (`backend/storage/local.py`, `DATA_DIR`). `backend/storage/gdrive.py` stores originals
+  and renditions in a Drive app folder over httpx (OAuth `drive.file`, no new dependency). Files named by SHA-256 and
+  found by app property, so `storage_key` is unchanged. Uploads spool to a temp file, then resumable 8 MiB chunks.
+  Parsers get a temp copy (`async with local_path`); viewer endpoints stream from Drive with `Range` passed through.
+  Drive errors → `StorageUnavailable` (503, retried by the worker). Storage methods are async now.
+- Setup: `GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN` in `.env`; `uv run python -m scripts.gdrive_auth` prints the token (Web
+  application client, redirect URI `http://127.0.0.1:8765`). Consent screen in "Testing" → token expires in 7 days; publish it. Folder name: `STORAGE.GDRIVE_FOLDER_NAME`.
+- Tests use `backend/tests/fake_storage.py` (in memory); 8 Drive tests on a MockTransport fake. Backend 484 passed.
+- Wiped (owner approved): `var/` (data + logs) and every document/version/block/chunk/session/message row in the
+  `anydoc` DB. `audit_log` kept. Not wiped (auto-mode refused; owner to decide): `anydoc_e2e` DB rows, 165 old
+  `$TMPDIR/anydoc-test-*` dirs (5.2 MB) from the former test DATA_DIR.
+- **Not verified against live Drive** (no OAuth client yet): 206/Content-Range on ranged reads, files.list under
+  `drive.file`, latency. Next: owner creates the OAuth client, runs the consent script, upload a PDF end to end.
+- Later, many users: per-user Drive tokens (encrypted, per `owner_id`), or S3/GCS/R2 for app-owned files (ADR-0011).
+
 ## M8 — XML (2026-11-30, ADR-0010, evidence D16)
 - Format module `backend/extraction/formats/xml/`: `parse.py` (own iterative parser, exact spans, no DTD processor:
   `<!ENTITY>` refused as `dtd_entities`, DOCTYPE never fetched), `extractor.py` (repeated record siblings → tables via

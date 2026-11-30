@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.errors import Conflict
 from backend.core.models import AuditLog, Document, DocumentVersion
 from backend.security.auth import Principal
-from backend.storage.local import get_storage
+from backend.storage import get_storage
 
 log = logging.getLogger(__name__)
 BUSY = ("queued", "processing", "indexing")
@@ -71,6 +71,6 @@ async def purge_document(db: AsyncSession, p: Principal, document_id: uuid.UUID,
         )
         if not await db.scalar(uses):
             try:
-                get_storage().delete(key)
-            except OSError:
+                await get_storage().delete(key)
+            except Exception:  # noqa: BLE001 - rows are gone; an orphan file is the safe failure
                 log.warning("stored_file_delete_failed", extra={"document_id": str(document_id)})
