@@ -2,7 +2,7 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-11-30)
+## Current state (2026-12-01)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
@@ -27,6 +27,51 @@ Read this first every session. Update it last.
 
 - **M10 — Images + scanned PDFs: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals
   skipped at the owner's request; real scans and live vision not tried yet.**
+
+- **M11 — Audio: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals skipped at the
+  owner's request; real recordings not tried yet.** Owner decisions (2026-12-01): speaker labels in M11;
+  `.mp3 .wav .m4a .flac .ogg .opus .webm`; evals skipped; "implement it elegantly".
+
+## M11 — Audio (2026-12-01, ADR-0014, evidence D20)
+- Spike (scratchpad, owner-approved ~1.3 GB downloads + LibriSpeech dummy clips + macOS `say` clips): sherpa-onnx as
+  the one runtime. Parakeet TDT 0.6B v2 int8 beat Moonshine base and Whisper distil-small.en on every set (clean WER
+  3.8% / noisy 23% / meeting 8.5%) and is the only one returning word times (onset median 26 ms on exact
+  references): no aligner. Diarization pyannote seg 3.0 + CAM++ en, threshold 0.6: 5/5 voices, 96.5% of utterances
+  right. PyAV rejected (GPL x264/x265 in its wheels); ffmpeg runs as a program.
+- Long-recording bug found in the spike and fixed: at 110 min the clustering split voices (28 found for 5, 69.4%
+  right). `diarize.merge_voices` (merge cluster means ≥ 0.8 alike, fold clusters < 3% of speech, re-assign turns by
+  their own embedding): 5 voices, 95.8%; 30-min slice 14 → 5 voices; meeting unchanged at 5 (97.7%).
+- `ASR_TIMEOUT_S` 7200 (180 min at ~0.45 x real time would pass a 1-hour budget).
+- `backend/transcription/` (format-free, video-ready): `media` (ffprobe/ffmpeg: probe, 16 kHz decode with a hard
+  length guard, AAC playback copy, loudness peaks), `models` (fixed release files, SHA-256, fetched on first use into
+  `ASR_MODEL_DIR`, failures are `TransientError`), `engine` (Silero VAD stretches ≤ 30 s, Parakeet, tokens → words
+  with confidence = exp(mean log-prob)), `diarize` (pyannote + CAM++, words get the speaker of the most-overlapping
+  turn, renumbered by first appearance), `blocks` (speaker paragraphs → IR blocks, "Speaker N: " prefix).
+- Format `formats/audio/`: container signatures; `AudioLocation{regions:[{start_ms,end_ms,word_start,word_end}],
+  speaker}`; label "Speaker 2, 12:04–12:31"; extent "1:02:13, 3 speakers"; renditions `audio.m4a` + `transcript.json`;
+  original served as octet-stream.
+- Shared: `registry.budget` (OCR and ASR sandbox budgets, replaces the pipeline's `uses_ocr` check); the sandbox
+  passes `TransientError` out (a model download outage retries the job instead of failing the file); rendition
+  endpoint serves `.m4a` as `audio/mp4` with Range; config `AUDIO` section + `ENABLED_FEATURES.audio`;
+  `scripts/fetch_models.py`; Dockerfile installs ffmpeg, `ASR_MODEL_DIR=/data/models`. New dep: sherpa-onnx.
+- Viewer `viewers/audio/`: player (play, ±10 s, speed, waveform with cited bands, keyboard), serif transcript with
+  speaker dots and start times, spoken word follows playback via a DOM attribute (no re-render), click-to-seek, low-
+  confidence words underlined, citations washed with "Play" for the cited stretch, find, text zoom. Audio file icon.
+- Tests: backend `test_audio.py` 30 + 1 API test; full backend with Postgres 580 passed (owner run 2026-12-01; it
+  caught a stale `test_formats_endpoint` list missing audio, fixed); frontend 227 (12 audio). ruff, mypy strict, tsc, eslint clean.
+  Real models through the sandbox on the spike meeting (MP3, idle machine): 91 s for 7 min (0.22 x real time), peak
+  1.15 GB, 5/5 voices, 98.3% of words to the right speaker, 24 low-confidence words.
+
+### M11 known limitations
+- Tested on spike audio only (LibriSpeech + TTS); real recordings, accents, phone audio and overlapping speech need
+  owner samples. Evals skipped (owner).
+- Speed: 0.22 × real time end to end on 2 threads; an hour takes ~13–15 min. Not yet run through the app on a 60+
+  minute file (spike measured 110 min of diarization). Not tried in the browser (Docker down).
+- Merge threshold 0.8 tuned on synthetic voices; confirm on real recordings.
+- No checkpoint/resume inside a recording; a retry starts it again. Overlapping speech goes to one speaker per word.
+- The decoded recording is held whole (~230 MB/h) for clustering; `MAX_AUDIO_MINUTES` 180.
+- A VAD cut at the 30 s cap can split a word (only inside 30 s of unbroken speech).
+- English only (`ASR_LANGUAGE` stored per transcript).
 
 ## M10 — Images + scanned PDFs (2026-11-30, ADR-0013, evidence D19)
 - Owner decisions (2026-11-30): scanned PDF pages in this milestone; English; HEIC; a vision model describes pictures

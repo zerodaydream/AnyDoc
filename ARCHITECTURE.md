@@ -45,7 +45,8 @@ backend/
                   tabular/ (table rules, row blocks, cell locator, table query engine), split.py
   ocr/            local OCR (RapidOCR): engine, layout, OcrPage -> IR blocks + vision tasks (ADR-0013)
   vision/         vision model step: fills VisionTask placeholders with labelled readings (ADR-0013)
-  transcription/  (later milestone; interfaces only)
+  transcription/  local speech: ffmpeg media, Silero VAD, Parakeet recogniser, pyannote+CAM++ diarizer, paragraphs
+                  -> IR blocks; models fetched by checksum (ADR-0014)
   indexing/       chunker, embeddings, FTS
   retrieval/      router, hybrid search, fusion, neighbour expansion
   llm/            LLMProvider protocol, prompts, schemas; providers/gemini/
@@ -122,7 +123,7 @@ class Block(BaseModel):
 - `XmlLocation{kind:"xml", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — XPath + exact span (ADR-0010)
 - `PptxLocation{kind:"pptx", regions:[{slide, part: slide|notes|comment|chart, shape, shape_name, box, rects, char_start, char_end, cells, comment}]}` — slide points, origin top-left; `rects` are the cited words on the LibreOffice render, empty = the shape's `box`; notes/comments by offsets, tables/charts by cells (ADR-0012)
 - `ImageLocation{kind:"image", regions:[{page, rects}], char_start, char_end}` — rects normalised 0..1 of the upright page rendition, origin top-left; scanned PDF pages use `PdfLocation` (ADR-0013)
-- later: `MediaLocation{start_ms, end_ms, word_ids}`.
+- `AudioLocation{kind:"audio", regions:[{start_ms, end_ms, word_start, word_end}], speaker, char_start, char_end}` — milliseconds from the start of the recording; words index the transcript rendition (end exclusive); `speaker` is "Speaker N" when several voices were found (ADR-0014). Video will reuse it with the same transcript.
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 
@@ -140,7 +141,7 @@ POST /api/documents (stream) → Storage.put_stream (sha256) → document_versio
 worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings → validate → ready
 ```
 
-- Parsing of untrusted files runs in a **child process** with CPU time and memory limits, so a hostile PDF cannot take down the worker.
+- Parsing of untrusted files runs in a **child process** with CPU time and memory limits, so a hostile PDF cannot take down the worker. Formats that run OCR or speech recognition get a larger budget (`registry.budget`). A transient failure inside the child (e.g. a speech model download) is passed out as `TransientError`, so the job is retried and the file is not blamed.
 - Progress is written to `document_versions.progress`; the client polls `GET /api/documents/{id}` every second until a terminal state.
 - Cancellation uses procrastinate `cancel_job_by_id(abort=True)`; tasks check `should_abort()` between pages.
 - Retries: exponential backoff for transient errors (LLM/embedding rate limits); no retry for deterministic failures (malformed file).

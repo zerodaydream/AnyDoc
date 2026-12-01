@@ -31,6 +31,18 @@
     "SOFFICE_PATH": "",
     "PPTX_RENDER_TIMEOUT_S": 60
   },
+  "AUDIO": {
+    "ASR_TIMEOUT_S": 7200,
+    "ASR_MEMORY_MB": 3072,
+    "ASR_THREADS": 2,
+    "ASR_LANGUAGE": "en",
+    "ASR_MODEL_DIR": "",
+    "MAX_AUDIO_MINUTES": 180,
+    "DIARIZATION_ENABLED": true,
+    "DIARIZATION_THRESHOLD": 0.6,
+    "FFMPEG_PATH": "",
+    "FFPROBE_PATH": ""
+  },
   "ENABLED_FEATURES": {
     "pdf": true,
     "text": true,
@@ -42,7 +54,8 @@
     "jsonl": true,
     "xml": true,
     "pptx": true,
-    "image": true
+    "image": true,
+    "audio": true
   },
   "LLM": {
     "LLM_PROVIDER": "gemini",

@@ -15,7 +15,7 @@ from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
 from backend.core.models import Block, Chunk, DocumentVersion
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
-from backend.extraction.registry import handler_for
+from backend.extraction.registry import budget, handler_for
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.chunker import chunk_blocks
 from backend.indexing.embeddings import get_embedder
@@ -118,6 +118,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 error_detail=None,
             )
             handler = handler_for(v.detected_format or "")
+            timeout_s, mem_mb = budget(handler)
             loop = asyncio.get_running_loop()
             reports: list[Future[None]] = []
 
@@ -130,9 +131,8 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                     handler.extract,
                     path,
                     ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars),
-                    # OCR runs ~5 s a page on CPU: formats that may OCR get the longer budget.
-                    timeout_s=s.ocr_timeout_s if getattr(handler, "uses_ocr", False) else s.parse_timeout_s,
-                    mem_mb=s.parse_memory_mb,
+                    timeout_s=timeout_s,
+                    mem_mb=mem_mb,
                     on_progress=on_progress,
                 )
             # Every progress write lands before the next stage is set, so none can overwrite it.

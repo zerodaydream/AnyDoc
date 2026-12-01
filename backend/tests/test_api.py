@@ -522,6 +522,7 @@ async def test_formats_endpoint(client: Any) -> None:
         ("xml", [".xml", ".xsd", ".xsl", ".rss", ".atom", ".gpx", ".kml", ".plist"]),
         ("pptx", [".pptx"]),
         ("image", [".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".gif", ".bmp", ".heic", ".heif"]),
+        ("audio", [".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".webm"]),
     ]
 
 
@@ -1162,3 +1163,41 @@ async def test_scanned_pdf_upload_is_ocrd_and_cited(client: Any) -> None:
     cite = next(d["citation"] for k, d in _sse(r.text) if k == "citation")
     assert cite["location"]["kind"] == "pdf" and cite["page"] == 1 and cite["location"]["regions"][0]["rects"]
     assert "ai_vision" not in cite["flags"]
+
+
+async def test_audio_upload_ingest_ask_cites_a_timed_speaker_turn(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil
+    from pathlib import Path
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    import backend.ingestion.pipeline as pipeline
+    from backend.tests.audiogen import FakeDiarizer, FakeRecogniser, energy_spans, tones
+    from backend.transcription import diarize, engine, models
+    from backend.transcription.types import SpeakerTurn
+
+    # Fake engines can't reach the sandbox child (it imports modules afresh): extract in-process here.
+    monkeypatch.setattr(pipeline, "run_sandboxed", lambda fn, *a, **kw: fn(*a))
+    monkeypatch.setattr(engine, "speech_spans", energy_spans)
+    rec = FakeRecogniser(["The kickoff is on Monday.", "The deposit is 2,500 pounds, paid by Heron Quay."])
+    monkeypatch.setattr(engine, "Parakeet", lambda: rec)
+    monkeypatch.setattr(
+        diarize, "Pyannote", lambda: FakeDiarizer([SpeakerTurn(0, 2600, 0), SpeakerTurn(3400, 6000, 1)])
+    )
+    monkeypatch.setattr(models, "ensure", lambda m, on_fetch=None: Path("/nonexistent"))
+    doc = await _ready(client, tones([(0.5, 2.5), (3.5, 5.5)], 6.0), "call.wav", "audio")
+    assert doc["page_count"] is None and doc["extent"] == "0:06, 2 speakers" and doc["renditions_url"]
+    r = await client.get(doc["file_url"])
+    assert r.headers["content-type"] == "application/octet-stream"  # the browser plays the rendition, not the upload
+    url = f"{doc['renditions_url']}/audio.m4a"
+    full = await client.get(url)
+    assert full.headers["content-type"] == "audio/mp4" and "content-encoding" not in full.headers
+    part = await client.get(url, headers={"Range": "bytes=0-15"})
+    assert part.status_code == 206 and part.content == full.content[:16]  # seeking needs ranges
+    assert (await client.get(f"{doc['renditions_url']}/transcript.json")).headers["content-encoding"] == "gzip"
+
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Who paid the deposit?"})
+    cite = next(d["citation"] for k, d in _sse(r.text) if k == "citation")
+    loc = cite["location"]
+    assert loc["kind"] == "audio" and loc["speaker"] == "Speaker 2" and cite["ref"].startswith("Speaker 2, 0:0")
+    assert loc["regions"][0]["start_ms"] >= 3400 and loc["regions"][0]["word_start"] >= 5

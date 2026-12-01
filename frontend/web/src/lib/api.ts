@@ -67,6 +67,15 @@ export type PptxLocation = { kind: 'pptx'; regions: PptxRegion[] }
 /** Rects are normalised [x0, y0, x1, y1] (0..1, origin top-left) of the page image the viewer shows. */
 export type ImageRegion = { page: number; rects: Rect[] }
 export type ImageLocation = { kind: 'image'; regions: ImageRegion[]; char_start?: number | null; char_end?: number | null }
+/** Milliseconds from the start of the recording; words index the transcript rendition (end exclusive). */
+export type AudioRegion = { start_ms: number; end_ms: number; word_start: number; word_end: number }
+export type AudioLocation = {
+  kind: 'audio'
+  regions: AudioRegion[]
+  speaker?: string | null
+  char_start?: number | null
+  char_end?: number | null
+}
 export type SourceLocation =
   | PdfLocation
   | TextLocation
@@ -77,6 +86,7 @@ export type SourceLocation =
   | XmlLocation
   | PptxLocation
   | ImageLocation
+  | AudioLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {

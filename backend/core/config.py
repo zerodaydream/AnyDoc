@@ -96,6 +96,18 @@ class Settings(BaseSettings):
     pptx_render_timeout_s: int = 60
     # Formats that may run OCR (images, scanned PDF pages, ADR-0013) get a longer sandbox budget: ~5 s per page on CPU.
     ocr_timeout_s: int = 1800
+    # Audio (ADR-0014): local speech recognition + speaker diarization, ~0.4 x real time on 2 CPU threads. The
+    # recogniser needs ~1 GB beside the decoded recording (~230 MB an hour), so audio gets its own sandbox budget.
+    asr_timeout_s: int = 7200  # MAX_AUDIO_MINUTES (180) at ~0.45 x real time is ~81 min
+    asr_memory_mb: int = 3072
+    asr_threads: int = 2
+    asr_language: str = "en"  # English only for now; stored on each transcript so more languages add a model
+    asr_model_dir: str = ""  # empty = ~/.cache/anydoc/models; models are fetched there on first use (~520 MB)
+    max_audio_minutes: int = 180
+    diarization_enabled: bool = True
+    diarization_threshold: float = 0.6  # voice distance below which two stretches are the same speaker
+    ffmpeg_path: str = ""  # empty = find on PATH
+    ffprobe_path: str = ""
     worker_concurrency: int = 2
     enabled_features: dict[str, bool] = {}
 

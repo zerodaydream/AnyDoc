@@ -5,7 +5,7 @@ const TextViewer = lazy(() => import('../text/TextViewer'))
 const JsonViewer = lazy(() => import('../json/JsonViewer'))
 
 // Formats whose viewer reads files made during processing (renditions): they show a preparing state until ready.
-export const usesRenditions = new Set(['xlsx', 'pptx', 'image'])
+export const usesRenditions = new Set(['xlsx', 'pptx', 'image', 'audio'])
 
 // Keyed by the backend's validated `format`, never the file extension. New format = one line here.
 export const adapters: Partial<Record<string, ViewerAdapter>> = {
@@ -20,4 +20,5 @@ export const adapters: Partial<Record<string, ViewerAdapter>> = {
   xml: lazy(() => import('../xml/XmlViewer')),
   pptx: lazy(() => import('../pptx/PptxViewer')),
   image: lazy(() => import('../image/ImageViewer')),
+  audio: lazy(() => import('../audio/AudioViewer')),
 }

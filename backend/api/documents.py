@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -213,6 +214,10 @@ async def get_file(
     )
 
 
+# Rendition extension -> (media type, served with Range). Anything else is gzipped JSON.
+_RENDITION_TYPES = {".pdf": ("application/pdf", True), ".webp": ("image/webp", False), ".m4a": ("audio/mp4", True)}
+
+
 @router.get("/{document_id}/renditions/{name}")
 async def get_rendition(
     document_id: uuid.UUID,
@@ -222,20 +227,20 @@ async def get_rendition(
     db: AsyncSession = Depends(session_dep),
 ) -> StreamingResponse:
     """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, a WebP page
-    image, or a PDF (rendered slides) served with Range like the original."""
+    image, a PDF (rendered slides) or an M4A (audio playback); PDF and M4A are served with Range like the original."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
-    pdf, webp = name.endswith(".pdf"), name.endswith(".webp")
-    r = await get_storage().open_range(key, request.headers.get("range") if pdf else None)
+    media_type, ranged = _RENDITION_TYPES.get(Path(name).suffix, ("application/json", False))
+    r = await get_storage().open_range(key, request.headers.get("range") if ranged else None)
     return StreamingResponse(
         r.body,
         status_code=r.status,
-        media_type="application/pdf" if pdf else "image/webp" if webp else "application/json",
+        media_type=media_type,
         headers={
             **r.headers,
-            **({} if pdf or webp else {"Content-Encoding": "gzip"}),
+            **({"Content-Encoding": "gzip"} if media_type == "application/json" else {}),
             "Cache-Control": "private, max-age=31536000, immutable",
             "X-Content-Type-Options": "nosniff",
         },

@@ -151,6 +151,23 @@ class ImageLocation(BaseModel):
     char_end: int | None = None
 
 
+class AudioRegion(BaseModel):
+    # Milliseconds from the start of the recording; words are indices into the transcript (end exclusive), the
+    # viewer's transcript rendition numbers them the same way.
+    start_ms: int
+    end_ms: int
+    word_start: int
+    word_end: int
+
+
+class AudioLocation(BaseModel):
+    kind: Literal["audio"] = "audio"
+    regions: list[AudioRegion]
+    speaker: str | None = None  # "Speaker 2" when the recording has several voices
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
     PdfLocation
@@ -161,7 +178,8 @@ SourceLocation = Annotated[
     | JsonLocation
     | XmlLocation
     | PptxLocation
-    | ImageLocation,
+    | ImageLocation
+    | AudioLocation,
     Field(discriminator="kind"),
 ]
 

@@ -658,3 +658,83 @@ its wheels are GPLv2 because they bundle the x265 encoder. Pillow 13.0.0 (MIT-CM
 **Not verified:** real scans and phone photos (owner samples), handwriting accuracy of the vision model, the
 vision model ID's image support on the live API (no call made in this session), 500-page scanned PDFs (time ≈ 5 s ×
 pages; `OCR_TIMEOUT_S` 1800), Linux container memory under `RLIMIT_AS` with onnxruntime.
+
+## D20. Audio: local speech recognition + speaker diarization (M11) — added 2026-12-01
+
+**Problem.** Brief §8A: the most accurate local transcription in a small footprint, with word timings, per-word
+confidence and (owner, 2026-12-01) speaker labels, on an 8 GB M2. English only.
+
+**Runtime.** sherpa-onnx 2.0.3 (Apache-2.0, from its PyPI metadata; wheel ~40 MB with its own onnxruntime, imports
+alongside onnxruntime 1.32 in the same process). It runs all three candidate recognisers, Silero VAD and a
+pyannote + speaker-embedding diarization pipeline, with no PyTorch. Not chosen: faster-whisper + WhisperX (PyTorch
+for alignment and pyannote: too heavy for 8 GB beside the embedder); onnx-asr (recogniser only); PyAV for decoding
+(its macOS wheel bundles libx264/libx265 and is configured `--enable-libx264` — GPL; same reason as pillow-heif in
+D19). Decoding uses the ffmpeg program as a subprocess instead.
+
+**Spike (scratchpad, timeboxed).** Owner-approved downloads (2026-12-01). Test audio, all with exact references:
+- *clean*: 73 LibriSpeech dev-clean utterances (HF `hf-internal-testing/librispeech_asr_dummy`, CC-BY-4.0), 8 min,
+  concatenated with known onsets;
+- *noisy*: the same with pink noise at 5 dB SNR;
+- *accented*: macOS `say` voices Aman (en-IN) and Karen (en-AU), 2.9 min;
+- *meeting*: 5 speakers (4 `say` voices + the LibriSpeech speaker), 86 turns with 0.15–0.6 s gaps, 7 min;
+- *long*: the same construction, 110 min, 15 dB noise.
+Onsets are sample-exact for TTS clips; LibriSpeech clips were trimmed at an amplitude threshold, so their onsets
+include breaths (onset errors there are an upper bound). WER uses lower-case, punctuation stripped, no number
+normalisation (digits vs spelled numbers count as errors for every engine alike).
+
+| Engine (int8, 2 threads, batch 1) | clean WER | noisy WER | meeting WER | word times | RTF | peak RSS |
+|---|---|---|---|---|---|---|
+| **Parakeet TDT 0.6B v2** | **3.83%** | **23.4%** | **8.5%** | yes, per token | 0.12 | 0.9 GB |
+| Moonshine base (2026-02 quantized) | 11.4% | 56.6% | 12.2% | none returned | 0.03–0.07 | 0.5 GB |
+| Whisper distil-small.en | 8.4% | 42.4% | 10.6% | none returned | 0.31–0.49 | 0.7–0.9 GB |
+
+- The accented set gave ~27–30% for every engine; inspection showed several `say -v Aman` clips are garbled TTS
+  plus digit/word mismatches, so it is not used to rank. Real accented speech is still untested.
+- Parakeet word onsets: TTS sets (exact references) median 26 ms, p95 68 ms; LibriSpeech (breath-inclusive
+  references) signed median +20 ms, p5 −140 / p95 +340 ms. Frames are 80 ms. **No separate aligner needed.**
+- Batch of 8 streams: same WER, RSS 1.6 GB and slower per second of audio on this machine; batch 1 chosen. 4 threads
+  were slower than 2 here (RTF 0.18 vs 0.12).
+- Word confidence = exp(mean token log-probability). Marking words below 0.7: clean flags 1.6% of words, noisy 5.6%
+  of which 59% are wrong (recall of errors 36%). Below 0.8 flags more (9.6%) at 54% precision. 0.7 chosen.
+- Whisper in sherpa-onnx warned that decoding stopped at its token limit on some short segments (possible truncation).
+
+**Diarization** (pyannote segmentation 3.0 int8 + embedding, sherpa-onnx fast clustering), meeting set:
+
+| Embedding · threshold | voices found (of 5) | utterances to the right speaker | DER (no collar) |
+|---|---|---|---|
+| CAM++ en VoxCeleb · 0.5 | 7 | 89.5% | 20.4% |
+| **CAM++ en VoxCeleb · 0.6** | **5** | **96.5%** | **10.5%** |
+| CAM++ · 0.7 | 4 | 82.6% | 20.8% |
+| TitaNet small · 0.5 / 0.7 | 7 / 4 | 88.4% / 82.6% | 21.1% / 20.8% |
+
+DER's miss/false-alarm part (~8%) is mostly reference boundaries (clip padding, `min_duration_off`). CAM++ chosen:
+same accuracy as TitaNet, smaller (28 MB).
+
+**Long recordings broke the clustering.** The 110-minute set at threshold 0.6: **28 voices found for 5, 69.4% of
+utterances right, DER 42.2%**; a 30-minute slice: 14 voices, 84.3%. Diagnosis (cluster → reference speaker, cosine of
+cluster mean embeddings): one voice split into up to 6 clusters that are 0.81–0.98 alike; the only distinct pair
+above 0.7 was two Apple TTS female voices (0.75). **Fix (`diarize.merge_voices`):** own CAM++ embedding per turn
+(≥ 1 s, first 10 s), cluster means from turns ≥ 1.5 s, agglomerative merge while cosine ≥ 0.8, clusters under 3% of
+the speech folded into the nearest voice, then every embeddable turn re-assigned to its nearest voice.
+
+| Set | before (voices · utterances right) | merge 0.5 / 0.6 / 0.7 | **merge 0.8 + re-assign** |
+|---|---|---|---|
+| meeting 7 min | 5 · 96.5% | 4 · 82.6% / 4 · 82.6% / 5 · 96.5% | **5 · 97.7%** |
+| long, first 30 min | 14 · 84.3% | – / 4 · 83.8% / 4 · 83.8% | **5 · 96.4%** (0.85 same) |
+| long, 110 min | 28 · 69.4% | – | **5 · 95.8%** |
+
+Merging costs ~0.015 × real time. Diarization itself 0.21 × real time on 2 threads with nothing else running.
+
+**Full extractor through the sandbox** (real models, the meeting as a 96 kbit/s MP3, idle machine): 418 s of audio in
+91 s including model loading (**0.22 × real time**), peak RSS 1.15 GB, 5 voices, **98.3% of words to the right
+speaker**, 24 of 1,100 words below 0.7 confidence. Before the merge step the same run found 6 voices (97.8%).
+
+**Licences (read from the downloaded files / model cards):** Parakeet TDT 0.6B v2 CC-BY-4.0 (attribution required;
+README); pyannote segmentation 3.0 MIT (LICENSE in the archive); CAM++ en VoxCeleb Apache-2.0 (ModelScope
+`iic/speech_campplus_sv_en_voxceleb_16k`); Silero VAD MIT (GitHub licence API); Moonshine English MIT (not used).
+
+**Not verified:** real recordings (owner samples pending), real accented and overlapping speech, phone-quality
+audio, a 60+ minute recording through the full app (the spike measured diarization on 110 min; recognition time is
+per stretch and scales linearly), Linux container memory under `RLIMIT_AS`, Docker image build with ffmpeg. The merge
+threshold was tuned on synthetic voices; real voices are usually further apart, but the owner's recordings should
+confirm it.

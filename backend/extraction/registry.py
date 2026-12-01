@@ -14,6 +14,8 @@ from pydantic import BaseModel
 from backend.core.config import get_settings
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
+from backend.extraction.formats.audio.handler import AudioHandler
+from backend.extraction.formats.audio.locate import label_audio, locate_audio
 from backend.extraction.formats.csv.handler import CsvHandler
 from backend.extraction.formats.csv.locate import label_csv, locate_csv
 from backend.extraction.formats.csv.query import CSV_QUERIES
@@ -90,6 +92,7 @@ HANDLERS: tuple[FormatHandler, ...] = (
     XmlHandler(),
     PptxHandler(),
     ImageHandler(),
+    AudioHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
     "csv": CSV_QUERIES,
@@ -135,6 +138,16 @@ def detect(filename: str, head: bytes) -> FormatHandler:
     raise InvalidFile("unsupported_format", f"{ext or 'This file type'} is not supported yet. Upload {supported()}.")
 
 
+def budget(h: FormatHandler) -> tuple[int, int]:
+    """Sandbox (timeout s, memory MB) for reading a file of this format: OCR and speech recognition need more."""
+    s = get_settings()
+    if getattr(h, "uses_asr", False):
+        return s.asr_timeout_s, max(s.parse_memory_mb, s.asr_memory_mb)
+    if getattr(h, "uses_ocr", False):  # OCR runs ~5 s a page on CPU
+        return s.ocr_timeout_s, s.parse_memory_mb
+    return s.parse_timeout_s, s.parse_memory_mb
+
+
 def handler_for(name: str) -> FormatHandler:
     return next(h for h in HANDLERS if h.name == name)
 
@@ -155,6 +168,7 @@ _LOCATORS: dict[str, Locator] = {
     "xml": locate_xml,
     "pptx": locate_pptx,
     "image": locate_image,
+    "audio": locate_audio,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -166,6 +180,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "xml": label_xml,
     "pptx": label_pptx,
     "image": label_image,
+    "audio": label_audio,
 }
 
 

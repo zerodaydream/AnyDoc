@@ -8,7 +8,7 @@ from collections.abc import Callable
 from multiprocessing.connection import Connection
 from typing import Any
 
-from backend.core.errors import InvalidFile
+from backend.core.errors import InvalidFile, TransientError
 from backend.extraction import progress
 
 _ctx = mp.get_context("spawn")
@@ -24,6 +24,8 @@ def _child(conn: Connection, mem_mb: int, fn: Callable[..., Any], args: tuple[An
         conn.send(("ok", fn(*args)))
     except InvalidFile as e:
         conn.send(("invalid", (e.code, e.message)))
+    except TransientError as e:  # infrastructure (e.g. a model download), not the file: the job is retried
+        conn.send(("transient", str(e)))
     except MemoryError:
         conn.send(("invalid", ("too_complex", "This file needs more memory to read than allowed.")))
     except Exception as e:  # noqa: BLE001 - any parser crash on untrusted input is a file problem
@@ -65,4 +67,6 @@ def run_sandboxed(
         proc.join(5)
     if kind == "invalid":
         raise InvalidFile(*payload)
+    if kind == "transient":
+        raise TransientError(payload)
     return payload

@@ -3,7 +3,7 @@
  * format's content, and the extension on the format's colour. Page colours follow the theme (--icon-page/--icon-line).
  */
 
-type Glyph = 'lines' | 'heading' | 'grid' | 'braces' | 'tag' | 'slide' | 'picture'
+type Glyph = 'lines' | 'heading' | 'grid' | 'braces' | 'tag' | 'slide' | 'picture' | 'wave'
 type Style = { label: string; color: string; glyph: Glyph }
 
 // Keyed by the backend's validated format; badge colours sit beside the clay accent in both themes.
@@ -19,16 +19,19 @@ const STYLES: Record<string, Style> = {
   xml: { label: 'XML', color: '#7A4FB5', glyph: 'tag' },
   pptx: { label: 'PPT', color: '#CC5A22', glyph: 'slide' },
   image: { label: 'IMG', color: '#1D7F86', glyph: 'picture' },
+  audio: { label: 'AUD', color: '#B0436E', glyph: 'wave' },
 }
-// Images show their own kind on the badge (JPG, PNG, HEIC...).
+// Images and recordings show their own kind on the badge (JPG, PNG, HEIC, MP3...).
 const IMAGE_LABELS: Record<string, string> = {
   png: 'PNG', jpg: 'JPG', jpeg: 'JPG', webp: 'WEBP', tif: 'TIFF', tiff: 'TIFF', gif: 'GIF', bmp: 'BMP', heic: 'HEIC', heif: 'HEIF',
 }
+const AUDIO_LABELS: Record<string, string> = { mp3: 'MP3', wav: 'WAV', m4a: 'M4A', flac: 'FLAC', ogg: 'OGG', opus: 'OPUS', webm: 'WEBM' }
 
 const EXTENSIONS: Record<string, string> = {
   pdf: 'pdf', txt: 'text', md: 'markdown', markdown: 'markdown', docx: 'docx', csv: 'csv', tsv: 'csv', xlsx: 'xlsx',
   json: 'json', jsonc: 'json', jsonl: 'jsonl', ndjson: 'jsonl', xml: 'xml', pptx: 'pptx',
   ...Object.fromEntries(Object.keys(IMAGE_LABELS).map((e) => [e, 'image'])),
+  ...Object.fromEntries(Object.keys(AUDIO_LABELS).map((e) => [e, 'audio'])),
 }
 
 /** The icon style for a validated format, else a file name's extension, else a plain "FILE". */
@@ -36,6 +39,7 @@ function fileStyle(format?: string | null, filename?: string | null): Style {
   const ext = filename?.split('.').pop()?.toLowerCase() ?? ''
   const style = STYLES[format ?? ''] ?? STYLES[EXTENSIONS[ext] ?? '']
   if (style?.glyph === 'picture' && IMAGE_LABELS[ext]) return { ...style, label: IMAGE_LABELS[ext] }
+  if (style?.glyph === 'wave' && AUDIO_LABELS[ext]) return { ...style, label: AUDIO_LABELS[ext] }
   if (style) return style
   return { label: ext && ext.length <= 4 ? ext.toUpperCase() : 'FILE', color: '#6F6D66', glyph: 'lines' }
 }
@@ -55,6 +59,8 @@ function Content({ glyph }: { glyph: Glyph }) {
       return <path d="M13 12.5 9.5 16l3.5 3.5M19 12.5l3.5 3.5-3.5 3.5M17 11.5l-2 9" {...STROKE} strokeWidth={1.5} strokeLinejoin="round" />
     case 'picture':
       return <path d="M9 12h14v8.5H9zM9.5 20l4.5-4.5 3 3 2-2 3.5 3.5M19.6 14.6h.01" {...STROKE} strokeWidth={1.4} strokeLinejoin="round" />
+    case 'wave':
+      return <path d="M9 16.25v.01M12 14v4.5M15 11.5v9.5M18 13.25v6M21 15v2.5M23.5 16.25v.01" {...STROKE} strokeWidth={1.75} />
     case 'slide':
       return <path d="M9 12h14v8.5H9zM12.5 15h7M12.5 17.5h4.5" {...STROKE} strokeWidth={1.4} strokeLinejoin="round" />
     default:

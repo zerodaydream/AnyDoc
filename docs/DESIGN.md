@@ -195,6 +195,24 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   it fades in only if loading takes over 250 ms. Static under reduced motion; "No preview for this file" if
   processing failed. Owner report 2026-11-30: it used to say "no viewer files" during processing.
 
+## Audio viewer (M11, recordings)
+- Player on top (`--bg`, hairline below): a round clay play button, back/forward 10 s, `0:42 / 12:05` in tabular
+  figures, a speed button cycling 0.75–2×, and a waveform from the recording's loudness: muted bars, the played part in
+  clay. Click or drag the waveform to seek; arrow keys step 5 s; space plays and pauses.
+- Transcript below in the serif reading voice (17/30 px, max 70 ch). Each paragraph has a header with the speaker
+  (a coloured dot + "Speaker 2", only when several voices were found) and its start time, which plays from there.
+  Speaker dots use `--spk-0…5` (blue, green, violet, ochre, teal, rose; darker in light theme), never the clay accent.
+- The word being spoken gets a soft clay wash that follows playback and keeps itself in view, except for 3 s after
+  the reader scrolls. Clicking any word plays from it (selecting text to copy does not seek).
+- Low-confidence words (recogniser confidence < 0.7): dotted warn underline, "Low confidence (40%): the recogniser may
+  have misheard this" on hover. A transcript is never presented as verbatim truth.
+- Evidence: cited words get the shared wash with a clay underline, the margin pin numeral and a small "▶ Play" chip
+  that plays just the cited stretch and stops; the same stretch is a clay band on the waveform. Low-confidence
+  citations use `--warn`. A citation seeks the player to its start but never interrupts what is playing.
+- File icon: rose badge with a waveform glyph; the badge shows the recording's kind (MP3, WAV, M4A…).
+- While processing: the shared preparing sheet, "Preparing your transcript", with the live stage ("Telling the voices
+  apart", "Transcribing: 12:00 of 61:00").
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.
