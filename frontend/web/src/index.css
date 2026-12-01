@@ -205,6 +205,56 @@ body {
   }
 }
 
+/* Home headline: the format word rolls letter by letter through a clipped slot (features/home/FormatWord.tsx). */
+.ad-fw {
+  position: relative;
+  display: inline-grid;
+  vertical-align: bottom;
+  clip-path: inset(0 -0.5em); /* clip above and below only, so letters roll in from out of sight */
+  transition: width 520ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ad-fw-word {
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: pre;
+}
+.ad-fw-sizer {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+.ad-fw-ch {
+  display: inline-block;
+}
+/* In and out share timing, so each new letter follows the old one up like a ticker and the two never overlap. */
+.ad-fw-in .ad-fw-ch,
+.ad-fw-out .ad-fw-ch {
+  animation: ad-fw-in 640ms cubic-bezier(0.76, 0, 0.24, 1) both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+.ad-fw-out .ad-fw-ch {
+  animation-name: ad-fw-out;
+}
+@keyframes ad-fw-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ad-fw-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-fw {
+    transition: none;
+  }
+  .ad-fw-in .ad-fw-ch,
+  .ad-fw-out .ad-fw-ch {
+    animation: none;
+  }
+}
+
 /* Dialogs: a short rise and fade, nothing bouncy. */
 .ad-dialog {
   animation: ad-dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
