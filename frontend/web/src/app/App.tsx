@@ -110,15 +110,20 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
   }, [sessions.isSuccess, session, openSession])
 
   if (!session || !doc.data) return null
+  // Both panes enter softly on open: the conversation first, the document a beat later (.ad-enter in index.css).
   const chat = (
-    <div className="flex h-full flex-col">
+    <div className="ad-enter flex h-full flex-col">
       {wide && <ChatHeader session={session} indent={!sidebarOpen} />}
       <div className="min-h-0 flex-1">
         {doc.data.status === 'ready' ? <ChatPanel key={session.id} session={session} doc={doc.data} /> : <ProcessingState doc={doc.data} />}
       </div>
     </div>
   )
-  const viewer = <DocumentViewer key={doc.data.id} doc={doc.data} />
+  const viewer = (
+    <div className="ad-enter ad-enter-late h-full">
+      <DocumentViewer key={doc.data.id} doc={doc.data} />
+    </div>
+  )
 
   if (!wide) {
     return (
