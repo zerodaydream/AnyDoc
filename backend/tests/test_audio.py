@@ -63,6 +63,12 @@ def test_tokens_become_words_with_times_and_confidence() -> None:
     assert words[0].conf == pytest.approx(0.905, abs=1e-3) and words[1].conf == pytest.approx(0.368, abs=1e-3)
 
 
+def test_speech_stretches_get_context_without_overlapping() -> None:
+    sr = 16_000
+    spans = [(sr, 2 * sr), (2 * sr + 1600, 3 * sr), (int(9.95 * sr), 10 * sr)]  # 0.1 s gap, then near the end
+    assert engine.pad(spans, 10 * sr) == [(12_800, 32_800), (32_800, 51_200), (156_000, 160_000)]
+
+
 def test_word_never_ends_after_the_next_starts() -> None:
     words = engine.tokens_to_words([" a", " b"], [0.0, 0.1], [0.5, 0.1], [0.0, 0.0], 0)
     assert words[0].end == 100

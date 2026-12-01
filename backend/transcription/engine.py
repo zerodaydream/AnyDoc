@@ -18,6 +18,9 @@ from backend.transcription.types import Word
 
 MAX_SPEECH_S = 30.0  # longest stretch handed to the recogniser at once
 _VAD_WINDOW = 512  # samples per VAD step (Silero at 16 kHz)
+# The VAD opens a stretch a little late, clipping a word's first sound: owner call "Parker" read as "Harker" (P at
+# 53%); with 100-500 ms of context it read "Parker" at 99%. Each stretch gets this much either side.
+PAD_MS = 200
 ENGINE = "parakeet-tdt-0.6b-v2-int8 (sherpa-onnx)"
 
 Progress = Callable[[float], None]
@@ -63,7 +66,19 @@ def speech_spans(audio: Audio) -> list[Span]:
         drain()
     vad.flush()
     drain()
-    return spans
+    return pad(spans, len(audio))
+
+
+def pad(spans: list[Span], n: int) -> list[Span]:
+    """Widen each stretch by PAD_MS, never past the middle of the gap to its neighbour (no word decoded twice) nor
+    outside the recording's `n` samples."""
+    p = PAD_MS * SR // 1000
+    out: list[Span] = []
+    for i, (s, e) in enumerate(spans):
+        lo = (spans[i - 1][1] + s) // 2 if i else 0
+        hi = (e + spans[i + 1][0]) // 2 if i + 1 < len(spans) else n
+        out.append((max(lo, s - p), min(hi, e + p)))
+    return out
 
 
 class Parakeet:

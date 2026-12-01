@@ -68,7 +68,9 @@ Read this first every session. Update it last.
   extension (`document_filename`). A 2-minute two-person call got 3 speakers: one 3.5 s turn (4.3% of speech, 0.65 like speaker 0)
   formed its own cluster, and a one-turn centroid always claims its turn back. `merge_voices` now folds a voice with
   one turn under 10 s (`MIN_TURNS`, `LONE_TURN_MS`): 2 speakers. Spike meeting / 110-min not re-run. Follow-playback scroll now glides (`scrollBy` smooth; instant
-  with reduced motion).
+  with reduced motion). "Parker" read as "Harker": the VAD clipped the word's first sound; stretches now get
+  200 ms context either side (`engine.pad`, capped at the gap's middle). Owner call re-run: Parker, "Call is now…",
+  spelled name G-O-H-N-S-O-N right; numbers now spoken digits ("One nine four oh six"), one "Oh," dropped.
 
 ### M11 known limitations
 - Tested on spike audio only (LibriSpeech + TTS); real recordings, accents, phone audio and overlapping speech need
