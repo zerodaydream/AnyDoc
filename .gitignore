@@ -25,3 +25,7 @@ skills-lock.json
 scripts/*.sh
 *.map
 *.js
+
+# graphify knowledge graph (rebuilt locally)
+graphify-out/
+.claude/settings.local.json

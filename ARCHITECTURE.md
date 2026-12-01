@@ -69,7 +69,7 @@ All are `typing.Protocol`s with a local implementation now and a production one 
 | `LLMProvider` | `GeminiProvider`, `FakeProvider` for tests/offline | same | `generate`, `stream`, `generate_structured`, `embed`, `count_tokens` |
 | `FormatHandler` | one per format (PDF, TXT, Markdown, DOCX) | — | `sniff(head)`, `extract(path, limits) -> ExtractResult`, `extent(...)`; plus `name`, `label`, `extensions`, `media_type`. Each location kind also registers a locator (quote span → location) and a label (`"lines 12–14"`) |
 | `Tracer` | LangSmith wrapper, no-op fallback | + OpenTelemetry | `@traced(name, kind)`, `trace_metadata(**kv)` |
-| `Embedder` | `SentenceTransformerEmbedder` (harrier-oss-v1-270m, MPS/CPU) | same, or `GeminiEmbedder` | `embed_documents`, `embed_query`, `dim`, `model_id` |
+| `Embedder` | `LocalEmbedder` (harrier-oss-v1-270m, MPS/CPU) | same, or `GeminiEmbedder` (not built) | `embed_documents`, `embed_query`, `dim`, `model_id` |
 
 Uploads stream to a private temp file (hashed and size-checked as they go), then go to Drive by resumable upload in 8 MiB chunks; the API never buffers a whole file. Viewer reads stream from Drive and pass HTTP `Range` through (pdf.js range requests), so large PDFs load progressively.
 
@@ -186,11 +186,11 @@ Prompt-injection defence: document text is wrapped in delimited, labelled `<docu
 
 ## 9. Frontend
 
-- Two panels via `react-resizable-panels`: chat left, viewer right; sizes persisted (`autoSaveId`); collapse either; keyboard-resizable separator; stacked tabs on mobile.
-- `ViewerContract` (TS): `load(source)`, `render(container)`, `navigateTo(location)`, `highlight(locations[])`, `clearHighlights()`, `zoom`, `search(query)`, `state: loading|ready|error`.
-- `ViewerRegistry` maps the backend's **validated** `detected_format` to an adapter. Chat and citation code depend only on the contract.
+- Two panels via `react-resizable-panels`: chat left, viewer right; sizes persisted (`useDefaultLayout`); collapse either; keyboard-resizable separator; stacked tabs on mobile.
+- `ViewerHandle` (TS, `viewers/core/contract.ts`): `navigateTo(location)`, `highlight(highlights[])`, `clearHighlights()`, `search(query)`, `zoom`, `goToPage`, optional `setMode`; adapters report `ViewerState` (`loading|ready|error`) via `onState`.
+- `adapters` (`viewers/core/registry.ts`) maps the backend's **validated** `detected_format` to an adapter. Chat and citation code depend only on the contract.
 - PDF adapter: `pdfjs-dist` directly (not a wrapper) for control over virtualised pages, text layer and a custom highlight overlay; range loading; thumbnails; find; fit-width/fit-page/zoom.
-- State: Zustand for UI (panel layout, active citation, theme); TanStack Query for server state; SSE handled in a small `useAnswerStream` hook.
+- State: Zustand for UI (panel layout, active citation, theme); TanStack Query for server state; SSE via `postSse` (`lib/sse.ts`) folded by `answerReducer`.
 - Design system: `docs/DESIGN.md` (dark Claude-style default + light theme).
 
 ## 10. Observability
