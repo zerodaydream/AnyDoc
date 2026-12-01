@@ -214,7 +214,13 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
                 <UserBubble key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
               )
             ) : (
-              <AssistantMessage key={m.id} id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
+              <Fragment key={m.id}>
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
+                {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
+                {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
+                  <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
+                )}
+              </Fragment>
             ),
           )}
           {showLive && live && !questionSaved && <UserBubble text={live.question} ref={lastQuestion} />}

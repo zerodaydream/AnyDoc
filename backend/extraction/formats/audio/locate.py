@@ -9,10 +9,13 @@ def locate_audio(
     content: str, page: int | None, format_metadata: dict[str, Any], start: int, end: int
 ) -> AudioLocation:
     spans = format_metadata["words"]
-    hit = [i for i, (cs, ce, _, _) in enumerate(spans) if ce > start and cs < end] or [0]  # a quote of the label only
+    hit = [i for i, sp in enumerate(spans) if sp[1] > start and sp[0] < end] or [0]  # a quote of the label only
     first, last = spans[hit[0]], spans[hit[-1]]
-    base = format_metadata["first"]
-    region = AudioRegion(start_ms=first[2], end_ms=last[3], word_start=base + hit[0], word_end=base + hit[-1] + 1)
+    if len(first) > 4:  # [.., word_start, word_end]: recogniser word indices, kept through corrections
+        w0, w1 = first[4], last[5]
+    else:  # blocks written before corrections: one span per word, numbered from the paragraph's first
+        w0, w1 = format_metadata["first"] + hit[0], format_metadata["first"] + hit[-1] + 1
+    region = AudioRegion(start_ms=first[2], end_ms=last[3], word_start=w0, word_end=w1)
     return AudioLocation(regions=[region], speaker=format_metadata.get("speaker"), char_start=start, char_end=end)
 
 

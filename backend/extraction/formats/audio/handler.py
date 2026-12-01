@@ -3,7 +3,8 @@
 from pathlib import Path
 from typing import Any
 
-from backend.document_ir.models import ExtractLimits, ExtractResult
+from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
+from backend.extraction.formats.audio.corrections import correct
 from backend.extraction.formats.audio.extractor import extract_audio
 from backend.extraction.formats.audio.locate import clock
 
@@ -15,6 +16,7 @@ class AudioHandler:
     # The viewer plays the AAC rendition; the original is offered as a download, never played from the upload.
     media_type: str = "application/octet-stream"
     uses_asr: bool = True
+    correctable: str = "transcript.json"  # the rendition owner corrections apply to (backend/corrections)
 
     def sniff(self, head: bytes) -> bool:
         return (
@@ -26,6 +28,11 @@ class AudioHandler:
 
     def extract(self, path: Path, limits: ExtractLimits) -> ExtractResult:
         return extract_audio(path, limits)
+
+    def correct(
+        self, source: bytes, edits: list[dict[str, Any]], names: dict[int, str]
+    ) -> tuple[list[dict[str, Any]], list[IRBlock]]:
+        return correct(source, edits, names)
 
     def extent(self, page_count: int | None, meta: dict[str, Any]) -> str | None:
         ms = meta.get("duration_ms")

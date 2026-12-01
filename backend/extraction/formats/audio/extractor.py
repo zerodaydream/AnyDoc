@@ -65,7 +65,7 @@ def extract_audio(path: Path, limits: ExtractLimits) -> ExtractResult:
     speakers = diarize.assign(words, turns)
     t = Transcript(words=words, duration=duration, speakers=speakers, language=s.asr_language)
     paras = paragraphs(words)
-    blocks = paragraph_blocks(t, paras, "aud", _location)
+    blocks = paragraph_blocks(t, paras, "aud", audio_location)
     if sum(len(b.content) for b in blocks) > limits.max_chars:
         raise InvalidFile("too_much_text", "This recording holds more speech than allowed.")
 
@@ -96,7 +96,7 @@ def extract_audio(path: Path, limits: ExtractLimits) -> ExtractResult:
     )
 
 
-def _location(start: int, end: int, first: int, last: int) -> AudioLocation:
+def audio_location(start: int, end: int, first: int, last: int) -> AudioLocation:
     return AudioLocation(regions=[AudioRegion(start_ms=start, end_ms=end, word_start=first, word_end=last)])
 
 

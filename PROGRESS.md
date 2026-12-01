@@ -32,6 +32,22 @@ Read this first every session. Update it last.
   owner's request; real recordings not tried yet.** Owner decisions (2026-12-01): speaker labels in M11;
   `.mp3 .wav .m4a .flac .ogg .opus .webm`; evals skipped; "implement it elegantly".
 
+## Transcript corrections (2026-12-01, ADR-0015, owner request after M11)
+- Owner: let the user fix misheard words "elegantly". v1: word/phrase edits, find-and-replace, speaker names,
+  visible marks with Restore and Undo all. Not in v1: moving a turn to another speaker, recogniser hotwords.
+- Backend: `corrections` table (migration 0007), `backend/corrections/service.py` (revision check, merge, one-
+  transaction swap of blocks + chunks reusing unchanged embeddings, audit counts only), `GET/POST
+  /api/documents/{id}/corrections`, `DocumentOut.correctable/corrected_at`. Audio `formats/audio/corrections.py`
+  rebuilds blocks keeping recogniser word indices (spans now `[.., word_start, word_end]`; `locate_audio` reads old
+  4-element spans too). `indexing/store.py` shared with ingestion.
+- Frontend: viewer modes Listen / Correct; `overlay()` lays corrections over transcript.json (units ↔ recogniser
+  words); inline word editor, selection editing, speaker names, CorrectBar (replace all, undo all), stale reload;
+  corrected words sit on a clay tint with a hover arrow callout "edited · was “…”" (owner rejected underline, dot); chat marks answers older than `corrected_at`.
+- Tests: backend 592 passed (9 in test_corrections.py); frontend 240. ruff, mypy strict, `tsc -b`, eslint clean.
+  Note: earlier "tsc clean" claims this session used `tsc -p .`, which checks nothing here; `tsc -b` is the check.
+- Not done: browser pass of the final marker; keyboard-only correcting of a word (find-and-replace and speaker
+  names are keyboard-reachable; clicking words is mouse/touch).
+
 ## M11 — Audio (2026-12-01, ADR-0014, evidence D20)
 - Spike (scratchpad, owner-approved ~1.3 GB downloads + LibriSpeech dummy clips + macOS `say` clips): sherpa-onnx as
   the one runtime. Parakeet TDT 0.6B v2 int8 beat Moonshine base and Whisper distil-small.en on every set (clean WER

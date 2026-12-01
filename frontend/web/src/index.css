@@ -2085,7 +2085,156 @@ button.ad-jt-chev:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
+/* Correct mode: a quiet bar under the player, words take a text cursor, corrected words a clay dot (their
+   recogniser text on hover), the word being fixed an inline field in the reading voice. */
+.ad-aud-correct {
+  flex-shrink: 0;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ad-aud-field {
+  height: 30px;
+  width: 11rem;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 13px/1 var(--font-sans);
+  color: var(--text);
+  outline: none;
+}
+.ad-aud-field:focus {
+  border-color: var(--accent);
+}
+.ad-aud-action {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 500 13px/1 var(--font-sans);
+  color: var(--text);
+}
+.ad-aud-action:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ad-aud-action:disabled {
+  opacity: 0.45;
+}
+.ad-aud-action.is-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ad-aud-text.is-correcting [data-w] {
+  cursor: text;
+}
+/* A corrected word (or phrase) sits on a soft clay tint; hovering it draws a hand-drawn clay arrow up to
+   "edited · was “…”" above the word (owner sketch). The callout is pseudo-elements, so it is never part of the
+   word's text (copying, search). */
+.ad-aud-edited {
+  position: relative;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ad-aud-edited::before,
+.ad-aud-edited::after {
+  position: absolute;
+  bottom: 100%;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.ad-aud-edited::after {
+  content: '';
+  left: 30%;
+  width: 22px;
+  height: 24px;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 23C2 13 4 6 17 5'/%3E%3Cpath d='M13 1.5 17.5 5 13.5 8.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 23C2 13 4 6 17 5'/%3E%3Cpath d='M13 1.5 17.5 5 13.5 8.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.ad-aud-edited::before {
+  content: 'edited · was “' attr(data-was) '”';
+  left: calc(30% + 24px);
+  margin-bottom: 11px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  font: italic 500 12px/18px var(--font-sans);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.ad-aud-edited[data-was='']::before {
+  content: 'edited';
+}
+.ad-aud-edited:hover::before,
+.ad-aud-edited:hover::after {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-aud-edited::before,
+  .ad-aud-edited::after {
+    transition: none;
+    transform: none;
+  }
+}
+.ad-aud-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ad-aud-editor input,
+.ad-aud-name {
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ad-aud-name {
+  width: 12rem;
+  font: 600 13px/20px var(--font-sans);
+}
+.ad-aud-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font: 500 12px/1 var(--font-sans);
+  color: var(--text-muted);
+}
+.ad-aud-restore:hover {
+  color: var(--text);
+}
+.ad-aud-speaker.is-editable {
+  border-radius: 4px;
+  text-decoration: underline dotted var(--text-muted) 1px;
+  text-underline-offset: 4px;
+}
+.ad-aud-speaker.is-editable:hover {
+  color: var(--accent);
+}
 @media (max-width: 640px) {
+  .ad-aud-correct {
+    padding: 10px 12px;
+  }
   .ad-aud-player {
     padding: 10px 12px 12px;
   }

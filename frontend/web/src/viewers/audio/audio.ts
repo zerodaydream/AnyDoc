@@ -1,4 +1,4 @@
-import type { AudioRegion, SourceLocation } from '../../lib/api'
+import type { AudioRegion, CorrectionEdit, SourceLocation } from '../../lib/api'
 
 /** transcript.json, written by backend/extraction/formats/audio/extractor.py. Times are ms; words are numbered in
  * order across paragraphs, as AudioRegion.word_start/word_end count them. */
@@ -60,16 +60,112 @@ export function clock(ms: number): string {
 
 export const speakerName = (speaker: number) => `Speaker ${speaker + 1}`
 
-/** Case-insensitive phrase matches over the word sequence (punctuation ignored), as [first, end) word ranges. */
-export function searchWords(words: TWord[], query: string): [number, number][] {
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, '').trim()
-  const q = norm(query).split(/\s+/).filter(Boolean)
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}'\s]/gu, '').trim()
+const tokens = (s: string) => norm(s).split(/\s+/).filter(Boolean)
+
+/** Case-insensitive phrase matches over the word sequence (punctuation ignored), as [first, end) word ranges.
+ * `whole`: the last query word must match whole too (replacing), not as a prefix (finding). */
+export function searchWords(words: TWord[], query: string, whole = false): [number, number][] {
+  const q = tokens(query)
   if (!q.length) return []
   const w = words.map((x) => norm(x[0]))
   const out: [number, number][] = []
   for (let i = 0; i + q.length <= w.length; i++) {
     // The last query word may be a prefix ("budg" finds "budget"); the others must match whole.
-    if (q.every((t, j) => (j === q.length - 1 ? w[i + j].startsWith(t) : w[i + j] === t))) out.push([i, i + q.length])
+    if (q.every((t, j) => (j === q.length - 1 && !whole ? w[i + j].startsWith(t) : w[i + j] === t))) out.push([i, i + q.length])
+  }
+  return out
+}
+
+/** The transcript as shown: the recogniser's words with the owner's corrections laid over them. Each entry (a
+ * "unit") is a recogniser word or one correction; `spans[u]` is the recogniser words [start, end) unit u stands for
+ * (citations and corrections count those), `was[u]` the recogniser's text where corrected. */
+export type View = Indexed & { spans: [number, number][]; was: (string | null)[] }
+
+export const recognised = (ix: Indexed, start: number, end: number) =>
+  ix.words
+    .slice(start, end)
+    .map((w) => w[0])
+    .join(' ')
+
+export function overlay(ix: Indexed, edits: CorrectionEdit[]): View {
+  const at = new Map(edits.map((e) => [e.start, e]))
+  const words: TWord[] = []
+  const spans: [number, number][] = []
+  const was: (string | null)[] = []
+  const paragraphs = ix.paragraphs
+    .map((p) => {
+      const first = words.length
+      for (let i = p.first; i < p.first + p.words.length; ) {
+        const e = at.get(i)
+        if (!e) {
+          words.push(ix.words[i])
+          spans.push([i, i + 1])
+          was.push(null)
+          i++
+          continue
+        }
+        if (e.text) {
+          // The owner's words are not a guess (confidence 1); they keep the time of the words they replace.
+          words.push([e.text, ix.words[i][1], ix.words[e.end - 1][2], 1])
+          spans.push([i, e.end])
+          was.push(recognised(ix, i, e.end))
+        }
+        i = e.end // an empty correction removes the words
+      }
+      return { ...p, first, words: words.slice(first) }
+    })
+    .filter((p) => p.words.length)
+  return { paragraphs, words, spans, was }
+}
+
+/** The unit showing recogniser word `word` (or the one before, if that word was removed). */
+export function unitOf(v: View, word: number): number {
+  let lo = 0
+  let hi = v.spans.length - 1
+  let found = 0
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (v.spans[mid][0] <= word) {
+      found = mid
+      lo = mid + 1
+    } else hi = mid - 1
+  }
+  return found
+}
+
+/** The paragraph [first, end) unit range holding unit `u`. */
+export function paragraphOf(v: View, u: number): [number, number] {
+  let p = v.paragraphs[0]
+  for (const x of v.paragraphs) if (x.first <= u) p = x
+  return [p.first, p.first + p.words.length]
+}
+
+/** A correction of units [a, b) to `text`, in recogniser word indices. */
+export const editFor = (v: View, a: number, b: number, text: string): CorrectionEdit => ({
+  start: v.spans[a][0],
+  end: v.spans[b - 1][1],
+  text: text.trim().replace(/\s+/g, ' '),
+})
+
+/** Corrections replacing every whole-word match of `query` with `replacement`, keeping the punctuation around it
+ * ("Harker," -> "Parker,"). Matches never cross a paragraph or overlap. */
+export function replaceAll(v: View, query: string, replacement: string): CorrectionEdit[] {
+  const q = tokens(query)
+  if (!q.length) return []
+  const esc = q.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const re = new RegExp(esc.join("[^\\p{L}\\p{N}']*\\s+[^\\p{L}\\p{N}']*"), 'iu')
+  const out: CorrectionEdit[] = []
+  let after = 0
+  for (const [a, b] of searchWords(v.words, query, true)) {
+    if (a < after || paragraphOf(v, a)[1] < b) continue
+    const shown = v.words
+      .slice(a, b)
+      .map((w) => w[0])
+      .join(' ')
+    const text = shown.replace(re, replacement.trim())
+    if (text !== shown) out.push(editFor(v, a, b, text))
+    after = b
   }
   return out
 }

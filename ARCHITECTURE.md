@@ -47,7 +47,8 @@ backend/
   vision/         vision model step: fills VisionTask placeholders with labelled readings (ADR-0013)
   transcription/  local speech: ffmpeg media, Silero VAD, Parakeet recogniser, pyannote+CAM++ diarizer, paragraphs
                   -> IR blocks; models fetched by checksum (ADR-0014)
-  indexing/       chunker, embeddings, FTS
+  indexing/       chunker, embeddings, FTS; store.py writes blocks + chunks (ingestion and corrections)
+  corrections/    owner corrections to extracted text: kept apart, re-index in one transaction (ADR-0015)
   retrieval/      router, hybrid search, fusion, neighbour expansion
   llm/            LLMProvider protocol, prompts, schemas; providers/gemini/
   grounding/      citation validation, quote→location mapping, numeric checks
@@ -89,6 +90,7 @@ chunks(id, document_version_id, block_ids TEXT[], text, context_prefix, tsv TSVE
 chat_sessions(id, document_id, title, created_at, updated_at)       -- one conversation about one document
 messages(id, session_id, version_id, role, content, status, segments JSONB, usage JSONB)  -- context = this session only
 -- validated citations are stored inside messages.segments[].citations (block_id, quote, page, location, match, flags)
+corrections(version_id PK, revision, edits JSONB, speakers JSONB, updated_at)  -- owner fixes over a transcript
 audit_log(id, owner_id, workspace_id, actor, action, target, at, details JSONB)
 ```
 
@@ -146,6 +148,11 @@ worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings �
 - Cancellation uses procrastinate `cancel_job_by_id(abort=True)`; tasks check `should_abort()` between pages.
 - Retries: exponential backoff for transient errors (LLM/embedding rate limits); no retry for deterministic failures (malformed file).
 - Temp files live under a per-job dir removed in `finally`.
+
+Corrections (ADR-0015): for a format with `handler.correctable` (audio), `POST /api/documents/{id}/corrections`
+stores word edits over the extraction's own word indices and speaker names, rebuilds the blocks through
+`handler.correct`, and swaps blocks + chunks in one transaction, reusing the embedding of every chunk whose text did
+not change. The original and the renditions are never rewritten; the viewer lays the corrections over the rendition.
 
 ## 7. Retrieval and answering (M1 baseline; M2 measures everything)
 

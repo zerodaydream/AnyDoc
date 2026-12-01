@@ -7,7 +7,7 @@ from collections.abc import Callable
 from concurrent.futures import Future
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import get_settings
@@ -17,8 +17,7 @@ from backend.core.models import Block, Chunk, DocumentVersion
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
-from backend.indexing.chunker import chunk_blocks
-from backend.indexing.embeddings import get_embedder
+from backend.indexing.store import write_blocks, write_chunks
 from backend.observability.tracing import trace_metadata, traced
 from backend.storage import get_storage
 from backend.vision.service import fill as fill_vision
@@ -50,7 +49,6 @@ _ALLOWED: dict[str, set[str]] = {
     "cancelled": {"queued"},
     "ready": set(),
 }
-EMBED_BATCH = 64
 # Document progress while the file is read: extraction reports 0..1 (extraction/progress.py), shown from READ_START
 # to the format's `read_end` (READ_END unless the format says otherwise). Saving and vision sit at `read_end`,
 # indexing runs from `read_end` + 0.1 to INDEX_END.
@@ -159,27 +157,8 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 **({"vision": vision} if vision else {}),
             }
 
-            # Retry-safe: wipe partial output of an earlier attempt.
-            await db.execute(delete(Chunk).where(Chunk.version_id == version_id))
-            await db.execute(delete(Block).where(Block.version_id == version_id))
             owner = {"owner_id": v.owner_id, "workspace_id": v.workspace_id, "version_id": version_id}
-            db.add_all(
-                Block(
-                    **owner,
-                    block_id=b.block_id,
-                    ordinal=b.ordinal,
-                    page=b.page,
-                    type=b.type,
-                    content=b.content,
-                    source_location=b.source_location.model_dump(),
-                    format_metadata=b.format_metadata,
-                    confidence=b.confidence,
-                    section_path=b.section_path,
-                    token_estimate=b.token_estimate,
-                )
-                for b in blocks
-            )
-            await db.commit()
+            await write_blocks(db, owner, blocks)
             await set_state(
                 db,
                 version_id,
@@ -190,30 +169,15 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 meta=meta,
             )
 
-            drafts = chunk_blocks(blocks)
-            embedder = get_embedder()
-            for i in range(0, len(drafts), EMBED_BATCH):
-                check()
-                batch = drafts[i : i + EMBED_BATCH]
-                vecs = await embedder.embed_documents([d.text for d in batch])
-                db.add_all(
-                    Chunk(
-                        **owner,
-                        ordinal=i + j,
-                        block_ids=d.block_ids,
-                        text=d.text,
-                        embedding=vec,
-                        embedding_model=embedder.model_id,
-                    )
-                    for j, (d, vec) in enumerate(zip(batch, vecs, strict=True))
-                )
-                await db.commit()
+            async def indexed(share: float) -> None:
                 await db.execute(
                     update(DocumentVersion)
                     .where(DocumentVersion.id == version_id)
-                    .values(progress=index_from + (INDEX_END - index_from) * min(1.0, (i + len(batch)) / len(drafts)))
+                    .values(progress=index_from + (INDEX_END - index_from) * share)
                 )
                 await db.commit()
+
+            await write_chunks(db, owner, blocks, check=check, on_batch=indexed)
 
             n_blocks = await db.scalar(select(func.count()).select_from(Block).where(Block.version_id == version_id))
             n_chunks = await db.scalar(select(func.count()).select_from(Chunk).where(Chunk.version_id == version_id))

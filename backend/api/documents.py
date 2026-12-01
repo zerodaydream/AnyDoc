@@ -15,6 +15,7 @@ from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
 from backend.core.models import AuditLog, Block, Document, DocumentVersion
+from backend.corrections import service as corrections
 from backend.extraction.registry import describe, detect, enabled_handlers, handler_for
 from backend.ingestion.pipeline import set_state
 from backend.security.auth import Principal, get_principal
@@ -42,6 +43,8 @@ class DocumentOut(BaseModel):
     renditions_url: str | None  # base URL of files the viewer reads instead of the original (spreadsheet sheets)
     created_at: datetime  # when it was added (uploaded)
     ingested_at: datetime | None  # when it became ready to ask; None until then
+    correctable: bool  # the owner can correct its extracted text (an audio transcript)
+    corrected_at: datetime | None  # when the owner last corrected it: answers before this saw the older text
 
 
 def _out(d: Document, v: DocumentVersion) -> DocumentOut:
@@ -63,6 +66,8 @@ def _out(d: Document, v: DocumentVersion) -> DocumentOut:
         renditions_url=f"/api/documents/{d.id}/renditions" if (v.meta or {}).get("renditions") else None,
         created_at=d.created_at,
         ingested_at=v.updated_at if v.status == "ready" else None,  # "ready" is final: its last update
+        correctable=hasattr(handler, "correctable"),
+        corrected_at=(v.meta or {}).get("corrected_at"),
     )
 
 
@@ -279,6 +284,27 @@ async def retry(
     await db.commit()
     await db.refresh(v)
     return _out(d, v)
+
+
+@router.get("/{document_id}/corrections")
+async def get_corrections(
+    document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+) -> corrections.CorrectionsOut:
+    """The owner's corrections, laid over the extracted text by the viewer (the renditions stay as extracted)."""
+    _, v = await _load(db, p, document_id)
+    return await corrections.load(db, p, v)
+
+
+@router.post("/{document_id}/corrections")
+async def correct(
+    document_id: uuid.UUID,
+    body: corrections.CorrectionsIn,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> corrections.CorrectionsOut:
+    """Change corrections (add, undo, name speakers); search, answers and citations use them at once."""
+    _, v = await _load(db, p, document_id)
+    return await corrections.apply(db, p, v, body)
 
 
 class OutlineItem(BaseModel):

@@ -144,13 +144,14 @@ def test_paragraphs_split_on_speaker_pause_and_length() -> None:
 def test_blocks_carry_speaker_prefix_word_spans_and_locations() -> None:
     words = [Word("Hi", 0, 200, 0.9), Word("there.", 250, 500, 0.5), Word("Yes.", 900, 1100, 1.0, speaker=1)]
     t = Transcript(words, 1200, speakers=2)
-    blocks = paragraph_blocks(t, paragraphs(words), "aud", extractor._location)
+    blocks = paragraph_blocks(t, paragraphs(words), "aud", extractor.audio_location)
     assert [b.content for b in blocks] == ["Speaker 1: Hi there.", "Speaker 2: Yes."]
     b = blocks[0]
-    assert b.format_metadata["words"] == [[11, 13, 0, 200], [14, 20, 250, 500]] and b.format_metadata["first"] == 0
+    assert b.format_metadata["words"] == [[11, 13, 0, 200, 0, 1], [14, 20, 250, 500, 1, 2]]
+    assert b.format_metadata["first"] == 0
     assert b.content[11:13] == "Hi" and b.confidence == 0.7 and b.page is None
-    assert blocks[1].format_metadata == {"words": [[11, 15, 900, 1100]], "first": 2, "speaker": "Speaker 2"}
-    one = paragraph_blocks(Transcript(words[:2], 600), paragraphs(words[:2]), "aud", extractor._location)
+    assert blocks[1].format_metadata == {"words": [[11, 15, 900, 1100, 2, 3]], "first": 2, "speaker": "Speaker 2"}
+    one = paragraph_blocks(Transcript(words[:2], 600), paragraphs(words[:2]), "aud", extractor.audio_location)
     assert one[0].content == "Hi there." and "speaker" not in one[0].format_metadata  # one voice: no label
 
 
@@ -167,7 +168,7 @@ def test_locate_maps_a_quote_to_times_and_word_indices() -> None:
 
 def test_fabricated_quote_is_rejected_and_low_confidence_flagged() -> None:
     words = [Word("Revenue", 0, 300, 0.4), Word("grew.", 350, 600, 0.5)]
-    (b,) = paragraph_blocks(Transcript(words, 700), paragraphs(words), "aud", extractor._location)
+    (b,) = paragraph_blocks(Transcript(words, 700), paragraphs(words), "aud", extractor.audio_location)
     ev = EvidenceBlock(b.block_id, "audio", b.content, b.page, b.format_metadata, b.confidence)
     v = validate_segment("Revenue grew.", [{"block_id": "b0", "quote": "Revenue grew"}], {"b0": ev}, 90)
     assert v.ok and v.citations[0].flags == ["low_confidence"] and v.citations[0].ref == "0:00"

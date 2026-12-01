@@ -210,6 +210,14 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   that plays just the cited stretch and stops; the same stretch is a clay band on the waveform. Low-confidence
   citations use `--warn`. A citation seeks the player to its start but never interrupts what is playing.
 - File icon: rose badge with a waveform glyph; the badge shows the recording's kind (MP3, WAV, M4A…).
+- Correcting (ADR-0015): the toolbar's view toggle offers Listen / Correct. Correct adds a quiet bar under the
+  player (`--surface`): one line on what correcting does, "Replace… with…" + "Replace N matches", the count and
+  "Undo all" (asks once more). Words take a text cursor; a click, or a selection inside a paragraph, turns them
+  into an inline field in the reading voice (clay border + soft ring): Enter or leaving saves, Escape cancels,
+  empty removes, "Restore" brings back what the recogniser heard. Speakers become dotted buttons that open a name
+  field. Corrected words sit on a soft clay tint (owner: underline and dot rejected); hovering draws a hand-drawn clay
+  arrow up to an italic "edited · was “…”" label above the word (owner sketch). Answers given before a correction carry a muted
+  line: "Corrected since this answer: its quotes show the earlier wording."
 - While processing: the shared preparing sheet, "Preparing your transcript", with the live stage ("Telling the voices
   apart", "Transcribing: 12:00 of 61:00").
 

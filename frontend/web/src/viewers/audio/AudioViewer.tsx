@@ -1,18 +1,54 @@
-import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import type { SourceLocation } from '../../lib/api'
+import { QueryClientContext } from '@tanstack/react-query'
+import { Pause, Play, RotateCcw, RotateCw, Undo2 } from 'lucide-react'
+import { memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { api, ApiError, type Corrections, type CorrectionsChange, type SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
-import { audioRegions, bucket, clock, fetchTranscript, index, searchWords, speakerName, SPEEDS, wordAt, type Indexed, type TranscriptDoc } from './audio'
+import {
+  audioRegions,
+  bucket,
+  clock,
+  editFor,
+  fetchTranscript,
+  index,
+  paragraphOf,
+  overlay,
+  searchWords,
+  speakerName,
+  SPEEDS,
+  unitOf,
+  wordAt,
+  type Indexed,
+  type TranscriptDoc,
+  type View,
+} from './audio'
+import { CorrectBar } from './CorrectBar'
 
 type Mark = { n: number; label?: string; low: boolean; start: number; end: number; startMs: number; endMs: number }
 type Doc = Omit<TranscriptDoc, 'paragraphs'> & Indexed
+type Mode = 'listen' | 'correct'
+type Editing = { a: number; b: number } | { speaker: number }
+type Names = Record<string, string>
 
 const FOLLOW_PAUSE_MS = 3000 // after the reader scrolls, playback stops pulling the transcript along for this long
+const MODES = [
+  { id: 'listen', label: 'Listen' },
+  { id: 'correct', label: 'Correct' },
+]
+const NO_CORRECTIONS: Corrections = { revision: 0, edits: [], speakers: {}, updated_at: null }
 
 /** Audio viewer (M11): a player with a waveform over the AAC rendition and the transcript beneath, where the word
- * being spoken follows playback, any word seeks, low-confidence words are marked and citations can be played. */
-export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
+ * being spoken follows playback, any word seeks, low-confidence words are marked and citations can be played. In
+ * Correct mode the owner fixes misheard words and names speakers; corrections are laid over the recogniser's
+ * transcript (which never changes), so word indices, times and citations keep working. */
+export default function AudioViewer({ src, renditions, ref, onState }: ViewerProps) {
+  const id = src.split('/').at(-2) ?? '' // src is /api/documents/{id}/file
+  const qc = useContext(QueryClientContext)
   const [doc, setDoc] = useState<Doc | null>(null)
+  const [corrections, setCorrections] = useState<Corrections | null>(null)
+  const [mode, setMode] = useState<Mode>('listen')
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [loadError, setError] = useState<string | null>(null)
   const error = renditions ? loadError : 'This recording has no viewer files. Upload it again to view it.'
   const [zoom, setZoom] = useState(1)
@@ -37,21 +73,51 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
         if (!ctl.signal.aborted) setError(e.message || 'The recording could not be displayed.')
       },
     )
+    // Without corrections (none saved, or they can't be read) the recogniser's transcript shows as it is.
+    api.corrections(id).then(
+      (c) => !ctl.signal.aborted && setCorrections(c),
+      () => !ctl.signal.aborted && setCorrections(NO_CORRECTIONS),
+    )
     return () => ctl.abort()
-  }, [renditions])
+  }, [renditions, id])
+
+  const view = useMemo(() => (doc && corrections ? overlay(doc, corrections.edits) : null), [doc, corrections])
+  const names = corrections?.speakers ?? {}
 
   useEffect(() => {
     if (error) onStateRef.current({ status: 'error', message: error })
-    else if (!doc) onStateRef.current({ status: 'loading' })
-    else onStateRef.current({ status: 'ready', scale: zoom })
-  }, [doc, error, zoom])
+    else if (!view) onStateRef.current({ status: 'loading' })
+    else onStateRef.current({ status: 'ready', scale: zoom, modes: MODES, mode })
+  }, [view, error, zoom, mode])
+
+  /** Save a change on top of the revision shown; a change made elsewhere meanwhile reloads instead. */
+  const save = useCallback(
+    async (change: Omit<CorrectionsChange, 'revision'>) => {
+      if (!corrections) return
+      setEditing(null) // the view changes under any open editor
+      setBusy(true)
+      setNotice(null)
+      try {
+        setCorrections(await api.correct(id, { ...change, revision: corrections.revision }))
+        void qc?.invalidateQueries({ queryKey: ['document', id] }) // its corrected_at dates earlier answers
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'stale') {
+          setCorrections(await api.corrections(id).catch(() => corrections))
+          setNotice('The transcript was changed elsewhere, so it was reloaded. Make your change again.')
+        } else setNotice(e instanceof Error ? e.message : 'The correction could not be saved.')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [corrections, id, qc],
+  )
 
   // Follow playback: mark the spoken word straight in the DOM (no re-render of thousands of words), keep it in view
   // unless the reader has just scrolled, and stop a cited clip at its end.
   useEffect(() => {
     const audio = audioRef.current
     const box = scrollRef.current
-    if (!doc || !audio || !box) return
+    if (!view || !audio || !box) return
     let raf = 0
     let shown = -1
     const tick = () => {
@@ -60,7 +126,7 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
         audio.pause()
         stopAt.current = null
       }
-      const i = wordAt(doc.words, ms)
+      const i = wordAt(view.words, ms)
       if (i !== shown) {
         box.querySelector(`[data-w="${shown}"]`)?.removeAttribute('data-now')
         const el = box.querySelector<HTMLElement>(`[data-w="${i}"]`)
@@ -90,7 +156,7 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
       audio.removeEventListener('play', start)
       audio.removeEventListener('seeked', start)
     }
-  }, [doc])
+  }, [view])
 
   // Bring a cited or found word ~30% down the transcript once laid out.
   useEffect(() => {
@@ -114,8 +180,8 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
     navigateTo(location: SourceLocation, regionIndex = 0) {
       const regions = audioRegions(location)
       const r = regions[regionIndex] ?? regions[0]
-      if (!r) return
-      show(r.word_start)
+      if (!r || !view) return
+      show(unitOf(view, r.word_start))
       if (audioRef.current?.paused) seek(r.start_ms) // never interrupt what the reader is listening to
     },
     highlight(hs) {
@@ -125,42 +191,69 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
       setHighlights([])
     },
     search(query, previous = false) {
-      if (!doc) return
+      if (!view) return
       const fresh = !find || find.query !== query
-      const matches = fresh ? searchWords(doc.words, query) : find.matches
+      const matches = fresh ? searchWords(view.words, query) : find.matches
       let i = -1
       if (matches.length) {
-        const now = wordAt(doc.words, (audioRef.current?.currentTime ?? 0) * 1000)
+        const now = wordAt(view.words, (audioRef.current?.currentTime ?? 0) * 1000)
         i = fresh ? Math.max(0, matches.findIndex((m) => m[0] >= now)) : (find.i + (previous ? -1 : 1) + matches.length) % matches.length
         show(matches[i][0])
       }
       setFind({ query, matches, i })
     },
     goToPage() {},
+    setMode(m) {
+      setMode(m === 'correct' ? 'correct' : 'listen')
+      setEditing(null)
+      setNotice(null)
+    },
     zoom(action) {
       if (action === 'fit-width' || action === 'fit-page') setZoom(1)
       else setZoom((z) => Math.round(Math.min(1.8, Math.max(0.7, z * (action === 'in' ? 1.1 : 1 / 1.1))) * 100) / 100)
     },
   }))
 
+  // Citations count recogniser words; shown on the units standing for them.
   const marks = useMemo<Mark[]>(
     () =>
-      highlights.flatMap((h, k) =>
-        audioRegions(h.location).map((r) => ({
-          n: k,
-          label: h.label,
-          low: !!h.lowConfidence,
-          start: r.word_start,
-          end: r.word_end,
-          startMs: r.start_ms,
-          endMs: r.end_ms,
-        })),
-      ),
-    [highlights],
+      !view
+        ? []
+        : highlights.flatMap((h, k) =>
+            audioRegions(h.location).map((r) => ({
+              n: k,
+              label: h.label,
+              low: !!h.lowConfidence,
+              start: unitOf(view, r.word_start),
+              end: unitOf(view, r.word_end - 1) + 1,
+              startMs: r.start_ms,
+              endMs: r.end_ms,
+            })),
+          ),
+    [highlights, view],
   )
   const found = find && find.i >= 0 ? find.matches[find.i] : null
 
-  if (!doc) return <div className="ad-viewer absolute inset-0" />
+  // Stable callbacks for the memoised transcript.
+  const latest = useRef({ view, save })
+  useEffect(() => {
+    latest.current = { view, save }
+  })
+  const onWords = useCallback((a: number, b: number, text: string) => {
+    const { view: v, save: s } = latest.current
+    if (!v) return
+    const e = editFor(v, a, b, text)
+    if (e.text === v.words.slice(a, b).map((w) => w[0]).join(' ')) return setEditing(null) // unchanged
+    void s({ edits: [e] })
+  }, [])
+  const onRestore = useCallback((a: number, b: number) => {
+    const { view: v, save: s } = latest.current
+    if (!v) return
+    void s({ revert: v.spans.slice(a, b).filter((_, k) => v.was[a + k] !== null).map((sp) => sp[0]) })
+  }, [])
+  const onName = useCallback((speaker: number, name: string) => void latest.current.save({ speakers: { [speaker]: name.trim() || null } }), [])
+
+  if (!doc || !view) return <div className="ad-viewer absolute inset-0" />
 
   return (
     <div
@@ -184,13 +277,38 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
     >
       <audio ref={audioRef} src={`${renditions}/audio.m4a`} preload="metadata" />
       <Player doc={doc} audioRef={audioRef} marks={marks} seek={seek} />
+      {mode === 'correct' && (
+        <CorrectBar
+          view={view}
+          count={corrections!.edits.length + Object.keys(names).length}
+          busy={busy}
+          notice={notice}
+          onReplace={(edits) => void save({ edits })}
+          onUndoAll={() => void save({ revert_all: true })}
+        />
+      )}
       <div
         ref={scrollRef}
         className="ad-aud-scroll min-h-0 flex-1 overflow-y-auto"
         onWheel={() => (userScrolled.current = Date.now())}
         onTouchMove={() => (userScrolled.current = Date.now())}
       >
-        <Transcript doc={doc} marks={marks} found={found} zoom={zoom} seek={seek} />
+        <Transcript
+          view={view}
+          low={doc.low}
+          names={names}
+          mode={mode}
+          editing={editing}
+          busy={busy}
+          marks={marks}
+          found={found}
+          zoom={zoom}
+          seek={seek}
+          setEditing={setEditing}
+          onWords={onWords}
+          onRestore={onRestore}
+          onName={onName}
+        />
       </div>
     </div>
   )
@@ -329,39 +447,81 @@ function Bars({ bars, className, style }: { bars: number[]; className: string; s
   )
 }
 
-/** Paragraphs with speaker and start time; every word seeks. Memoised: playback marks words through the DOM. */
+/** Paragraphs with speaker and start time; every word seeks. In Correct mode a click (or a selection within a
+ * paragraph) opens an editor on those words and a speaker opens a name field. Memoised: playback marks words
+ * through the DOM. */
 const Transcript = memo(function Transcript({
-  doc,
+  view,
+  low,
+  names,
+  mode,
+  editing,
+  busy,
   marks,
   found,
   zoom,
   seek,
+  setEditing,
+  onWords,
+  onRestore,
+  onName,
 }: {
-  doc: Doc
+  view: View
+  low: number
+  names: Names
+  mode: Mode
+  editing: Editing | null
+  busy: boolean
   marks: Mark[]
   found: [number, number] | null
   zoom: number
   seek: (ms: number, play?: boolean, until?: number | null) => void
+  setEditing: (e: Editing | null) => void
+  onWords: (a: number, b: number, text: string) => void
+  onRestore: (a: number, b: number) => void
+  onName: (speaker: number, name: string) => void
 }) {
   const cited = (i: number) => marks.find((m) => i >= m.start && i < m.end)
+  const correcting = mode === 'correct'
+  const range = editing && 'a' in editing ? editing : null
+  const unit = (el: Node | null) => {
+    const w = (el instanceof Element ? el : el?.parentElement)?.closest<HTMLElement>('[data-w]')
+    return w ? Number(w.dataset.w) : null
+  }
   return (
     <div
-      className="ad-aud-text"
+      className={`ad-aud-text ${correcting ? 'is-correcting' : ''}`}
       style={{ fontSize: `${17 * zoom}px`, lineHeight: `${30 * zoom}px` }}
       onClick={(e) => {
-        const w = (e.target as HTMLElement).closest<HTMLElement>('[data-w]')
-        if (!w || !window.getSelection()?.isCollapsed) return // selecting text to copy is not a seek
-        seek(doc.words[Number(w.dataset.w)][1], true)
+        if (correcting) return
+        const w = unit(e.target as Node)
+        if (w === null || !window.getSelection()?.isCollapsed) return // selecting text to copy is not a seek
+        seek(view.words[w][1], true)
+      }}
+      onMouseUp={(e) => {
+        if (!correcting || busy || (e.target as HTMLElement).closest('input, button')) return
+        const sel = window.getSelection()
+        const x = sel && !sel.isCollapsed ? unit(sel.anchorNode) : unit(e.target as Node)
+        const y = sel && !sel.isCollapsed ? unit(sel.focusNode) : x
+        if (x === null || y === null) return
+        const a = Math.min(x, y)
+        const b = Math.min(Math.max(x, y) + 1, paragraphOf(view, a)[1]) // a correction stays in one paragraph
+        sel?.removeAllRanges()
+        setEditing({ a, b })
       }}
     >
-      {doc.paragraphs.map((p) => (
+      {view.paragraphs.map((p) => (
         <section key={p.first} className="ad-aud-para" data-speaker={p.speaker ?? undefined}>
           <header>
-            {p.speaker !== null && (
-              <span className="ad-aud-speaker">
-                <i style={{ background: `var(--spk-${p.speaker % 6})` }} />
-                {speakerName(p.speaker)}
-              </span>
+            {(p.speaker !== null || correcting || names[0]) && (
+              <Speaker
+                speaker={p.speaker ?? 0}
+                name={names[p.speaker ?? 0]}
+                editable={correcting && !busy}
+                editing={!!editing && 'speaker' in editing && editing.speaker === (p.speaker ?? 0)}
+                setEditing={setEditing}
+                onName={onName}
+              />
             )}
             <button type="button" className="ad-aud-time" onClick={() => seek(p.words[0][1], true)} title="Play from here">
               {clock(p.words[0][1])}
@@ -370,8 +530,25 @@ const Transcript = memo(function Transcript({
           <p>
             {p.words.map((w, j) => {
               const i = p.first + j
+              if (range && i > range.a && i < range.b) return null // inside the open editor
+              if (range && i === range.a) {
+                const text = view.words.slice(range.a, range.b).map((x) => x[0]).join(' ')
+                const edited = view.was.slice(range.a, range.b).some((x) => x !== null)
+                return (
+                  <span key={j}>
+                    <WordEditor
+                      text={text}
+                      was={edited ? view.was.slice(range.a, range.b).map((x, k) => x ?? view.words[range.a + k][0]).join(' ') : null}
+                      onSave={(t) => onWords(range.a, range.b, t)}
+                      onCancel={() => setEditing(null)}
+                      onRestore={() => onRestore(range.a, range.b)}
+                    />{' '}
+                  </span>
+                )
+              }
               const m = cited(i)
-              const low = w[3] < doc.low
+              const was = view.was[i]
+              const unsure = was === null && w[3] < low
               const isFound = found && i >= found[0] && i < found[1]
               return (
                 <span key={j}>
@@ -393,9 +570,11 @@ const Transcript = memo(function Transcript({
                   )}
                   <span
                     data-w={i}
-                    className={`${m ? 'ad-aud-hit' : ''} ${low ? 'ad-aud-low' : ''} ${isFound ? 'ad-aud-found' : ''}`}
+                    className={`${m ? 'ad-aud-hit' : ''} ${unsure ? 'ad-aud-low' : ''} ${was !== null ? 'ad-aud-edited' : ''} ${isFound ? 'ad-aud-found' : ''}`}
                     data-low={m?.low || undefined}
-                    title={low ? `Low confidence (${Math.round(w[3] * 100)}%): the recogniser may have misheard this` : undefined}
+                    data-was={was ?? undefined} // the hover callout reads it: "edited · was “Harker”"
+                    aria-description={was !== null ? `Corrected by you. The recogniser heard “${was}”` : undefined}
+                    title={unsure ? `Low confidence (${Math.round(w[3] * 100)}%): the recogniser may have misheard this` : undefined}
                   >
                     {w[0]}
                   </span>{' '}
@@ -408,3 +587,125 @@ const Transcript = memo(function Transcript({
     </div>
   )
 })
+
+/** Inline field over the words being corrected. Enter or leaving it saves, Escape cancels; empty removes them. */
+function WordEditor({
+  text,
+  was,
+  onSave,
+  onCancel,
+  onRestore,
+}: {
+  text: string
+  was: string | null
+  onSave: (text: string) => void
+  onCancel: () => void
+  onRestore: () => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  const [value, setValue] = useState(text)
+  useEffect(() => {
+    input.current?.select()
+  }, [])
+  const finish = (save: boolean) => {
+    if (done.current) return
+    done.current = true
+    if (save) onSave(value)
+    else onCancel()
+  }
+  return (
+    <span className="ad-aud-editor">
+      <input
+        ref={input}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation() // the viewer's space / arrow shortcuts are for playback
+          if (e.key === 'Enter') finish(true)
+          else if (e.key === 'Escape') finish(false)
+        }}
+        onBlur={() => finish(true)}
+        size={Math.max(4, value.length + 1)}
+        maxLength={200}
+        aria-label={`Correct “${text}”`}
+        placeholder="(remove)"
+      />
+      {was !== null && (
+        <button
+          type="button"
+          className="ad-aud-restore"
+          onMouseDown={(e) => e.preventDefault()} // keep focus: leaving the field would save it
+          onClick={() => {
+            done.current = true
+            onRestore()
+          }}
+          title={`Restore what the recogniser heard: “${was}”`}
+        >
+          <Undo2 size={12} /> Restore
+        </button>
+      )}
+    </span>
+  )
+}
+
+/** A speaker's dot and name; in Correct mode a button that turns into a name field (empty restores "Speaker N"). */
+function Speaker({
+  speaker,
+  name,
+  editable,
+  editing,
+  setEditing,
+  onName,
+}: {
+  speaker: number
+  name: string | undefined
+  editable: boolean
+  editing: boolean
+  setEditing: (e: Editing | null) => void
+  onName: (speaker: number, name: string) => void
+}) {
+  const label = name || speakerName(speaker)
+  const dot = <i style={{ background: `var(--spk-${speaker % 6})` }} />
+  if (editing)
+    return (
+      <span className="ad-aud-speaker">
+        {dot}
+        <SpeakerField label={label} initial={name ?? ''} onDone={(v) => (v === null || v.trim() === (name ?? '') ? setEditing(null) : onName(speaker, v))} />
+      </span>
+    )
+  if (!editable) return <span className="ad-aud-speaker">{dot}{label}</span>
+  return (
+    <button type="button" className="ad-aud-speaker is-editable" onClick={() => setEditing({ speaker })} title={`Name ${label}`}>
+      {dot}
+      {label}
+    </button>
+  )
+}
+
+function SpeakerField({ label, initial, onDone }: { label: string; initial: string; onDone: (value: string | null) => void }) {
+  const [value, setValue] = useState(initial)
+  const done = useRef(false)
+  const finish = (v: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(v)
+  }
+  return (
+    <input
+      autoFocus
+      className="ad-aud-name"
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') finish(value)
+        else if (e.key === 'Escape') finish(null)
+      }}
+      onBlur={() => finish(value)}
+      maxLength={40}
+      placeholder={label}
+      aria-label={`Name for ${label}`}
+    />
+  )
+}

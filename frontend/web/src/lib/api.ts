@@ -126,6 +126,19 @@ export type DocumentOut = {
   renditions_url?: string | null // files the viewer reads instead of the original (a workbook's sheets)
   created_at: string // when it was added
   ingested_at: string | null // when it became ready to ask
+  correctable: boolean // the owner can correct its extracted text (an audio transcript)
+  corrected_at: string | null // last correction: answers given before it read the older text
+}
+
+/** The owner's corrections over extracted words ([start, end) word indices of the extraction) and speaker names. */
+export type CorrectionEdit = { start: number; end: number; text: string }
+export type Corrections = { revision: number; edits: CorrectionEdit[]; speakers: Record<string, string>; updated_at: string | null }
+export type CorrectionsChange = {
+  revision: number
+  edits?: CorrectionEdit[]
+  revert?: number[]
+  revert_all?: boolean
+  speakers?: Record<string, string | null>
 }
 
 export type Segment = { text: string; citations: Citation[]; retracted?: string }
@@ -241,6 +254,11 @@ export const api = {
     }).then(json<DocumentOut>),
   cancel: (id: string) => fetch(`/api/documents/${id}/cancel`, { method: 'POST' }).then(json<DocumentOut>),
   retry: (id: string) => fetch(`/api/documents/${id}/retry`, { method: 'POST' }).then(json<DocumentOut>),
+  corrections: (id: string) => fetch(`/api/documents/${id}/corrections`).then(json<Corrections>),
+  correct: (id: string, change: CorrectionsChange) =>
+    fetch(`/api/documents/${id}/corrections`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(change) }).then(
+      json<Corrections>,
+    ),
 }
 
 export const TERMINAL: DocStatus[] = ['ready', 'failed', 'cancelled']

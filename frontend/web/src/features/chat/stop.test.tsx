@@ -94,3 +94,22 @@ describe('stopping an answer', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 })
+
+describe('answers given before a correction', () => {
+  it('say their quotes show the earlier wording', async () => {
+    const cited = (id: string, at: string): MessageOut => ({
+      ...msg(id, 'assistant', 'Paid.', 'answered'),
+      created_at: at,
+      segments: [{ text: 'Paid.', citations: [{ block_id: 'b', quote: 'paid', page: null, location: { kind: 'audio', regions: [] } as never, match: 'exact', score: 1, flags: [] }] }],
+    })
+    const history = [msg('u1', 'user', 'Q1?', 'complete'), cited('a1', '2026-11-26T00:00:00Z'), msg('u2', 'user', 'Q2?', 'complete'), cited('a2', '2026-11-28T00:00:00Z')]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/messages') ? json(history) : url.endsWith('/api/models') ? json({ models: [], default_model: 'm', thinking_levels: [], default_thinking: 'off', max_question_chars: 4000 }) : json([]))))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatPanel session={session} doc={{ ...doc, corrected_at: '2026-11-27T00:00:00Z' }} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('Q2?')
+    expect(screen.getAllByText(/Corrected since this answer/)).toHaveLength(1) // only the answer before it
+  })
+})
