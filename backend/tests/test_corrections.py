@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from backend.core.errors import AppError
 from backend.corrections.service import Edit, merge
+from backend.document_ir.models import AudioLocation
 from backend.extraction.formats.audio.corrections import correct
 from backend.extraction.formats.audio.locate import locate_audio
 
@@ -64,7 +65,8 @@ def test_corrections_rebuild_blocks_on_recogniser_word_indices() -> None:
     assert blocks[1].format_metadata["speaker"] == "Anna"
     words = blocks[1].format_metadata["words"]
     assert words[-1][2:] == [3850, 4600, 8, 9]  # the phrase keeps the corrected word's time and index
-    assert blocks[0].source_location.regions[0].word_end == 5  # type: ignore[attr-defined]
+    assert isinstance(blocks[0].source_location, AudioLocation)
+    assert blocks[0].source_location.regions[0].word_end == 5
     # A citation of corrected text maps back to the recogniser's words and times.
     c = blocks[0].content
     loc = locate_audio(c, None, blocks[0].format_metadata, c.index("Parker"), c.index("Scarfs,") + 7)

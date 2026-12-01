@@ -76,6 +76,17 @@ export type AudioLocation = {
   char_start?: number | null
   char_end?: number | null
 }
+/** A video scene: on screen from start_ms to end_ms; index is 1-based in frames.json; rects normalised to the picture. */
+export type VideoFrame = { index: number; start_ms: number; end_ms: number; rects: Rect[] }
+/** Speech cites `regions` (as audio, over transcript.json); on-screen text cites `frames`. */
+export type VideoLocation = {
+  kind: 'video'
+  regions: AudioRegion[]
+  frames: VideoFrame[]
+  speaker?: string | null
+  char_start?: number | null
+  char_end?: number | null
+}
 export type SourceLocation =
   | PdfLocation
   | TextLocation
@@ -87,6 +98,7 @@ export type SourceLocation =
   | PptxLocation
   | ImageLocation
   | AudioLocation
+  | VideoLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {
@@ -204,7 +216,10 @@ export type SessionOut = {
 }
 
 export type OutlineItem = { block_id: string; text: string; page: number | null; ref: string; location: SourceLocation }
-export type FormatInfo = { name: string; label: string; extensions: string[] }
+export type FormatInfo = { name: string; label: string; extensions: string[]; max_mb: number }
+/** GET /api/help: the help page for the formats this server accepts now (text from backend/help.json). */
+export type FormatHelp = FormatInfo & { title: string; limit: string; summary: string; how: string[]; ask: string[]; notes: string[] }
+export type HelpOut = { title: string; intro: string; notes: string[]; formats: FormatHelp[] }
 
 export class ApiError extends Error {
   code: string
@@ -229,6 +244,7 @@ export const api = {
   getDocument: (id: string) => fetch(`/api/documents/${id}`).then(json<DocumentOut>),
   models: () => fetch('/api/models').then(json<ModelsOut>),
   formats: () => fetch('/api/formats').then(json<FormatInfo[]>),
+  help: () => fetch('/api/help').then(json<HelpOut>),
   outline: (id: string) => fetch(`/api/documents/${id}/outline`).then(json<OutlineItem[]>),
   sessions: () => fetch('/api/sessions').then(json<SessionOut[]>),
   createSession: (documentId: string) =>

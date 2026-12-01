@@ -3,6 +3,7 @@
 from typing import Any
 
 from backend.document_ir.models import AudioLocation, AudioRegion
+from backend.transcription.speech import clock
 
 
 def locate_audio(
@@ -17,13 +18,6 @@ def locate_audio(
         w0, w1 = format_metadata["first"] + hit[0], format_metadata["first"] + hit[-1] + 1
     region = AudioRegion(start_ms=first[2], end_ms=last[3], word_start=w0, word_end=w1)
     return AudioLocation(regions=[region], speaker=format_metadata.get("speaker"), char_start=start, char_end=end)
-
-
-def clock(ms: int) -> str:
-    """12:04, or 1:02:13 past an hour."""
-    s = ms // 1000
-    h, m = divmod(s // 60, 60)
-    return f"{h}:{m:02d}:{s % 60:02d}" if h else f"{m}:{s % 60:02d}"
 
 
 def label_audio(location: dict[str, Any]) -> str:

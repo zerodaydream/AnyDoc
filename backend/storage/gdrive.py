@@ -1,6 +1,7 @@
 """Google Drive store (Drive API v3 over httpx, OAuth `drive.file` scope). Files sit in one app folder, are named by
 their SHA-256 and found by the `anydoc_key` app property. See ADR-0011."""
 
+import asyncio
 import hashlib
 import io
 import logging
@@ -16,7 +17,7 @@ from typing import Any, BinaryIO, NoReturn
 import httpx
 
 from backend.core.errors import NotFound, StorageUnavailable
-from backend.storage.base import SPOOL_CHUNK, RangeBody, StoredObject, check_key, spool
+from backend.storage.base import SPOOL_CHUNK, RangeBody, StoredObject, check_key, file_sha256, spool
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +76,14 @@ class GoogleDriveStorage:
         if not await self.exists(key):
             await self._upload(key, io.BytesIO(data), len(data))
         return StoredObject(key, key, len(data))
+
+    async def put_file(self, path: Path) -> StoredObject:
+        """Store a large derived file (a video's playback copy) from disk, without reading it into memory."""
+        key, size = await asyncio.to_thread(file_sha256, path)
+        if not await self.exists(key):
+            with path.open("rb") as f:
+                await self._upload(key, f, size)
+        return StoredObject(key, key, size)
 
     @asynccontextmanager
     async def local_path(self, key: str) -> AsyncIterator[Path]:

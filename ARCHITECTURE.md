@@ -125,7 +125,8 @@ class Block(BaseModel):
 - `XmlLocation{kind:"xml", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — XPath + exact span (ADR-0010)
 - `PptxLocation{kind:"pptx", regions:[{slide, part: slide|notes|comment|chart, shape, shape_name, box, rects, char_start, char_end, cells, comment}]}` — slide points, origin top-left; `rects` are the cited words on the LibreOffice render, empty = the shape's `box`; notes/comments by offsets, tables/charts by cells (ADR-0012)
 - `ImageLocation{kind:"image", regions:[{page, rects}], char_start, char_end}` — rects normalised 0..1 of the upright page rendition, origin top-left; scanned PDF pages use `PdfLocation` (ADR-0013)
-- `AudioLocation{kind:"audio", regions:[{start_ms, end_ms, word_start, word_end}], speaker, char_start, char_end}` — milliseconds from the start of the recording; words index the transcript rendition (end exclusive); `speaker` is "Speaker N" when several voices were found (ADR-0014). Video will reuse it with the same transcript.
+- `AudioLocation{kind:"audio", regions:[{start_ms, end_ms, word_start, word_end}], speaker, char_start, char_end}` — milliseconds from the start of the recording; words index the transcript rendition (end exclusive); `speaker` is "Speaker N" when several voices were found (ADR-0014).
+- `VideoLocation{kind:"video", regions:[AudioRegion], frames:[{index, start_ms, end_ms, rects}], speaker, char_start, char_end}` — speech fills `regions` (as audio, same transcript rendition); on-screen text fills `frames`: the scene (1-based, as `frames.json`), when it was on screen, and rects normalised 0..1 of the upright picture (ADR-0016)
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 
@@ -133,7 +134,7 @@ Each PDF block also stores a per-word box table (`format_metadata.words`: `[star
 
 ## 6. Ingestion pipeline
 
-Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON, or a deck's LibreOffice render `slides.pdf`, served raw with `Range` like the original; ADR-0012). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original.
+Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON, or a deck's LibreOffice render `slides.pdf`, served raw with `Range` like the original; ADR-0012). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original. Renditions too large to pass back as bytes (a video's playback MP4) are written into `ExtractLimits.out_dir`, a directory the pipeline owns, named in `ExtractResult.rendition_files`, and streamed to storage with `Storage.put_file` (ADR-0016).
 
 ```
 POST /api/documents (stream) → Storage.put_stream (sha256) → document_versions row
@@ -149,9 +150,9 @@ worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings �
 - Retries: exponential backoff for transient errors (LLM/embedding rate limits); no retry for deterministic failures (malformed file).
 - Temp files live under a per-job dir removed in `finally`.
 
-Corrections (ADR-0015): for a format with `handler.correctable` (audio), `POST /api/documents/{id}/corrections`
+Corrections (ADR-0015): for a format with `handler.correctable` (audio, video), `POST /api/documents/{id}/corrections`
 stores word edits over the extraction's own word indices and speaker names, rebuilds the blocks through
-`handler.correct`, and swaps blocks + chunks in one transaction, reusing the embedding of every chunk whose text did
+`handler.correct` (given the current blocks, so a video keeps its scene blocks), and swaps blocks + chunks in one transaction, reusing the embedding of every chunk whose text did
 not change. The original and the renditions are never rewritten; the viewer lays the corrections over the rendition.
 
 ## 7. Retrieval and answering (M1 baseline; M2 measures everything)

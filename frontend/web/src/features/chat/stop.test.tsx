@@ -92,6 +92,7 @@ describe('stopping an answer', () => {
     await screen.findByText('Q?')
     // scrollIntoView scrolls every ancestor, the page included: the whole app shifted up (bug 2026-11-29).
     expect(spy).not.toHaveBeenCalled()
+    expect(screen.getByText('AnyDoc may make mistakes. Verify important information.')).toBeTruthy()
   })
 })
 

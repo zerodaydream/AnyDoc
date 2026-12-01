@@ -523,6 +523,7 @@ async def test_formats_endpoint(client: Any) -> None:
         ("xml", [".xml", ".xsd", ".xsl", ".rss", ".atom", ".gpx", ".kml", ".plist"]),
         ("pptx", [".pptx"]),
         ("image", [".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".gif", ".bmp", ".heic", ".heif"]),
+        ("video", [".mp4", ".mov", ".m4v", ".webm", ".mkv"]),
         ("audio", [".mp3", ".wav", ".m4a", ".flac", ".ogg", ".opus", ".webm"]),
     ]
 
@@ -1202,3 +1203,93 @@ async def test_audio_upload_ingest_ask_cites_a_timed_speaker_turn(client: Any, m
     loc = cite["location"]
     assert loc["kind"] == "audio" and loc["speaker"] == "Speaker 2" and cite["ref"].startswith("Speaker 2, 0:0")
     assert loc["regions"][0]["start_ms"] >= 3400 and loc["regions"][0]["word_start"] >= 5
+
+
+async def test_video_upload_ingest_plays_and_cites_speech_or_screen(
+    client: Any, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+    from pathlib import Path
+
+    from backend.tests.ocrgen import FONT
+
+    if not shutil.which("ffmpeg") or not Path(FONT).is_file():  # noqa: ASYNC240 - test guard
+        pytest.skip("needs ffmpeg and the test font")
+    import backend.ingestion.pipeline as pipeline
+    from backend.tests.audiogen import FakeDiarizer, FakeRecogniser, energy_spans, tones
+    from backend.tests.videogen import slide, video
+    from backend.transcription import diarize, engine, models
+    from backend.transcription.types import SpeakerTurn
+
+    monkeypatch.setattr(pipeline, "run_sandboxed", lambda fn, *a, **kw: fn(*a))
+    monkeypatch.setattr(engine, "speech_spans", energy_spans)
+    rec = FakeRecogniser(["The deposit is 2,500 pounds.", "Heron Quay paid the deposit on Monday."])
+    monkeypatch.setattr(engine, "Parakeet", lambda: rec)
+    monkeypatch.setattr(
+        diarize, "Pyannote", lambda: FakeDiarizer([SpeakerTurn(0, 3500, 0), SpeakerTurn(4000, 8000, 1)])
+    )
+    monkeypatch.setattr(models, "ensure", lambda m, on_fetch=None: Path("/nonexistent"))
+    stills = [(slide("Deposit", ["2,500 pounds due"]), 4.0), (slide("Payment", ["Paid by Heron Quay"]), 4.0)]
+    data = video(tmp_path, stills, tones([(0.5, 3.0), (4.5, 7.0)], 8.0))
+    doc = await _ready(client, data, "call.mp4", "video")
+    assert doc["extent"] == "0:08, 2 speakers" and doc["correctable"] is True
+
+    url = f"{doc['renditions_url']}/video.mp4"
+    full = await client.get(url)
+    assert full.headers["content-type"] == "video/mp4" and full.content[4:8] == b"ftyp"
+    part = await client.get(url, headers={"Range": "bytes=0-15"})
+    assert part.status_code == 206 and part.content == full.content[:16]
+    assert (await client.get(f"{doc['renditions_url']}/frames.webp")).headers["content-type"] == "image/webp"
+
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "Who paid the deposit?"})
+    cite = next(d["citation"] for k, d in _sse(r.text) if k == "citation")
+    loc = cite["location"]
+    assert loc["kind"] == "video" and (loc["regions"] or loc["frames"])
+    assert cite["ref"].startswith(("Speaker", "on screen at"))
+
+
+async def test_video_has_its_own_upload_cap(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "max_video_mb", 1)
+    head = b"\0\0\0\x18ftypisom" + b"\0" * 2048
+    r = await client.post("/api/documents", params={"filename": "big.mp4"}, content=head + b"\0" * (2 << 20))
+    assert r.status_code == 413 or r.json()["error"]["code"] == "too_large"
+    assert "Video files can be up to 1 MB" in r.text
+
+
+async def test_formats_carry_their_upload_cap(client: Any) -> None:
+    caps = {f["name"]: f["max_mb"] for f in (await client.get("/api/formats")).json()}
+    assert caps["video"] == 500 and caps["pdf"] == 100 and caps["audio"] == 100
+
+
+async def test_help_lists_enabled_formats_with_live_limits(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.api.help_page import _content
+    from backend.core.config import get_settings
+    from backend.extraction.registry import HANDLERS
+
+    assert {h.name for h in HANDLERS} == set(_content()["formats"]), "every format has help text, and nothing else"
+    got = (await client.get("/api/help")).json()
+    assert got["title"] and got["intro"] and got["notes"]
+    by = {f["name"]: f for f in got["formats"]}
+    assert [f["name"] for f in got["formats"]] == [h.name for h in HANDLERS]
+    assert by["video"]["max_mb"] == 500 and ".mov" in by["video"]["extensions"] and by["video"]["how"]
+    assert by["audio"]["limit"] == "Up to 100 MB and 60 minutes" and by["audio"]["notes"] == ["English speech."]
+    assert by["pdf"]["limit"] == "Up to 100 MB and 500 pages" and by["csv"]["limit"] == "Up to 100 MB"
+    assert by["docx"]["title"] == "Word" and by["docx"]["label"] == "Word (.docx)" and by["pdf"]["title"] == "PDF"
+    assert all("{" not in line for f in got["formats"] for line in [f["limit"], f["summary"], *f["how"], *f["notes"]])
+
+    monkeypatch.setattr(get_settings(), "enabled_features", {"video": False, "xml": False})
+    monkeypatch.setattr(get_settings(), "max_audio_minutes", 30)
+    monkeypatch.setattr(get_settings(), "max_upload_mb", 250)
+    got = (await client.get("/api/help")).json()
+    names = [f["name"] for f in got["formats"]]
+    assert "video" not in names and "xml" not in names and "audio" in names
+    by = {f["name"]: f for f in got["formats"]}
+    assert by["audio"]["limit"] == "Up to 250 MB and 30 minutes" and by["docx"]["limit"] == "Up to 250 MB"
+
+    monkeypatch.setattr(get_settings(), "enabled_features", {})
+    monkeypatch.setattr(get_settings(), "max_video_mb", 750)
+    monkeypatch.setattr(get_settings(), "max_video_minutes", 90)
+    video = next(f for f in (await client.get("/api/help")).json()["formats"] if f["name"] == "video")
+    assert video["limit"] == "Up to 750 MB and 90 minutes" and video["max_mb"] == 750

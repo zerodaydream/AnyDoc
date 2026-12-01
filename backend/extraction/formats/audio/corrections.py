@@ -8,7 +8,7 @@ from typing import Any
 from backend.core.errors import AppError
 from backend.document_ir.models import IRBlock
 from backend.extraction.formats.audio.extractor import audio_location
-from backend.transcription.blocks import Paragraph, paragraph_blocks
+from backend.transcription.blocks import Paragraph, ToLocation, paragraph_blocks
 from backend.transcription.types import Transcript, Word
 
 MAX_TEXT, MAX_WORDS, MAX_NAME = 200, 60, 40  # one correction's text and span; a speaker name
@@ -20,10 +20,15 @@ class BadCorrection(AppError):
 
 
 def correct(
-    source: bytes, edits: list[dict[str, Any]], names: dict[int, str]
+    source: bytes,
+    edits: list[dict[str, Any]],
+    names: dict[int, str],
+    prefix: str = "aud",
+    to_location: ToLocation = audio_location,
 ) -> tuple[list[dict[str, Any]], list[IRBlock]]:
     """Validate corrections against transcript.json, drop those that restore the recogniser's words, and build the
-    blocks. `edits` are {start, end, text} over recogniser word indices [start, end), not overlapping."""
+    transcript blocks (video passes its own id prefix and location). `edits` are {start, end, text} over recogniser
+    word indices [start, end), not overlapping."""
     doc = json.loads(gzip.decompress(source))
     paras = doc["paragraphs"]
     bounds: list[tuple[int, int]] = []
@@ -69,4 +74,4 @@ def correct(
         if units:
             out.append(Paragraph(a, units, ranges))
     t = Transcript(words=[], duration=int(doc["duration"]), speakers=speakers, language=doc.get("language", "en"))
-    return kept, paragraph_blocks(t, out, "aud", audio_location, names)
+    return kept, paragraph_blocks(t, out, prefix, to_location, names)

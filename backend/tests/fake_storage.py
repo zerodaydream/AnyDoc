@@ -25,6 +25,9 @@ class MemoryStorage:
         self.files.setdefault(key, data)
         return StoredObject(key, key, len(data))
 
+    async def put_file(self, path: Path) -> StoredObject:
+        return await self.put_bytes(path.read_bytes())  # noqa: ASYNC240 - test fake, small files
+
     def _get(self, key: str) -> bytes:
         if check_key(key) not in self.files:
             raise NotFound("Stored file")

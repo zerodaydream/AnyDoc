@@ -11,7 +11,7 @@ const STAGE: Record<string, string> = {
 }
 // The backend reports 0 until reading starts; early stages still move the bar a little so it never looks stuck.
 const FLOOR: Record<string, number> = { uploaded: 0.03, validating: 0.05, queued: 0.07 }
-const WHAT: Record<string, string> = { image: 'image', pptx: 'slides', xlsx: 'sheets', audio: 'transcript' }
+const WHAT: Record<string, string> = { image: 'image', pptx: 'slides', xlsx: 'sheets', audio: 'transcript', video: 'video' }
 
 /** A sheet being read: shown while a viewer's files are made during processing (`opening` = processing is done and
  * the viewer is loading them). Progress bar from the document's progress, with a sheen so long steps visibly run. */

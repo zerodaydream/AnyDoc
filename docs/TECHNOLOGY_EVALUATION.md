@@ -738,3 +738,50 @@ audio, a 60+ minute recording through the full app (the spike measured diarizati
 per stretch and scales linearly), Linux container memory under `RLIMIT_AS`, Docker image build with ffmpeg. The merge
 threshold was tuned on synthetic voices; real voices are usually further apart, but the owner's recordings should
 confirm it.
+
+## D21. Video: scene frames, playback copy, MoviePy (M12) — added 2026-12-01
+
+**Problem.** Brief §2 / §8A: video = the audio speech pipeline on its soundtrack plus frame extraction. Owner
+(2026-12-01): on-screen text read by OCR, labelled AI descriptions for frames without text, 500 MB / 60 min, five
+containers, no evals. Questions: how to pick frames, what the browser plays, what it costs on the 8 GB M2.
+
+**Spike (scratchpad, timeboxed, no downloads).** Test clip: 6 slides drawn with Pillow (25 s each, last held 50 s),
+then 30 s of ffmpeg `testsrc2` motion; macOS `say` speech; H.264 1080p30 + AAC, 205 s. A 61-minute file was made by
+looping it (`-stream_loop`, stream copy). Homebrew ffmpeg 8 has libx264, libvpx and SVT-AV1 but no `drawtext`.
+
+| Frame selection on the clip (truth: changes at 0, 25, 50, 75, 100, 125 s; motion from 175 s) | found |
+|---|---|
+| ffmpeg `scdet` threshold 10 | 175 only (slide changes too small a share of the picture) |
+| 9×16 difference hash, keep when held still | 0, 74, 125 (missed 3 of 5) |
+| **160×90 grey, > 24 levels moved: change > 0.4% vs last kept and still < 0.2% for 1 s** | **0, 25, 50, 75, 100, 125** |
+
+PySceneDetect was not tried: its detectors also score whole-picture change (like `scdet`), and it would add OpenCV.
+
+| 61-minute file (1080p H.264), M2 | wall | peak RSS |
+|---|---|---|
+| decode at 1 fps + change detection | 108 s | 115 MB (ffmpeg) + 29 MB |
+| remux to faststart MP4 (`-c copy`) | 2 s | 56 MB |
+| transcode 1080p HEVC → 720p H.264, `veryfast` CRF 26 (5-min `testsrc2`, ×12) | 62 s / 5 min ≈ 12 min / h | 278 MB |
+| same, `faster` | 85 s / 5 min | 328 MB |
+| OCR one 1080p frame (`backend/ocr`) | 0.74 s (slide), 1.31 s (busy) | — |
+
+`testsrc2` is synthetic motion; real camera footage may encode slower or faster.
+
+**Target codec.** H.264 + AAC in MP4 plays and seeks in every browser. VP9/WebM was considered (BSD libvpx): WebKit
+reports Safari plays WebM through MSE only, not file playback (WebKit bug 216652), and user reports describe
+VP9-in-MP4 failures; not verified on a device here. AV1 needs recent hardware for Safari. Chosen: remux H.264 8-bit
+4:2:0 originals; transcode the rest to H.264 with libx264 (inside the ffmpeg program, as ADR-0014; Debian's ffmpeg
+is built with it). H.264 patent licensing for hosted encoding: not assessed, flagged for M-Prod.
+
+**MoviePy** (asked by the owner): MIT, an editing/compositing library that reads frames through an ffmpeg pipe, as
+`transcription/media.py` already does. It adds imageio, imageio-ffmpeg (bundling its own ffmpeg binary, licence not
+checked), proglog and decorator, and nothing this milestone needs (probe, one-pass frame sampling, remux/transcode).
+Not adopted.
+
+**After building, real models through the sandbox** (205 s spike clip, idle M2): 52 s wall (0.25 × real time), peak
+963 MB, 7 scenes, 58 words, 1 voice, remuxed. Every slide was first sent to vision (slides hold < 80 chars, the image
+threshold); video now describes only frames under 20 chars.
+
+**Not verified:** real recordings (phone video, screen recordings with scrolling, camera footage), a 60-minute video
+through the full app, Linux container memory with a transcode under `RLIMIT_AS`, Safari playback of the remuxed copy,
+the Debian ffmpeg's libx264 in a built image.

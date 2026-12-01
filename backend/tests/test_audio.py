@@ -17,13 +17,14 @@ from backend.core.errors import InvalidFile, TransientError
 from backend.document_ir.models import ExtractLimits
 from backend.extraction.formats.audio import extractor
 from backend.extraction.formats.audio.handler import AudioHandler
-from backend.extraction.formats.audio.locate import clock, label_audio, locate_audio
+from backend.extraction.formats.audio.locate import label_audio, locate_audio
 from backend.extraction.registry import budget, describe, detect
 from backend.extraction.sandbox import run_sandboxed
 from backend.grounding.validator import EvidenceBlock, validate_segment
 from backend.tests.audiogen import FakeDiarizer, FakeRecogniser, convert, energy_spans, tones
-from backend.transcription import diarize, engine, media, models
+from backend.transcription import diarize, engine, media, models, speech
 from backend.transcription.blocks import paragraph_blocks, paragraphs
+from backend.transcription.speech import clock
 from backend.transcription.types import SpeakerTurn, Transcript, Word
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
@@ -264,7 +265,7 @@ def test_extract_builds_speaker_paragraphs_renditions_and_metadata(tmp_path: Pat
     loc = r.blocks[1].source_location
     assert loc.kind == "audio" and loc.regions[0].word_start == 10 and loc.regions[0].start_ms >= 7900
     t = json.loads(gzip.decompress(r.renditions["transcript.json"]))
-    assert [p["speaker"] for p in t["paragraphs"]] == [0, 1] and t["low"] == extractor.LOW_WORD
+    assert [p["speaker"] for p in t["paragraphs"]] == [0, 1] and t["low"] == speech.LOW_WORD
     assert sum(len(p["words"]) for p in t["paragraphs"]) == 15 and len(t["peaks"]) == 110
     m4a = r.renditions["audio.m4a"]
     assert m4a[4:8] == b"ftyp"

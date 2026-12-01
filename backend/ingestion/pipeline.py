@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import tempfile
 import uuid
 from collections.abc import Callable
 from concurrent.futures import Future
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -126,31 +128,37 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             def on_progress(fraction: float, label: str) -> None:  # called on the sandbox's waiting thread
                 reports.append(asyncio.run_coroutine_threadsafe(show_progress(version_id, fraction, label, end), loop))
 
-            async with get_storage().local_path(v.storage_key) as path:
-                result: ExtractResult = await asyncio.to_thread(
-                    run_sandboxed,
-                    handler.extract,
-                    path,
-                    ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars),
-                    timeout_s=timeout_s,
-                    mem_mb=mem_mb,
-                    on_progress=on_progress,
-                )
-            # Every progress write lands before the next stage is set, so none can overwrite it.
-            await asyncio.gather(*(asyncio.wrap_future(f) for f in reports), return_exceptions=True)
-            check()
-            blocks: list[IRBlock] = result.blocks
-            vision: dict[str, Any] = {}
-            if result.vision:
-                await set_state(db, version_id, "processing", progress=end, stage_detail="Looking at pictures")
-                filled, vision = await fill_vision(result.vision)
-                blocks = _merge_vision(result.blocks, filled)
-                check()
-            # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
-            if result.renditions:
-                await set_state(db, version_id, "processing", progress=end, stage_detail="Saving the preview")
             storage = get_storage()
-            renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
+            # The extractor may leave large renditions (a video's playback copy) in `work`; removed on any exit.
+            with tempfile.TemporaryDirectory(prefix="anydoc-out-") as work:
+                async with storage.local_path(v.storage_key) as path:
+                    result: ExtractResult = await asyncio.to_thread(
+                        run_sandboxed,
+                        handler.extract,
+                        path,
+                        ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars, out_dir=work),
+                        timeout_s=timeout_s,
+                        mem_mb=mem_mb,
+                        on_progress=on_progress,
+                    )
+                # Every progress write lands before the next stage is set, so none can overwrite it.
+                await asyncio.gather(*(asyncio.wrap_future(f) for f in reports), return_exceptions=True)
+                check()
+                blocks: list[IRBlock] = result.blocks
+                vision: dict[str, Any] = {}
+                if result.vision:
+                    await set_state(db, version_id, "processing", progress=end, stage_detail="Looking at pictures")
+                    filled, vision = await fill_vision(result.vision)
+                    blocks = _merge_vision(result.blocks, filled)
+                    check()
+                # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
+                if result.renditions or result.rendition_files:
+                    await set_state(db, version_id, "processing", progress=end, stage_detail="Saving the preview")
+                renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
+                for name, file in result.rendition_files.items():
+                    if Path(file).parent != Path(work):  # the sandbox's answer names only files it wrote there
+                        raise InvalidFile("parse_failed", "The file couldn't be read (bad rendition).")
+                    renditions[name] = (await storage.put_file(Path(file))).key
             meta = {
                 **result.metadata,
                 **({"renditions": renditions} if renditions else {}),

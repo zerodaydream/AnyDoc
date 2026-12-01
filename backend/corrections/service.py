@@ -11,7 +11,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errors import AppError, Conflict
-from backend.core.models import AuditLog, Correction, DocumentVersion
+from backend.core.models import AuditLog, Block, Correction, DocumentVersion
+from backend.document_ir.models import IRBlock
 from backend.extraction.registry import handler_for
 from backend.indexing.store import known_embeddings, write_blocks, write_chunks
 from backend.security.auth import Principal
@@ -106,7 +107,24 @@ async def apply(db: AsyncSession, p: Principal, v: DocumentVersion, body: Correc
         raise Uncorrectable("not_correctable", "This document has nothing to correct.")
     async with get_storage().local_path(key) as path:
         source = await asyncio.to_thread(path.read_bytes)
-    kept, blocks = await asyncio.to_thread(correct, source, edits, {int(k): n for k, n in names.items()})
+    rows = (await db.scalars(select(Block).where(Block.version_id == v.id).order_by(Block.ordinal))).all()
+    current = [
+        IRBlock(
+            block_id=b.block_id,
+            ordinal=b.ordinal,
+            type=b.type,
+            content=b.content,
+            page=b.page,
+            source_location=b.source_location,
+            format_metadata=b.format_metadata,
+            confidence=b.confidence,
+            section_path=b.section_path,
+        )
+        for b in rows
+    ]
+    # The handler returns every block of the version: a video keeps its on-screen text blocks beside the transcript.
+    pairs = {int(k): n for k, n in names.items()}
+    kept, blocks = await asyncio.to_thread(correct, source, edits, pairs, current)
 
     owner = {"owner_id": v.owner_id, "workspace_id": v.workspace_id, "version_id": v.id}
     reuse = await known_embeddings(db, v.id)

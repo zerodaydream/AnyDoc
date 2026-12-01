@@ -33,6 +33,8 @@ from backend.extraction.formats.pptx.locate import label_pptx, locate_pptx
 from backend.extraction.formats.pptx.query import PPTX_QUERIES
 from backend.extraction.formats.text.handler import MARKDOWN, TXT
 from backend.extraction.formats.text.locate import label_text, locate_text
+from backend.extraction.formats.video.handler import VideoHandler
+from backend.extraction.formats.video.locate import label_video, locate_video
 from backend.extraction.formats.xlsx.handler import XlsxHandler
 from backend.extraction.formats.xlsx.locate import label_xlsx, locate_xlsx
 from backend.extraction.formats.xlsx.query import XLSX_QUERIES
@@ -92,6 +94,7 @@ HANDLERS: tuple[FormatHandler, ...] = (
     XmlHandler(),
     PptxHandler(),
     ImageHandler(),
+    VideoHandler(),  # before audio: both take .webm, and video claims only files with a picture
     AudioHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
@@ -127,15 +130,23 @@ def detect(filename: str, head: bytes) -> FormatHandler:
     """Extension and magic bytes must agree, and the format must be enabled. The parse test happens in extract()."""
     ext = Path(filename).suffix.lower()
     on = {h.name for h in enabled_handlers()}
-    for h in HANDLERS:
-        if ext in h.extensions:
+    named = [h for h in HANDLERS if ext in h.extensions]  # .webm is video or audio: the contents decide
+    if not named:
+        msg = f"{ext or 'This file type'} is not supported yet. Upload {supported()}."
+        raise InvalidFile("unsupported_format", msg)
+    for h in named:
+        if h.sniff(head):
             if h.name not in on:
                 msg = f"{h.label} uploads are turned off on this server. Upload {supported()}."
                 raise InvalidFile("format_disabled", msg)
-            if not h.sniff(head):
-                raise InvalidFile("type_mismatch", f"This file is named {ext}, but its contents aren't {h.label}.")
             return h
-    raise InvalidFile("unsupported_format", f"{ext or 'This file type'} is not supported yet. Upload {supported()}.")
+    raise InvalidFile("type_mismatch", f"This file is named {ext}, but its contents aren't {named[0].label}.")
+
+
+def upload_limit_mb(h: FormatHandler) -> int:
+    """Largest upload of this format: MAX_UPLOAD_MB unless the format sets its own (video)."""
+    own = getattr(h, "upload_limit_mb", None)
+    return int(own()) if callable(own) else get_settings().max_upload_mb
 
 
 def budget(h: FormatHandler) -> tuple[int, int]:
@@ -175,6 +186,7 @@ _LOCATORS: dict[str, Locator] = {
     "pptx": locate_pptx,
     "image": locate_image,
     "audio": locate_audio,
+    "video": locate_video,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -187,6 +199,7 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pptx": label_pptx,
     "image": label_image,
     "audio": label_audio,
+    "video": label_video,
 }
 
 

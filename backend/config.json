@@ -37,11 +37,15 @@
     "ASR_THREADS": 2,
     "ASR_LANGUAGE": "en",
     "ASR_MODEL_DIR": "",
-    "MAX_AUDIO_MINUTES": 180,
+    "MAX_AUDIO_MINUTES": 60,
     "DIARIZATION_ENABLED": true,
     "DIARIZATION_THRESHOLD": 0.6,
     "FFMPEG_PATH": "",
     "FFPROBE_PATH": ""
+  },
+  "VIDEO": {
+    "MAX_VIDEO_MB": 500,
+    "MAX_VIDEO_MINUTES": 60
   },
   "ENABLED_FEATURES": {
     "pdf": true,
@@ -55,7 +59,8 @@
     "xml": true,
     "pptx": true,
     "image": true,
-    "audio": true
+    "audio": true,
+    "video": true
   },
   "LLM": {
     "LLM_PROVIDER": "gemini",

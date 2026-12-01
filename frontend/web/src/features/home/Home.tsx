@@ -6,7 +6,7 @@ import { api, type DocumentOut } from '../../lib/api'
 import { ago, stamp } from '../../lib/time'
 import { useUi } from '../../stores/ui'
 import { FormatWord } from './FormatWord'
-import { MAX_MB, useUpload } from './upload'
+import { useUpload } from './upload'
 
 // ".docx" from the uploaded filename; empty when the title already ends with it or the file has none.
 const extOf = (d: DocumentOut) => {
@@ -21,7 +21,7 @@ export function Home() {
   const qc = useQueryClient()
   const openSession = useUi((s) => s.openSession)
   const docs = useQuery({ queryKey: ['documents'], queryFn: api.listDocuments })
-  const { take, busy: uploading, error: uploadError, extensions, kinds } = useUpload()
+  const { take, busy: uploading, error: uploadError, extensions, kinds, sizes } = useUpload()
   const picker = useRef<HTMLInputElement>(null)
 
   const start = useMutation({
@@ -59,7 +59,7 @@ export function Home() {
           <div className="min-w-0 flex-1">
             <p className="text-fg">{uploading ? 'Uploading…' : 'Drag and drop a file'}</p>
             <p className="text-[13px] text-muted">
-              {kinds}, up to {MAX_MB} MB
+              {kinds}, {sizes}
             </p>
           </div>
           <button

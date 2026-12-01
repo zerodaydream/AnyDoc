@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
+import { CircleHelp, Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FileIcon } from '../../components/FileIcon'
 import { Tooltip } from '../../components/ui/Tooltip'
@@ -13,7 +13,7 @@ import { TermsDialog } from '../legal/TermsDialog'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
-  const { sessionId, openSession, toggleSidebar, theme, toggleTheme } = useUi()
+  const { sessionId, openSession, toggleSidebar, theme, toggleTheme, help, openHelp } = useUi()
   const [terms, setTerms] = useState(false)
 
   const groups: [string, SessionOut[]][] = []
@@ -83,10 +83,22 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           {theme === 'dark' ? <Sun size={15} aria-label="Light theme" /> : <Moon size={15} aria-label="Dark theme" />}
         </button>
         <button
+          onClick={() => {
+            openHelp(true)
+            onNavigate?.()
+          }}
+          title="Help: what AnyDoc reads, and how"
+          aria-label="Help"
+          aria-current={help ? 'page' : undefined}
+          className={`ml-auto grid size-8 place-items-center rounded-md hover:bg-surface hover:text-fg ${help ? 'bg-surface text-fg' : 'text-muted'}`}
+        >
+          <CircleHelp size={15} aria-hidden />
+        </button>
+        <button
           onClick={() => setTerms(true)}
           title="Terms and conditions"
           aria-label="Terms and conditions"
-          className="ml-auto flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] text-muted hover:bg-surface hover:text-fg"
+          className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] text-muted hover:bg-surface hover:text-fg"
         >
           <ScrollText size={14} aria-hidden />
           Terms

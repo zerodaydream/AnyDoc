@@ -2,11 +2,11 @@
 
 Open a document, ask it questions, and click any answer to see the exact evidence highlighted in the original file.
 
-**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX), M7 (JSON), M8 (XML), M9 (PPTX), M10 (images + scanned PDFs, local OCR) and M11 (audio, local speech recognition + speaker labels) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`, XML (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`), `.pptx`, images (`.png .jpg .jpeg .webp .tif .tiff .gif .bmp .heic .heif`), audio (`.mp3 .wav .m4a .flac .ogg .opus .webm`, English); scanned PDF pages are OCR'd locally (RapidOCR, CPU, no download). Pictures and handwriting/signatures the OCR can't read are described by the vision model (`VISION` in `backend/config.json`) and labelled as AI readings. PPTX slides are rendered by LibreOffice when it is installed (`brew install --cask libreoffice`; set `SOFFICE_PATH` if it isn't on `PATH`); without it, slides show in a simplified layout and everything stays searchable and citable. See `PROGRESS.md`.
+**Status:** M1 (PDF), M3 (TXT, Markdown), M4 (DOCX), M5 (CSV), M6 (XLSX), M7 (JSON), M8 (XML), M9 (PPTX), M10 (images + scanned PDFs, local OCR), M11 (audio, local speech recognition + speaker labels) and M12 (video: speech + on-screen text) built and tested; M2 waits for evaluation documents. Formats: PDF, `.txt`, `.md`, `.docx`, `.csv`/`.tsv`, `.xlsx`, `.json`/`.jsonc`, `.jsonl`/`.ndjson`, XML (`.xml .xsd .xsl .rss .atom .gpx .kml .plist`), `.pptx`, images (`.png .jpg .jpeg .webp .tif .tiff .gif .bmp .heic .heif`), audio (`.mp3 .wav .m4a .flac .ogg .opus .webm`, English, up to 60 min); video (`.mp4 .mov .m4v .webm .mkv`, up to 500 MB and 60 min); scanned PDF pages are OCR'd locally (RapidOCR, CPU, no download). Pictures and handwriting/signatures the OCR can't read are described by the vision model (`VISION` in `backend/config.json`) and labelled as AI readings. PPTX slides are rendered by LibreOffice when it is installed (`brew install --cask libreoffice`; set `SOFFICE_PATH` if it isn't on `PATH`); without it, slides show in a simplified layout and everything stays searchable and citable. See `PROGRESS.md`.
 
 ## Run locally (default: Postgres in Docker, API + worker native)
 
-Prerequisites: Docker Desktop running, `uv` ≥ 0.13, Python 3.13, Node 22, and `ffmpeg` for audio (`brew install ffmpeg`;
+Prerequisites: Docker Desktop running, `uv` ≥ 0.13, Python 3.13, Node 22, and `ffmpeg` for audio and video (`brew install ffmpeg`;
 set `FFMPEG_PATH`/`FFPROBE_PATH` in `config.json` if it isn't on `PATH`).
 
 ```bash
@@ -51,6 +51,14 @@ speaker (pyannote segmentation + CAM++), all on CPU through sherpa-onnx; nothing
 takes roughly 13–15 minutes on an M2. Speakers are anonymous ("Speaker 2"). Words the recogniser was unsure of are
 underlined in the transcript, and citations from them are marked low-confidence: a transcript is never verbatim
 truth. Models are fetched once into `ASR_MODEL_DIR` (default `~/.cache/anydoc/models`) and checked by SHA-256.
+
+Help page text (the sidebar's help icon) lives in `backend/help.json`, one entry per format; formats turned off in
+`ENABLED_FEATURES` disappear from it, and limits in its text come from settings. Restart the API after editing it.
+
+Video (`VIDEO` in `config.json`): the soundtrack goes through the same speech pipeline; scene changes are found in one
+pass over the picture and their on-screen text is read by OCR (frames with almost no text are described by the vision
+model, labelled AI). The viewer plays an H.264 MP4 copy: H.264 originals are only repackaged (seconds), others are
+converted (about 12 minutes an hour on an M2). Phone metadata such as GPS is left out of the copy.
 
 ## Run everything in Docker
 

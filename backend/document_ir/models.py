@@ -168,6 +168,26 @@ class AudioLocation(BaseModel):
     char_end: int | None = None
 
 
+class VideoFrame(BaseModel):
+    # A scene: what was on screen from start_ms to end_ms. `index` is 1-based in frames.json; rects are normalised
+    # [x0, y0, x1, y1] of the upright picture, origin top-left, 0..1.
+    index: int
+    start_ms: int
+    end_ms: int
+    rects: list[Rect]
+
+
+class VideoLocation(BaseModel):
+    """Speech cites `regions` (as audio, over the same transcript rendition); on-screen text cites `frames`."""
+
+    kind: Literal["video"] = "video"
+    regions: list[AudioRegion] = []
+    frames: list[VideoFrame] = []
+    speaker: str | None = None
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
     PdfLocation
@@ -179,7 +199,8 @@ SourceLocation = Annotated[
     | XmlLocation
     | PptxLocation
     | ImageLocation
-    | AudioLocation,
+    | AudioLocation
+    | VideoLocation,
     Field(discriminator="kind"),
 ]
 
@@ -208,6 +229,9 @@ class IRBlock(BaseModel):
 class ExtractLimits(BaseModel):
     max_pages: int
     max_chars: int
+    # A directory the pipeline owns and removes afterwards: extractors write renditions too large to pass back as
+    # bytes there (ExtractResult.rendition_files). None where no such files are expected (table queries).
+    out_dir: str | None = None
 
 
 class VisionTask(BaseModel):
@@ -227,4 +251,7 @@ class ExtractResult(BaseModel):
     # Files the viewer reads instead of the original, derived from it at extraction (e.g. a spreadsheet's sheets as
     # gzipped JSON). Name -> bytes; stored next to the original and served by GET /api/documents/{id}/renditions/{name}.
     renditions: dict[str, bytes] = {}
+    # Large renditions (a video's playback copy): name -> path of a file inside ExtractLimits.out_dir, streamed to
+    # storage by the pipeline instead of crossing the sandbox pipe as bytes.
+    rendition_files: dict[str, str] = {}
     vision: list[VisionTask] = []  # pictures and unread ink for the vision model (images, scanned PDF pages)

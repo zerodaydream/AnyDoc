@@ -2,7 +2,7 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-12-01)
+## Current state (2026-12-02)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
@@ -31,6 +31,66 @@ Read this first every session. Update it last.
 - **M11 — Audio: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals skipped at the
   owner's request; real recordings not tried yet.** Owner decisions (2026-12-01): speaker labels in M11;
   `.mp3 .wav .m4a .flac .ogg .opus .webm`; evals skipped; "implement it elegantly".
+
+- **M12 — Video: built and tested on `feature/m11-audio-v2`, uncommitted (awaiting owner approval); evals skipped
+  at the owner's request; real videos not tried yet.** Owner decisions (2026-12-01, chosen ahead of M2, which stays
+  blocked, and M-Prod): speech + on-screen text (OCR of scene frames) + labelled AI vision for frames without text;
+  500 MB and 60 min for video, audio lowered to 60 min too; `.mp4 .mov .m4v .webm .mkv`; evals skipped; no MoviePy;
+  "implement it elegantly".
+
+## Help page + composer note (2026-12-02, owner request)
+- Help icon beside Terms opens `#/help` (over the open conversation; Back returns to it). Text from its own config
+  `backend/help.json` via `GET /api/help`: one entry per enabled format (title, summary, how it is read, example
+  questions, notes), in upload order; `{max_pages}` / `{max_audio_minutes}` / `{max_video_minutes}` filled from
+  settings; a format off in `ENABLED_FEATURES` drops out. Test enforces one help entry per handler.
+- `/api/formats` now carries `max_mb`; the browser checks each file against its own format's cap (fixes M12 gap: the
+  client refused videos over 100 MB) and the upload hint reads "up to 100 MB, Video up to 500 MB".
+- Composer: "AnyDoc may make mistakes. Verify important information."
+- Tests: backend 3 new (help, caps); frontend 257 (6 help/caps + disclaimer). Checked in Brave on the dev stack
+  (view only): help desktop, index jump, light, phone; composer note.
+
+## M12 — Video (2026-12-01, ADR-0016, evidence D21)
+- Spike (scratchpad, generated clips, no downloads): scene selection by a 160×90 grey change test (changed > 0.4% vs
+  last kept, still < 0.2% for 1 s, or every 60 s of motion) found all 6 slide changes exactly; `scdet` found none of
+  them, a 9×16 dHash 2 of 5. 61 min at 1 fps: 108 s, 115 MB. Remux 2 s. HEVC → 720p H.264 veryfast ≈ 12 min/h,
+  278 MB. OCR 0.7–1.3 s a frame. H.264 chosen over VP9 (Safari: WebKit bug 216652). MoviePy not adopted (D21).
+- Shared refactors: `transcription/speech.py` (audio's decode → VAD → diarize → ASR + `transcript_json`, used by
+  audio and video); `media.ffprobe/first_stream/binary`; `ocr.page_blocks(describe_below=)`; audio `correct(prefix,
+  to_location)`; `handler.correct(..., current)` gets the version's blocks (corrections service loads them).
+- Large renditions: `ExtractLimits.out_dir` (pipeline-owned temp dir) + `ExtractResult.rendition_files`, uploaded by
+  `Storage.put_file` (hashed in pieces; Drive resumable upload). Rendition endpoint serves `.mp4` as `video/mp4` with
+  Range.
+- Format `formats/video/`: `frames.py` (one ffmpeg pass, upright, long side ≤ 1920), `playback.py` (remux H.264 8-bit
+  4:2:0; audio-only convert; else libx264 veryfast CRF 26, short side ≤ 720; metadata/subtitles dropped; progress from
+  `-progress`), `extractor.py` (playback → scenes (OCR, same-text frames merged, ≤ 400, vision only under 20 chars)
+  → speech; `interleave` orders blocks by time and gives speech the last on-screen heading as section; renditions
+  `video.mp4` (file), `transcript.json`, `frames.json`, `frames.webp` sprite, `poster.webp`), `locate.py`
+  ("Speaker 2, 0:12–0:17" / "on screen at 0:24"), `handler.py` (box-type / Matroska video-track sniff, upload cap,
+  corrections keep scenes). `VideoLocation` in the IR.
+- Registry: `.webm` claimed by video (with a video track) then audio — `detect` tries every format naming an
+  extension; `upload_limit_mb` (video `MAX_VIDEO_MB` 500, else `MAX_UPLOAD_MB`); upload API checks it before and
+  while storing. Config `VIDEO` section, `ENABLED_FEATURES.video`, `MAX_AUDIO_MINUTES` 60.
+- Viewer: `viewers/media/MediaViewer` (the audio viewer, generalised; audio and video adapters are one line each);
+  `viewers/video/VideoStage` (picture fitted to the stage, poster, cited words boxed while their scene shows, dashed
+  for AI) and `SceneStrip` (sprite thumbnails, follows playback, seeks, citation numbers); Watch / Correct; silent
+  video says so and shows a plain scrubber. Video file icon (VID / MP4 / MOV …).
+- Tests: backend 612 passed with Postgres (18 in test_video.py + 2 API); frontend 251 (11 video). ruff, mypy strict,
+  `tsc -b`, eslint clean. Real models through the sandbox on the 205 s spike clip: 52 s, 963 MB peak, 7 scenes,
+  remuxed; it showed every slide going to vision (threshold now 20 chars, test added). E2E
+  `frontend/web/e2e/video-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m12e2e`, dropped after; ports
+  8001/5174; fake LLM; real speech + OCR; disk storage via a scratchpad `sitecustomize`): playback copy loads, strip
+  seeks and follows, speech citation washed, on-screen citation boxed over the paused picture, light, phone. Screens
+  reviewed; the black stage before playback was fixed with the poster.
+
+### M12 known limitations
+- Tried on generated clips only (slides + TTS, `testsrc2` motion); phone video, screen recordings that scroll, camera
+  footage and a 60-minute video through the app are untested. Evals skipped (owner).
+- Find searches the transcript, not on-screen text. Motion that never holds still is sampled once a minute; scenes past
+  400 are not read; vision descriptions capped by `VISION_MAX_CALLS` (40).
+- A `.webm` whose video track is declared after the first 1 KB is taken as audio (its picture is ignored).
+- Transcodes use all CPU threads; Linux memory under `RLIMIT_AS` with a transcode not measured; Safari playback and the
+  built image's libx264 not checked; H.264 patent licensing for hosted encoding to be assessed in M-Prod.
+- Corrections on video were tested at the handler and service level, not in the browser.
 
 ## Transcript corrections (2026-12-01, ADR-0015, owner request after M11)
 - Owner: let the user fix misheard words "elegantly". v1: word/phrase edits, find-and-replace, speaker names,
@@ -716,6 +776,8 @@ Read this first every session. Update it last.
 - OK to build the backend Docker image.
 
 ## Next
+- M12: owner review; try real videos (phone, screen recording, a 60-minute meeting); browser pass of Correct mode
+  on a video; then M2 when evaluation documents arrive, or M-Prod (owner's call).
 0. Restart the dev API + worker (they predate M4), then run the DOCX baseline:
    `uv run python -m eval.runners.run_eval eval/datasets/harbor_docx_synthetic.jsonl`; try real .docx files.
 1. Run the TXT/MD baselines against Gemini:

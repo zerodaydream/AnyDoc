@@ -33,6 +33,7 @@ class RangeBody:
 class Storage(Protocol):
     async def put_stream(self, chunks: AsyncIterator[bytes], max_bytes: int) -> StoredObject: ...
     async def put_bytes(self, data: bytes) -> StoredObject: ...
+    async def put_file(self, path: Path) -> StoredObject: ...
     def local_path(self, key: str) -> AbstractAsyncContextManager[Path]: ...
     async def open_range(self, key: str, range_header: str | None) -> RangeBody: ...
     async def exists(self, key: str) -> bool: ...
@@ -65,6 +66,16 @@ async def spool(chunks: AsyncIterator[bytes], max_bytes: int) -> AsyncIterator[t
         yield path, digest.hexdigest(), size
     finally:
         path.unlink(missing_ok=True)  # noqa: ASYNC240 - cleanup path, tiny syscall
+
+
+def file_sha256(path: Path) -> tuple[str, int]:
+    """SHA-256 and size of a file read in pieces (a derived file can be hundreds of MB)."""
+    digest, size = hashlib.sha256(), 0
+    with path.open("rb") as f:
+        while chunk := f.read(SPOOL_CHUNK):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
 
 
 _storage: Storage | None = None

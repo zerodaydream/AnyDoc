@@ -16,7 +16,7 @@ from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
 from backend.core.models import AuditLog, Block, Document, DocumentVersion
 from backend.corrections import service as corrections
-from backend.extraction.registry import describe, detect, enabled_handlers, handler_for
+from backend.extraction.registry import describe, detect, enabled_handlers, handler_for, upload_limit_mb
 from backend.ingestion.pipeline import set_state
 from backend.security.auth import Principal, get_principal
 from backend.storage import get_storage
@@ -111,8 +111,9 @@ async def upload(
 ) -> DocumentOut:
     """Raw-body upload streamed straight to storage (no multipart buffering)."""
     s = get_settings()
-    if int(request.headers.get("content-length") or 0) > s.max_upload_bytes:
-        raise InvalidFile("too_large", f"File is larger than {s.max_upload_mb} MB.")
+    largest = max([s.max_upload_mb, *(upload_limit_mb(h) for h in enabled_handlers())])
+    if int(request.headers.get("content-length") or 0) > largest * 2**20:
+        raise InvalidFile("too_large", f"File is larger than {largest} MB.")
     filename = filename.replace("/", "_").replace("\\", "_")
 
     body = request.stream()
@@ -124,13 +125,16 @@ async def upload(
     if not head:
         raise InvalidFile("empty_file", "The file is empty.")
     handler = detect(filename, head)  # extension + magic bytes, before anything is stored
+    limit_mb = upload_limit_mb(handler)  # videos get their own cap
+    if int(request.headers.get("content-length") or 0) > limit_mb * 2**20:
+        raise InvalidFile("too_large", f"{handler.label} files can be up to {limit_mb} MB.")
 
     async def all_chunks() -> AsyncIterator[bytes]:
         yield head
         async for chunk in body:
             yield chunk
 
-    stored = await get_storage().put_stream(all_chunks(), s.max_upload_bytes)
+    stored = await get_storage().put_stream(all_chunks(), limit_mb * 2**20)
     doc = Document(owner_id=p.owner_id, workspace_id=p.workspace_id, title=filename.rsplit(".", 1)[0][:512])
     db.add(doc)
     await db.flush()
@@ -220,7 +224,12 @@ async def get_file(
 
 
 # Rendition extension -> (media type, served with Range). Anything else is gzipped JSON.
-_RENDITION_TYPES = {".pdf": ("application/pdf", True), ".webp": ("image/webp", False), ".m4a": ("audio/mp4", True)}
+_RENDITION_TYPES = {
+    ".pdf": ("application/pdf", True),
+    ".webp": ("image/webp", False),
+    ".m4a": ("audio/mp4", True),
+    ".mp4": ("video/mp4", True),
+}
 
 
 @router.get("/{document_id}/renditions/{name}")
@@ -232,7 +241,7 @@ async def get_rendition(
     db: AsyncSession = Depends(session_dep),
 ) -> StreamingResponse:
     """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, a WebP page
-    image, a PDF (rendered slides) or an M4A (audio playback); PDF and M4A are served with Range like the original."""
+    image, a PDF (rendered slides), an M4A or MP4 (playback); PDF and media are served with Range like the original."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
@@ -343,6 +352,7 @@ class FormatOut(BaseModel):
     name: str
     label: str
     extensions: list[str]
+    max_mb: int  # upload cap for this format (videos have their own)
 
 
 formats_router = APIRouter(prefix="/api/formats", tags=["documents"])
@@ -351,4 +361,7 @@ formats_router = APIRouter(prefix="/api/formats", tags=["documents"])
 @formats_router.get("")
 async def formats() -> list[FormatOut]:
     """What can be uploaded. The upload UI reads this, so a new format needs no frontend change there."""
-    return [FormatOut(name=h.name, label=h.label, extensions=list(h.extensions)) for h in enabled_handlers()]
+    return [
+        FormatOut(name=h.name, label=h.label, extensions=list(h.extensions), max_mb=upload_limit_mb(h))
+        for h in enabled_handlers()
+    ]

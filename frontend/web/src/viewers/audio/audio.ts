@@ -1,4 +1,4 @@
-import type { AudioRegion, CorrectionEdit, SourceLocation } from '../../lib/api'
+import type { AudioRegion, CorrectionEdit, SourceLocation, VideoFrame } from '../../lib/api'
 
 /** transcript.json, written by backend/extraction/formats/audio/extractor.py. Times are ms; words are numbered in
  * order across paragraphs, as AudioRegion.word_start/word_end count them. */
@@ -16,7 +16,10 @@ export type TranscriptDoc = {
 /** A paragraph with the index of its first word, plus the flat word list the player follows. */
 export type Indexed = { paragraphs: (TParagraph & { first: number })[]; words: TWord[] }
 
-export const audioRegions = (l: SourceLocation): AudioRegion[] => (l.kind === 'audio' ? l.regions : [])
+/** Spoken stretches a location cites (a recording, or a video's soundtrack). */
+export const audioRegions = (l: SourceLocation): AudioRegion[] => (l.kind === 'audio' || l.kind === 'video' ? l.regions : [])
+/** Scenes a location cites (a video's on-screen text or picture). */
+export const videoFrames = (l: SourceLocation): VideoFrame[] => (l.kind === 'video' ? l.frames : [])
 
 export async function fetchTranscript(url: string, signal: AbortSignal): Promise<TranscriptDoc> {
   const r = await fetch(url, { signal })

@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_M
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /usr/local/bin/uv
 # PPTX rendering (ADR-0012): LibreOffice Impress headless, plus metric-compatible and CJK fonts (D18: CJK did not
 # render on macOS; Noto CJK on Linux is the intended fix). Not built or measured yet: awaiting the owner's OK.
-# Audio (ADR-0014): ffmpeg runs as a separate program to probe, decode and make the playback copy.
+# Audio and video (ADR-0014, ADR-0016): ffmpeg runs as a separate program to probe, decode and make playback copies
+# (video transcodes use its libx264 encoder; Debian builds ffmpeg with it, not yet checked in a built image).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libreoffice-impress fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core fonts-noto-cjk ffmpeg \
     && rm -rf /var/lib/apt/lists/*

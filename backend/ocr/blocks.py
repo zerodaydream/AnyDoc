@@ -32,8 +32,10 @@ def page_blocks(
     to_rect: ToRect,
     to_location: ToLocation,
     section: list[str],
+    describe_below: int = DESCRIBE_MAX_CHARS,
 ) -> tuple[list[IRBlock], list[VisionTask], list[str]]:
-    """Blocks in reading order (vision placeholders included, empty), their tasks, and the section path after."""
+    """Blocks in reading order (vision placeholders included, empty), their tasks, and the section path after. A page
+    with fewer recognised chars than `describe_below` is described whole."""
     texts: list[tuple[float, IRBlock]] = []
     for i, p in enumerate(page.paragraphs):
         content, spans = p.spans()
@@ -64,7 +66,7 @@ def page_blocks(
         block = _placeholder(f"{prefix}:{page_no}:ink{j}", "handwriting", page_no, to_rect(r), to_location, section)
         tasks.append(VisionTask(task="read", block=block, image=_crop(img, r), context=_near(page, r)))
         texts.append((r[1], block))
-    whole_page = not page.blank and page.text_chars < DESCRIBE_MAX_CHARS
+    whole_page = not page.blank and page.text_chars < describe_below
     if not whole_page:
         for j, r in enumerate(sorted(page.figures, key=_area, reverse=True)[:MAX_FIGURES]):
             block = _placeholder(f"{prefix}:{page_no}:fig{j}", "figure", page_no, to_rect(r), to_location, section)

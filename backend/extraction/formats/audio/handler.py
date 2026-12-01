@@ -6,7 +6,7 @@ from typing import Any
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.formats.audio.corrections import correct
 from backend.extraction.formats.audio.extractor import extract_audio
-from backend.extraction.formats.audio.locate import clock
+from backend.transcription.speech import clock
 
 
 class AudioHandler:
@@ -30,8 +30,9 @@ class AudioHandler:
         return extract_audio(path, limits)
 
     def correct(
-        self, source: bytes, edits: list[dict[str, Any]], names: dict[int, str]
+        self, source: bytes, edits: list[dict[str, Any]], names: dict[int, str], current: list[IRBlock]
     ) -> tuple[list[dict[str, Any]], list[IRBlock]]:
+        """The rebuilt transcript blocks replace all of `current` (an audio file holds nothing else)."""
         return correct(source, edits, names)
 
     def extent(self, page_count: int | None, meta: dict[str, Any]) -> str | None:

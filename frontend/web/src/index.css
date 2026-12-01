@@ -2462,3 +2462,169 @@ button.ad-jt-chev:hover {
     opacity: 0.5;
   }
 }
+
+/* Video viewer (M12): the picture on a dark stage above the shared player, then the scene strip and transcript.
+   Cited on-screen text is boxed with the image viewer's marks; a cited scene's thumbnail carries the clay edge. */
+.ad-aud {
+  container-type: size;
+}
+.ad-vid-stage {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  height: min(46cqh, 560px);
+  min-height: 120px;
+  background: #0e0e0d;
+}
+.ad-vid-frame {
+  position: relative;
+}
+.ad-vid-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  background: #000;
+}
+.ad-vid-failed {
+  position: absolute;
+  inset: auto 16px 12px;
+  color: #f2f0eb;
+  font-size: 13px;
+  text-align: center;
+}
+.ad-vid-strip {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.ad-vid-scene {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 500 12px/1 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.ad-vid-thumb {
+  display: block;
+  border-radius: 4px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  opacity: 0.7;
+  transition: opacity 150ms;
+}
+.ad-vid-scene:hover .ad-vid-thumb,
+.ad-vid-scene[data-now] .ad-vid-thumb,
+.ad-vid-scene[data-cited] .ad-vid-thumb {
+  opacity: 1;
+}
+.ad-vid-scene[data-now] {
+  color: var(--text);
+}
+.ad-vid-scene[data-now] .ad-vid-thumb {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.ad-vid-scene[data-cited] .ad-vid-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-vid-scene[data-cited][data-low] .ad-vid-thumb {
+  outline-color: var(--warn);
+}
+.ad-vid-scene:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.ad-vid-at {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ad-vid-at b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+}
+.ad-aud-wave[data-empty] {
+  height: 18px;
+}
+.ad-aud-wave[data-empty]::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 30%, transparent);
+}
+.ad-aud-wave[data-empty] .ad-aud-played {
+  inset: 50% auto auto 0;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ad-aud-empty {
+  max-width: 70ch;
+  margin: 24px auto 0;
+  padding: 0 28px;
+  color: var(--text-muted);
+  font: italic 15px/1.5 var(--font-serif);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-vid-thumb {
+    transition: none;
+  }
+}
+
+/* Help page: the index entry for the format being read carries the clay edge. */
+.ad-help-index[aria-current] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Help page: what a format accepts reads at a glance: the size cap as a clay-edged badge beside the format's name,
+   its extensions as chips beneath. */
+.ad-help-ext,
+.ad-help-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 12.5px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.ad-help-cap {
+  padding: 0 9px 0 8px;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
+}
+.ad-help-cap svg {
+  color: var(--accent);
+}

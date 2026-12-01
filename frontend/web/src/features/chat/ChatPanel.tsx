@@ -247,7 +247,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         </div>
       </div>
       <form
-        className="mx-auto w-full max-w-[70ch] px-4 pb-4"
+        className="mx-auto w-full max-w-[70ch] px-4 pb-2"
         onSubmit={(e) => {
           e.preventDefault()
           void ask(draft)
@@ -302,6 +302,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             )}
           </div>
         </div>
+        <p className="mt-2 text-center text-[12px] leading-4 text-muted/80">
+          AnyDoc may make mistakes. Verify important information.
+        </p>
       </form>
     </section>
   )

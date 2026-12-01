@@ -1,7 +1,7 @@
 import { Files, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useUi } from '../../stores/ui'
-import { MAX_MB, UploadContext, useUploadFlow } from './upload'
+import { UploadContext, useUploadFlow } from './upload'
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
 // While dragging, browsers expose how many items are coming (not their names); 0 when they don't say.
@@ -87,7 +87,7 @@ export function FileDrop({ children }: { children: ReactNode }) {
               <div>
                 <p className="font-serif text-[22px] leading-8 text-fg">Drop to start a new conversation</p>
                 <p className="mt-1 text-[13px] text-muted">
-                  {upload.kinds}, up to {MAX_MB} MB
+                  {upload.kinds}, {upload.sizes}
                 </p>
               </div>
             </div>
