@@ -95,6 +95,31 @@ class GeminiProvider:
                 raise TransientError(f"gemini {e.code}") from e
             raise
 
+    async def see(
+        self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str
+    ) -> str:
+        config = types.GenerateContentConfig(
+            system_instruction=system, response_mime_type="application/json", response_schema=schema, temperature=0.0
+        )
+        content = types.Content(
+            role="user", parts=[types.Part.from_bytes(data=image, mime_type="image/jpeg"), types.Part(text=prompt)]
+        )
+        started = time.perf_counter()
+        try:
+            r = await self._client.aio.models.generate_content(model=model, contents=content, config=config)
+        except errors.APIError as e:
+            if e.code == 400:
+                raise UnsupportedOption(f"{model} rejected this image request: {str(e.message)[:200]}") from e
+            if e.code in _RETRYABLE:
+                raise TransientError(f"gemini {e.code}") from e
+            raise
+        if um := r.usage_metadata:
+            usage.update(
+                model=model, input_tokens=um.prompt_token_count or 0, output_tokens=um.candidates_token_count or 0
+            )
+        usage["latency_ms"] = int((time.perf_counter() - started) * 1000)
+        return r.text or ""
+
     async def describe_models(self, model_ids: list[str]) -> list[dict[str, Any]]:
         async def one(mid: str) -> dict[str, Any]:
             failed_at = self._failed.get(mid)

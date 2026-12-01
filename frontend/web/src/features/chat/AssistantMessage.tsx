@@ -2,10 +2,11 @@ import { CircleAlert, ChevronDown, Lightbulb, Square } from 'lucide-react'
 import { useState } from 'react'
 import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
-import { CitationMark, SourceQuote } from '../citations/Citations'
+import { SourceQuote } from '../citations/Citations'
 import { numbered, type LiveAnswer } from './answerReducer'
 import { revealSegments, useRevealed } from './smoothReveal'
-import { Words } from './Words'
+import { AnswerMarkdown } from './AnswerMarkdown'
+import { joinSegments } from './markdown'
 import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
 import { WebAnswer } from './WebAnswer'
@@ -46,9 +47,9 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   const revealed = useRevealed(id, total, live, live && received) // a live answer reveals from its start, even if it arrived whole
   const streaming = received || revealed < total
   const animating = live || revealed < total // saved answers render still
-  const [firstShown] = useState(revealed) // already on screen when mounted: no fade-in replay
-  const starts = segments.reduce<number[]>((acc, s, i) => [...acc, i ? acc[i - 1] + segments[i - 1].text.length : 0], [])
   const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
+  // Source offset already on screen when mounted: no fade-in replay.
+  const [firstShown] = useState(() => joinSegments(segs.map((s) => s.text)).source.length)
   const sources = segs.flatMap((s) => (s.retracted ? [] : s.numbered))
   const hasText = segs.some((s) => s.text && !s.retracted)
   const webStarted = !!(webSearching || web)
@@ -72,27 +73,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         ) : (
           !waiting &&
           (hasText || !error) && (
-            <p className={streaming ? 'ad-caret' : undefined}>
-              {segs.map((s, i) =>
-                s.retracted ? (
-                  <span key={i} className="text-muted line-through decoration-muted/60" title="Removed: couldn’t be verified against the document">
-                    {s.text}{' '}
-                  </span>
-                ) : (
-                  <span key={i}>
-                    {/* Words fade in as they're revealed; the last word + its pills never wrap apart. */}
-                    <Words
-                      text={s.text}
-                      animate={animating}
-                      stillBefore={firstShown - (starts[i] ?? 0)}
-                      tail={s.numbered.map(({ n, c }) => (
-                        <CitationMark key={n} id={id} n={n} citation={c} />
-                      ))}
-                    />
-                  </span>
-                ),
-              )}
-            </p>
+            <AnswerMarkdown id={id} segs={segs} partial={streaming} animate={animating} stillBefore={firstShown} />
           )
         )}
 

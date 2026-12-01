@@ -138,6 +138,89 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - Toolbar: the view toggle never shrinks, and the Find box gives up width first. Below `sm`, the zoom percentage and
   fit-width are hidden so three modes fit at 390 px.
 
+## File icons (2026-11-30, owner-approved original artwork)
+- `components/FileIcon.tsx`: a page with a rounded folded corner, a sketch of the format's content (text lines for
+  PDF/TXT/DOCX, a heading bar for MD, a grid for CSV/XLSX, braces for JSON, a tag for XML, a slide for PPTX), and the
+  extension on the format's colour: PDF red, TXT grey, MD slate, DOC blue, CSV/XLS green, JSON amber, XML violet,
+  PPT orange. Page fill/line follow the theme (`--icon-page`, `--icon-line`); badge colours are the same in both.
+- Picked by the backend's validated format (sessions carry `document_format`), else the file name's extension.
+  Decorative beside a written name; labelled when it stands alone.
+- Placed: sidebar conversation rows (26 px), conversation header (22 px, with the document name under the title),
+  home recent documents (26 px), the empty conversation's document chip (18 px), the composer's document line
+  (16 px), the processing screen (48 px), and the sidebar hover card.
+- Sidebar hover card: every conversation shows its full title and its document (icon + full name) on hover, not only
+  cut-off titles (owner report: short titles showed no popup).
+- Untitled UI's icons were not used: their licence forbids exposing assets in browser-accessible code.
+
+## Slide viewer (M9, PPTX)
+- One slide at a time on the sunken canvas. The slide is paper (white in both themes, hairline edge), letterboxed to
+  fit. The render is LibreOffice's (pdf.js canvas); without one, slides are laid out from the file's text (frames,
+  bullets, tables, simple column charts, dashed alt-text chips) and the caption says "Simplified layout".
+- **The bold element: `<` / `>` paddles**, full-height 44 px rails on the slide's edges. Quiet (35%) until the stage is
+  hovered or a paddle is focused; hidden at the first / last slide; always visible on touch screens. Keys: ← → PageUp
+  PageDown Space Home End. Touch: a mostly horizontal swipe past 48 px. The new slide slides in 28 px from the side it
+  came from (220 ms; none with reduced motion).
+- Filmstrip (152 px, hidden below `md`): section names as dividers, numbered thumbnails, the current one ringed in
+  clay, hidden slides dimmed with an eye-off glyph, cited slides with the citation's number in a clay tab.
+- Caption row under the slide: number + title, tags ("Hidden in the slide show", "Simplified layout", "Some text may
+  look different" in warn), panel toggle, full screen (black surround, `<` `>` still work).
+- Scrubber: one segment per slide, filled in clay up to the current one, hidden slides hatched, a clay dot above
+  every cited slide; hover shows the slide's name, click or drag jumps.
+- Panel (remembered open/closed): **Notes** in the serif reading voice, **Data** (each table and the data behind each
+  chart, cited cells washed), **Comments** (author, date, text). A clay dot on a tab that holds evidence.
+- Evidence: cited words washed with the shared mark; a shape without word boxes gets an outlined frame; the pin sits
+  above the cited words (beside them it would cover neighbouring text on dense slides). Notes and comments get the
+  inline wash with a clay underline. Find outlines the matching shape in warn and washes matches in the panel.
+- Modes in the toolbar toggle: **Slides**, **Grid** (all slides, cited ones marked), **Outline** (every slide's text,
+  tables and notes on the Markdown page, for screen readers and small screens).
+
+## Image viewer (M10, images and scans)
+- Pages stacked on the sunken canvas, each a white sheet with a hairline edge, fit to width; `Image` / `Text` modes in
+  the toolbar toggle. Pages OCR found sideways are shown upright; a quiet rotate button (top right of each page,
+  visible on hover, focus and touch screens) turns a page 90° at a time.
+- Evidence uses the shared wash and margin pin, drawn in screen space so the clay bar and numeral stay upright on a
+  turned page; words of one line join into one mark. A citation covering most of the page is an outlined frame.
+- **AI readings** (a picture described, handwriting or a signature read by the vision model): a dashed clay edge on the
+  mark, a dashed outline on the pill, "read by AI vision" after the location, and the pill's title "Read by AI from a
+  picture: check the original". Low-confidence OCR keeps `--warn`.
+- An invisible text layer over each page lets people select and copy what OCR read; find outlines matches in warn.
+- Text mode: what OCR read, in the serif reading voice, one paragraph per line; low-confidence words get a dotted warn
+  underline with their confidence on hover; cited words are washed.
+- File icon: teal badge with a picture glyph; the badge shows the image's own kind (JPG, PNG, HEIC…).
+- While an image, deck or workbook is still processing (its viewer files don't exist yet) the viewer pane shows a
+  paper sheet with breathing skeleton lines and a clay scan line passing down it, "Preparing your image/slides/sheets",
+  the live stage, a clay progress bar (document progress, with a sheen so long steps visibly run) and its percentage,
+  and "It appears here as soon as it's ready". When processing ends it becomes "Opening your image" with a sliding
+  bar until the viewer has something to show (first page image decoded), so no blank page appears; for other formats
+  it fades in only if loading takes over 250 ms. Static under reduced motion; "No preview for this file" if
+  processing failed. Owner report 2026-11-30: it used to say "no viewer files" during processing.
+
+## Audio viewer (M11, recordings)
+- Player on top (`--bg`, hairline below): a round clay play button, back/forward 10 s, `0:42 / 12:05` in tabular
+  figures, a speed button cycling 0.75–2×, and a waveform from the recording's loudness: muted bars, the played part in
+  clay. Click or drag the waveform to seek; arrow keys step 5 s; space plays and pauses.
+- Transcript below in the serif reading voice (17/30 px, max 70 ch). Each paragraph has a header with the speaker
+  (a coloured dot + "Speaker 2", only when several voices were found) and its start time, which plays from there.
+  Speaker dots use `--spk-0…5` (blue, green, violet, ochre, teal, rose; darker in light theme), never the clay accent.
+- The word being spoken gets a soft clay wash that follows playback and keeps itself in view, except for 3 s after
+  the reader scrolls. Clicking any word plays from it (selecting text to copy does not seek).
+- Low-confidence words (recogniser confidence < 0.7): dotted warn underline, "Low confidence (40%): the recogniser may
+  have misheard this" on hover. A transcript is never presented as verbatim truth.
+- Evidence: cited words get the shared wash with a clay underline, the margin pin numeral and a small "▶ Play" chip
+  that plays just the cited stretch and stops; the same stretch is a clay band on the waveform. Low-confidence
+  citations use `--warn`. A citation seeks the player to its start but never interrupts what is playing.
+- File icon: rose badge with a waveform glyph; the badge shows the recording's kind (MP3, WAV, M4A…).
+- Correcting (ADR-0015): the toolbar's view toggle offers Listen / Correct. Correct adds a quiet bar under the
+  player (`--surface`): one line on what correcting does, "Replace… with…" + "Replace N matches", the count and
+  "Undo all" (asks once more). Words take a text cursor; a click, or a selection inside a paragraph, turns them
+  into an inline field in the reading voice (clay border + soft ring): Enter or leaving saves, Escape cancels,
+  empty removes, "Restore" brings back what the recogniser heard. Speakers become dotted buttons that open a name
+  field. Corrected words sit on a soft clay tint (owner: underline and dot rejected); hovering draws a hand-drawn clay
+  arrow up to an italic "edited · was “…”" label above the word (owner sketch). Answers given before a correction carry a muted
+  line: "Corrected since this answer: its quotes show the earlier wording."
+- While processing: the shared preparing sheet, "Preparing your transcript", with the live stage ("Telling the voices
+  apart", "Transcribing: 12:00 of 61:00").
+
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
   "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.

@@ -22,7 +22,6 @@ services:
     env_file: .env
     environment: &backend_env
       DATABASE_URL: postgresql+psycopg://anydoc:anydoc@postgres:5432/anydoc
-      DATA_DIR: /data
       EMBED_DEVICE: cpu
     command: ["python", "-m", "backend.migrate"]
     depends_on: { postgres: { condition: service_healthy } }
@@ -35,7 +34,7 @@ services:
       <<: *backend_env
       CORS_ORIGINS: http://localhost:8080
     command: ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
-    volumes: [data:/data, hfcache:/root/.cache/huggingface]
+    volumes: [hfcache:/root/.cache/huggingface]
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   worker:
@@ -44,7 +43,7 @@ services:
     env_file: .env
     environment: *backend_env
     command: ["python", "-m", "backend.workers"]
-    volumes: [data:/data, hfcache:/root/.cache/huggingface]
+    volumes: [hfcache:/root/.cache/huggingface]
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:
@@ -55,5 +54,4 @@ services:
 
 volumes:
   pgdata:
-  data:
   hfcache:

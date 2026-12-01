@@ -32,3 +32,14 @@ class InvalidFile(AppError):
 
 class TransientError(Exception):
     """Retryable infrastructure failure (rate limit, timeout)."""
+
+
+class StorageUnavailable(TransientError, AppError):
+    """File storage (Google Drive) is unreachable, rate-limited or not configured. Retried by the worker."""
+
+    status_code = 503
+
+    def __init__(
+        self, code: str = "storage_unavailable", message: str = "File storage is unavailable. Try again."
+    ) -> None:
+        AppError.__init__(self, code, message)

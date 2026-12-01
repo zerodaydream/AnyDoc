@@ -3,8 +3,10 @@ import { Menu, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-rea
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels'
 import { ChatPanel } from '../features/chat/ChatPanel'
+import { HelpPage } from '../features/help/HelpPage'
 import { Home } from '../features/home/Home'
 import { Sidebar } from '../features/sessions/Sidebar'
+import { FileIcon } from '../components/FileIcon'
 import { Wordmark } from '../components/Logo'
 import { ProcessingState } from '../features/workspace/ProcessingState'
 import { api, TERMINAL, type SessionOut } from '../lib/api'
@@ -24,7 +26,7 @@ const iconBtn = 'grid size-8 place-items-center rounded-md text-muted hover:bg-s
 
 export function App() {
   const wide = useWide()
-  const { sessionId, sidebarOpen, toggleSidebar } = useUi()
+  const { sessionId, help, sidebarOpen, toggleSidebar } = useUi()
   const [drawer, setDrawer] = useState(false)
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [wide, toggleSidebar])
 
-  const main = sessionId ? <SessionView key={sessionId} sessionId={sessionId} wide={wide} /> : <Home />
+  const main = help ? <HelpPage /> : sessionId ? <SessionView key={sessionId} sessionId={sessionId} wide={wide} /> : <Home />
 
   if (!wide) {
     return (
@@ -109,15 +111,20 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
   }, [sessions.isSuccess, session, openSession])
 
   if (!session || !doc.data) return null
+  // Both panes enter softly on open: the conversation first, the document a beat later (.ad-enter in index.css).
   const chat = (
-    <div className="flex h-full flex-col">
+    <div className="ad-enter flex h-full flex-col">
       {wide && <ChatHeader session={session} indent={!sidebarOpen} />}
       <div className="min-h-0 flex-1">
-        {doc.data.status === 'ready' ? <ChatPanel session={session} doc={doc.data} /> : <ProcessingState doc={doc.data} />}
+        {doc.data.status === 'ready' ? <ChatPanel key={session.id} session={session} doc={doc.data} /> : <ProcessingState doc={doc.data} />}
       </div>
     </div>
   )
-  const viewer = <DocumentViewer key={doc.data.id} doc={doc.data} />
+  const viewer = (
+    <div className="ad-enter ad-enter-late h-full">
+      <DocumentViewer key={doc.data.id} doc={doc.data} />
+    </div>
+  )
 
   if (!wide) {
     return (
@@ -146,8 +153,12 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
 
 function ChatHeader({ session, indent }: { session: SessionOut; indent: boolean }) {
   return (
-    <div className={`flex h-14 shrink-0 items-center border-b border-line pr-4 ${indent ? 'pl-12' : 'pl-5'}`}>
-      <h1 className="truncate text-[14px] font-medium text-fg">{session.title ?? 'New conversation'}</h1>
+    <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-4 ${indent ? 'pl-12' : 'pl-5'}`}>
+      <FileIcon format={session.document_format} size={22} label={session.document_title} />
+      <div className="min-w-0">
+        <h1 className="truncate text-[14px] font-medium leading-5 text-fg">{session.title ?? 'New conversation'}</h1>
+        <p className="truncate text-[12px] leading-4 text-muted">{session.document_title}</p>
+      </div>
     </div>
   )
 }

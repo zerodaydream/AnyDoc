@@ -168,6 +168,8 @@ def validate_segment(
         flags = []
         if block.confidence is not None and block.confidence < LOW_CONFIDENCE:
             flags.append("low_confidence")
+        if block.format_metadata.get("origin") == "vision":  # an AI reading of a picture, not the document's text
+            flags.append("ai_vision")
         location = locate(block.kind, block.content, block.page, block.format_metadata, start, end)
         citations.append(
             Citation(

@@ -1,10 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, FileText, Upload } from 'lucide-react'
+import { CircleAlert, Upload } from 'lucide-react'
+import { FileIcon } from '../../components/FileIcon'
 import { useRef } from 'react'
 import { api, type DocumentOut } from '../../lib/api'
 import { ago, stamp } from '../../lib/time'
 import { useUi } from '../../stores/ui'
-import { MAX_MB, useUpload } from './upload'
+import { FormatWord } from './FormatWord'
+import { useUpload } from './upload'
+
+// ".docx" from the uploaded filename; empty when the title already ends with it or the file has none.
+const extOf = (d: DocumentOut) => {
+  const dot = d.filename.lastIndexOf('.')
+  const ext = dot > 0 ? d.filename.slice(dot).toLowerCase() : ''
+  return ext && !d.title.toLowerCase().endsWith(ext) ? ext : ''
+}
 
 const when = (d: DocumentOut) => `Added ${stamp(d.created_at)}` + (d.ingested_at ? ` · Ready ${stamp(d.ingested_at)}` : '')
 
@@ -12,7 +21,7 @@ export function Home() {
   const qc = useQueryClient()
   const openSession = useUi((s) => s.openSession)
   const docs = useQuery({ queryKey: ['documents'], queryFn: api.listDocuments })
-  const { take, busy: uploading, error: uploadError, extensions, kinds } = useUpload()
+  const { take, busy: uploading, error: uploadError, extensions, kinds, sizes } = useUpload()
   const picker = useRef<HTMLInputElement>(null)
 
   const start = useMutation({
@@ -32,7 +41,10 @@ export function Home() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex h-full min-h-[520px] max-w-[640px] flex-col px-6 pb-8 pt-[14vh]">
         <h1 className="font-serif text-[34px] leading-[42px] tracking-[-0.015em] text-fg">
-          Ask your document. See where every answer comes from.
+          <span className="block">
+            Ask your <FormatWord />.
+          </span>{' '}
+          See where every answer comes from.
         </h1>
         <p className="mt-3 max-w-[52ch] text-[16px] leading-[26px] text-muted">
           Each answer is checked against the file and pinned to the exact line it quotes. If the document doesn’t say,
@@ -47,7 +59,7 @@ export function Home() {
           <div className="min-w-0 flex-1">
             <p className="text-fg">{uploading ? 'Uploading…' : 'Drag and drop a file'}</p>
             <p className="text-[13px] text-muted">
-              {kinds}, up to {MAX_MB} MB
+              {kinds}, {sizes}
             </p>
           </div>
           <button
@@ -91,8 +103,12 @@ export function Home() {
                     title={when(d)}
                     className="group flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-surface/50"
                   >
-                    <FileText size={17} className="shrink-0 text-muted group-hover:text-accent" />
-                    <span className="min-w-0 flex-1 truncate text-fg">{d.title}</span>
+                    <FileIcon format={d.format} filename={d.filename} size={26} className="transition-transform duration-150 group-hover:-translate-y-px motion-reduce:transition-none" />
+                    {/* The extension stays visible even when a long title truncates. */}
+                    <span className="flex min-w-0 flex-1 items-baseline">
+                      <span className="truncate text-fg">{d.title}</span>
+                      {extOf(d) && <span className="shrink-0 text-muted">{extOf(d)}</span>}
+                    </span>
                     <span className="shrink-0 text-[13px] tabular-nums text-muted">
                       {d.extent}
                       <span aria-hidden> · </span>

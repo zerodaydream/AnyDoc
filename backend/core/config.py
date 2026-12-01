@@ -71,12 +71,17 @@ class Settings(BaseSettings):
         return init_settings, dotenv_settings, env_settings, JsonConfigSource(settings_cls), file_secret_settings
 
     app_env: str = "local"
-    data_dir: Path = Path("./var/data")
     database_url: str = "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]  # comma-separated in env
 
     local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
     local_workspace_id: UUID = UUID("62671d53-cf13-438b-84f9-02f008942491")
+    # Google Drive file storage.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_refresh_token: str = ""
+    gdrive_folder_name: str = "AnyDoc_Ingestion_V1"  # only used when the app folder is first created
+    gdrive_auth_port: int = 8765  # consent redirect http://127.0.0.1:<port>, registered on the Web OAuth client
     admin_token: str = ""  # enables /api/admin/* (sent as X-Admin-Token); empty = admin endpoints don't exist
 
     max_upload_mb: int = 100
@@ -85,6 +90,28 @@ class Settings(BaseSettings):
     parse_timeout_s: int = 120
     parse_memory_mb: int = 1024
     query_timeout_s: int = 30  # one table query plan (CSV), run in the parsing sandbox
+    # PPTX slides are rendered by LibreOffice headless (ADR-0012). Empty path = find `soffice` on PATH. Keep the
+    # timeout well under PARSE_TIMEOUT_S: reading the deck and matching text run after it in the same sandbox.
+    soffice_path: str = ""
+    pptx_render_timeout_s: int = 60
+    # Formats that may run OCR (images, scanned PDF pages, ADR-0013) get a longer sandbox budget: ~5 s per page on CPU.
+    ocr_timeout_s: int = 1800
+    # Audio (ADR-0014): local speech recognition + speaker diarization, ~0.4 x real time on 2 CPU threads. The
+    # recogniser needs ~1 GB beside the decoded recording (~230 MB an hour), so audio gets its own sandbox budget.
+    # A 60-minute video: speech ~15 min, frames + OCR ~5 min, a transcode (non-H.264 originals) ~12 min (D21).
+    asr_timeout_s: int = 7200
+    asr_memory_mb: int = 3072
+    asr_threads: int = 2
+    asr_language: str = "en"  # English only for now; stored on each transcript so more languages add a model
+    asr_model_dir: str = ""  # empty = ~/.cache/anydoc/models; models are fetched there on first use (~520 MB)
+    max_audio_minutes: int = 60
+    # Video (ADR-0016): its own upload cap (documents keep MAX_UPLOAD_MB) and length limit.
+    max_video_mb: int = 500
+    max_video_minutes: int = 60
+    diarization_enabled: bool = True
+    diarization_threshold: float = 0.6  # voice distance below which two stretches are the same speaker
+    ffmpeg_path: str = ""  # empty = find on PATH
+    ffprobe_path: str = ""
     worker_concurrency: int = 2
     enabled_features: dict[str, bool] = {}
 
@@ -107,6 +134,12 @@ class Settings(BaseSettings):
     # leaves room for instructions, schema, question and history.
     groq_context_token_budget: int = 4000
     max_question_chars: int = 4000
+    # Vision model (ADR-0013): describes pictures and reads handwriting/signatures the OCR couldn't. Sends page images
+    # and crops to the provider; off when false. Results are labelled as AI readings, never as document text.
+    vision_enabled: bool = True
+    vision_model: str = "gemini-3.5-flash-lite"
+    vision_max_calls: int = 40  # per document version; the rest are skipped and counted in metadata
+    vision_concurrency: int = 2
     full_context_token_budget: int = 120_000
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)

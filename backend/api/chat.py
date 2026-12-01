@@ -36,7 +36,9 @@ class SessionOut(BaseModel):
     title: str | None
     document_id: uuid.UUID
     document_title: str
+    document_filename: str  # uploaded name with its extension, shown on hover
     document_status: str
+    document_format: str | None  # validated format ("pdf", "pptx"), for the file icon beside the conversation
     created_at: datetime
     updated_at: datetime
 
@@ -76,7 +78,13 @@ class MessageOut(BaseModel):
 
 def _scoped(p: Principal) -> Any:
     return (
-        select(ChatSession, Document.title, DocumentVersion.status)
+        select(
+            ChatSession,
+            Document.title,
+            DocumentVersion.status,
+            DocumentVersion.detected_format,
+            DocumentVersion.filename,
+        )
         .join(Document, Document.id == ChatSession.document_id)
         .join(
             DocumentVersion,
@@ -87,13 +95,15 @@ def _scoped(p: Principal) -> Any:
 
 
 def _out(row: Any) -> SessionOut:
-    c, title, status = row
+    c, title, status, fmt, filename = row
     return SessionOut(
         id=c.id,
         title=c.title,
         document_id=c.document_id,
         document_title=title,
+        document_filename=filename,
         document_status=status,
+        document_format=fmt,
         created_at=c.created_at,
         updated_at=c.updated_at,
     )

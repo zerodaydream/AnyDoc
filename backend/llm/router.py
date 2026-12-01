@@ -32,6 +32,11 @@ class RoutedProvider:
         model = model or self.model_id
         return self._pick(model).stream_json(system, prompt, schema, usage, model=model, thinking=thinking)
 
+    async def see(
+        self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str
+    ) -> str:
+        return await self._pick(model).see(system, prompt, image, schema, usage, model=model)
+
     async def describe_models(self, model_ids: list[str]) -> list[dict[str, Any]]:
         meta: dict[str, dict[str, Any]] = {}
         for name, provider in self._providers.items():

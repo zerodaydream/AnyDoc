@@ -1,0 +1,145 @@
+{
+  "_comment": "Help page text (GET /api/help). Edit wording here, not in code. One entry per format name in extraction/registry.py; formats turned off in ENABLED_FEATURES are left out automatically. \"title\" (optional) replaces the format's short upload label. \"limit\" is the badge beside the title (the top-level one unless a format sets its own). Never write a number for a limit: use {placeholders}, filled from config.json when the page loads. {max_mb} is that format's own upload cap (MAX_UPLOAD_MB, or MAX_VIDEO_MB for video); also {max_upload_mb}, {max_video_mb}, {max_pages}, {max_audio_minutes}, {max_video_minutes}.",
+  "limit": "Up to {max_mb} MB",
+  "title": "How AnyDoc reads your files",
+  "intro": "Every format is read in its own way, keeping track of where each word came from, so an answer can point back to the exact place in your file. If the file doesn't say, AnyDoc tells you instead of guessing or hallucinating.",
+  "notes": [
+    "Text read from pictures, scans and speech is a best reading, not the original. Words AnyDoc was unsure of are marked; check them against the file.",
+    "Descriptions written by AI (of a photo, a chart or handwriting) are always labelled as such."
+  ],
+  "formats": {
+    "pdf": {
+      "summary": "Reports, papers, contracts and scans.",
+      "how": [
+        "Reads the text with its position on the page, so citations highlight the exact words.",
+        "Pages without a text layer (scans) are read with on-device text recognition.",
+        "Headings become sections you can jump to."
+      ],
+      "ask": ["What notice period does the contract require?", "Summarise section 3."],
+      "limit": "Up to {max_mb} MB and {max_pages} pages",
+      "notes": ["Password-protected PDFs can't be opened."]
+    },
+    "text": {
+      "title": "Plain text",
+      "summary": "Plain text files: notes, logs, licences, exports.",
+      "how": [
+        "Reads the file line by line in its own encoding.",
+        "Citations point to the exact lines quoted."
+      ],
+      "ask": ["What does it say about redistribution?", "Which errors appear most often?"],
+      "notes": []
+    },
+    "markdown": {
+      "summary": "READMEs, documentation and notes written in Markdown.",
+      "how": [
+        "Headings become sections; lists, tables and code keep their structure.",
+        "View it formatted or as the original Markdown; citations work in both."
+      ],
+      "ask": ["How do I install it?", "What changed in version 5?"],
+      "notes": []
+    },
+    "docx": {
+      "title": "Word",
+      "summary": "Word documents.",
+      "how": [
+        "Reads paragraphs, headings and tables from the document itself, not a converted copy.",
+        "The viewer shows the document's own layout; citations highlight the paragraph or table cells quoted."
+      ],
+      "ask": ["Who are the parties to this agreement?", "What are the payment terms?"],
+      "notes": []
+    },
+    "csv": {
+      "summary": "Tables exported as CSV or TSV.",
+      "how": [
+        "Understands the header, the columns and their types.",
+        "Totals, averages, counts and filters are computed exactly over the whole file, not estimated by the AI.",
+        "Citations point to the rows and cells used."
+      ],
+      "ask": ["What was the total revenue in March?", "Which customer placed the most orders?"],
+      "notes": []
+    },
+    "xlsx": {
+      "title": "Excel",
+      "summary": "Excel workbooks.",
+      "how": [
+        "Reads every sheet, including hidden ones (marked as hidden).",
+        "Uses each formula's saved result, and works out formulas that have none.",
+        "Calculations run exactly over the cells; citations point to the cells used."
+      ],
+      "ask": ["What is the forecast for Q4 on the Summary sheet?", "Average margin by region?"],
+      "notes": []
+    },
+    "json": {
+      "summary": "JSON data and configuration files.",
+      "how": [
+        "Keeps the full structure, so every value is cited by its path.",
+        "Lists of records are treated as tables and computed exactly.",
+        "Comments and trailing commas (JSONC) are accepted."
+      ],
+      "ask": ["Which products are out of stock?", "What timeout is configured?"],
+      "notes": []
+    },
+    "jsonl": {
+      "summary": "JSON Lines: one record per line, as many logs and datasets are.",
+      "how": [
+        "Each line is a record; together they form a table you can query exactly.",
+        "Citations point to the line and field."
+      ],
+      "ask": ["How many events failed yesterday?", "Which user appears most often?"],
+      "notes": []
+    },
+    "xml": {
+      "summary": "XML files, feeds, GPS tracks and property lists.",
+      "how": [
+        "Keeps the element structure; every value is cited by its path.",
+        "Repeated elements are treated as tables; prose reads in a clean reading view."
+      ],
+      "ask": ["List the items priced over 50.", "When was the feed last updated?"],
+      "notes": []
+    },
+    "pptx": {
+      "title": "PowerPoint",
+      "summary": "PowerPoint decks.",
+      "how": [
+        "Shows each slide as it looks, and reads its text, tables, charts, speaker notes and comments.",
+        "Citations highlight the exact shape on the slide."
+      ],
+      "ask": ["What are the three priorities on the strategy slide?", "What do the speaker notes say about pricing?"],
+      "notes": []
+    },
+    "image": {
+      "title": "Images",
+      "summary": "Photos, screenshots, receipts and scans, including iPhone HEIC.",
+      "how": [
+        "Text is read with on-device text recognition, and turned pages are set upright.",
+        "Pictures without text, and handwriting the recognition can't read, are described by AI and labelled."
+      ],
+      "ask": ["What is the total on this receipt?", "What does the whiteboard say?"],
+      "notes": ["English text."]
+    },
+    "audio": {
+      "title": "Audio",
+      "summary": "Recordings: calls, meetings, interviews, voice notes.",
+      "how": [
+        "Speech is transcribed by AnyDoc itself, not sent to a speech service, with the timing of every word.",
+        "Different voices are told apart and labelled Speaker 1, Speaker 2; you can name them and fix misheard words.",
+        "Citations play the exact moment they quote."
+      ],
+      "ask": ["What did they agree about the deadline?", "Who raised the budget question?"],
+      "limit": "Up to {max_mb} MB and {max_audio_minutes} minutes",
+      "notes": ["English speech."]
+    },
+    "video": {
+      "title": "Video",
+      "summary": "Meeting recordings, lectures, screen recordings and phone videos.",
+      "how": [
+        "The soundtrack is transcribed like a recording, with speakers and word timings.",
+        "Text on screen (slides, captions, shared screens) is read from each new scene; scenes without text are described by AI and labelled.",
+        "Citations jump to the moment: spoken words in the transcript, on-screen words boxed on the picture."
+      ],
+      "ask": ["What did the presenter say about the Q3 slide?", "What was on screen when hiring came up?"],
+      "limit": "Up to {max_mb} MB and {max_video_minutes} minutes",
+      "notes": ["English speech."]
+    }
+  }
+}

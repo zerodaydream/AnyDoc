@@ -1,12 +1,10 @@
 import os
-import tempfile
 
 # Must run before any backend import: settings are cached on first use.
 os.environ.update(
     ANYDOC_ENV_FILE="",
     ANYDOC_CONFIG_FILE="",
     DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc_test"),
-    DATA_DIR=tempfile.mkdtemp(prefix="anydoc-test-"),
     LLM_PROVIDER="fake",
     GEMINI_API_KEY="",
     EMBED_PROVIDER="fake",
@@ -17,6 +15,17 @@ from collections.abc import AsyncIterator  # noqa: E402
 
 import psycopg  # noqa: E402
 import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True, scope="session")
+def memory_storage() -> object:
+    """Every test stores files in memory; nothing reaches Google Drive."""
+    from backend.storage import set_storage
+    from backend.tests.fake_storage import MemoryStorage
+
+    store = MemoryStorage()
+    set_storage(store)
+    return store
 
 
 @pytest.fixture(scope="session")

@@ -14,18 +14,27 @@ from pydantic import BaseModel
 from backend.core.config import get_settings
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
+from backend.extraction.formats.audio.handler import AudioHandler
+from backend.extraction.formats.audio.locate import label_audio, locate_audio
 from backend.extraction.formats.csv.handler import CsvHandler
 from backend.extraction.formats.csv.locate import label_csv, locate_csv
 from backend.extraction.formats.csv.query import CSV_QUERIES
 from backend.extraction.formats.docx.handler import DocxHandler
 from backend.extraction.formats.docx.locate import label_docx, locate_docx
+from backend.extraction.formats.image.handler import ImageHandler
+from backend.extraction.formats.image.locate import label_image, locate_image
 from backend.extraction.formats.json.handler import JSON, JSONL
 from backend.extraction.formats.json.locate import label_json, locate_json
 from backend.extraction.formats.json.query import JSON_QUERIES, JSONL_QUERIES
 from backend.extraction.formats.pdf.handler import PdfHandler
 from backend.extraction.formats.pdf.locate import label_pdf, locate_pdf
+from backend.extraction.formats.pptx.handler import PptxHandler
+from backend.extraction.formats.pptx.locate import label_pptx, locate_pptx
+from backend.extraction.formats.pptx.query import PPTX_QUERIES
 from backend.extraction.formats.text.handler import MARKDOWN, TXT
 from backend.extraction.formats.text.locate import label_text, locate_text
+from backend.extraction.formats.video.handler import VideoHandler
+from backend.extraction.formats.video.locate import label_video, locate_video
 from backend.extraction.formats.xlsx.handler import XlsxHandler
 from backend.extraction.formats.xlsx.locate import label_xlsx, locate_xlsx
 from backend.extraction.formats.xlsx.query import XLSX_QUERIES
@@ -83,6 +92,10 @@ HANDLERS: tuple[FormatHandler, ...] = (
     JSON,
     JSONL,
     XmlHandler(),
+    PptxHandler(),
+    ImageHandler(),
+    VideoHandler(),  # before audio: both take .webm, and video claims only files with a picture
+    AudioHandler(),
 )
 _QUERY_TOOLS: dict[str, QueryTool] = {
     "csv": CSV_QUERIES,
@@ -90,6 +103,7 @@ _QUERY_TOOLS: dict[str, QueryTool] = {
     "json": JSON_QUERIES,
     "jsonl": JSONL_QUERIES,
     "xml": XML_QUERIES,
+    "pptx": PPTX_QUERIES,
 }
 
 
@@ -116,15 +130,39 @@ def detect(filename: str, head: bytes) -> FormatHandler:
     """Extension and magic bytes must agree, and the format must be enabled. The parse test happens in extract()."""
     ext = Path(filename).suffix.lower()
     on = {h.name for h in enabled_handlers()}
-    for h in HANDLERS:
-        if ext in h.extensions:
+    named = [h for h in HANDLERS if ext in h.extensions]  # .webm is video or audio: the contents decide
+    if not named:
+        msg = f"{ext or 'This file type'} is not supported yet. Upload {supported()}."
+        raise InvalidFile("unsupported_format", msg)
+    for h in named:
+        if h.sniff(head):
             if h.name not in on:
                 msg = f"{h.label} uploads are turned off on this server. Upload {supported()}."
                 raise InvalidFile("format_disabled", msg)
-            if not h.sniff(head):
-                raise InvalidFile("type_mismatch", f"This file is named {ext}, but its contents aren't {h.label}.")
             return h
-    raise InvalidFile("unsupported_format", f"{ext or 'This file type'} is not supported yet. Upload {supported()}.")
+    raise InvalidFile("type_mismatch", f"This file is named {ext}, but its contents aren't {named[0].label}.")
+
+
+def upload_limit_mb(h: FormatHandler) -> int:
+    """Largest upload of this format: MAX_UPLOAD_MB unless the format sets its own (video)."""
+    own = getattr(h, "upload_limit_mb", None)
+    return int(own()) if callable(own) else get_settings().max_upload_mb
+
+
+def budget(h: FormatHandler) -> tuple[int, int]:
+    """Sandbox (timeout s, memory MB) for reading a file of this format: OCR and speech recognition need more."""
+    s = get_settings()
+    if getattr(h, "uses_asr", False):
+        return s.asr_timeout_s, max(s.parse_memory_mb, s.asr_memory_mb)
+    if getattr(h, "uses_ocr", False):  # OCR runs ~5 s a page on CPU
+        return s.ocr_timeout_s, s.parse_memory_mb
+    return s.parse_timeout_s, s.parse_memory_mb
+
+
+def read_end(h: FormatHandler) -> float:
+    """Where reading this format ends on the progress bar (reading starts at 0.1). Speech recognition is nearly all of
+    an audio file's work, so it gets most of the bar; elsewhere indexing can take as long as reading."""
+    return 0.8 if getattr(h, "uses_asr", False) else 0.4
 
 
 def handler_for(name: str) -> FormatHandler:
@@ -145,6 +183,10 @@ _LOCATORS: dict[str, Locator] = {
     "xlsx": locate_xlsx,
     "json": locate_json,
     "xml": locate_xml,
+    "pptx": locate_pptx,
+    "image": locate_image,
+    "audio": locate_audio,
+    "video": locate_video,
 }
 _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "pdf": label_pdf,
@@ -154,6 +196,10 @@ _LABELS: dict[str, Callable[[dict[str, Any]], str]] = {
     "xlsx": label_xlsx,
     "json": label_json,
     "xml": label_xml,
+    "pptx": label_pptx,
+    "image": label_image,
+    "audio": label_audio,
+    "video": label_video,
 }
 
 

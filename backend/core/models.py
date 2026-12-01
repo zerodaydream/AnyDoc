@@ -110,6 +110,20 @@ class Chunk(Owned, Base):
     embedding_model: Mapped[str | None] = mapped_column(String(128))
 
 
+class Correction(Owned, Base):
+    """The owner's corrections to one version's extracted text (an audio transcript): word edits over the format's
+    own word indices and speaker names. The original and its renditions stay unchanged."""
+
+    __tablename__ = "corrections"
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, default=0)  # bumped on every change: a stale editor is refused
+    edits: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)  # [{start, end, text}]
+    speakers: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)  # {"1": "Anna"}
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ChatSession(Owned, Base):
     """One conversation about one document. Its messages are the only context the model sees."""
 

@@ -2,7 +2,7 @@
 
 Read this first every session. Update it last.
 
-## Current state (2026-11-30)
+## Current state (2026-12-02)
 - M0 — done (research, plan; owner answered clarifications).
 - **M1 — Foundation + PDF vertical slice: built and tested, awaiting owner review.**
 - M2 — blocked until the owner supplies evaluation documents in `eval/data/`.
@@ -20,6 +20,288 @@ Read this first every session. Update it last.
 - **M8 — XML: built and tested on `feature/m7-json`, uncommitted (awaiting owner approval); live-model eval
   baseline still to run.** Owner decisions (2026-11-29): generic XML only; repeated elements are tables; viewer like
   JSON; prose gets a Reading view opened by default.
+
+- **M9 — PPTX: built and tested on `feature/m8-xml`, uncommitted (owner handles git); live-model eval baseline still
+  to run; real decks not tried yet (owner preparing samples).** Owner decisions (2026-11-30): no compromise between
+  fidelity and exact highlighting; index everything a deck holds; slide viewer with `<` / `>` buttons, "impress me".
+
+- **M10 — Images + scanned PDFs: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals
+  skipped at the owner's request; real scans and live vision not tried yet.**
+
+- **M11 — Audio: built and tested on `feature/m10-ocr`, uncommitted (awaiting owner approval); evals skipped at the
+  owner's request; real recordings not tried yet.** Owner decisions (2026-12-01): speaker labels in M11;
+  `.mp3 .wav .m4a .flac .ogg .opus .webm`; evals skipped; "implement it elegantly".
+
+- **M12 — Video: built and tested on `feature/m11-audio-v2`, uncommitted (awaiting owner approval); evals skipped
+  at the owner's request; real videos not tried yet.** Owner decisions (2026-12-01, chosen ahead of M2, which stays
+  blocked, and M-Prod): speech + on-screen text (OCR of scene frames) + labelled AI vision for frames without text;
+  500 MB and 60 min for video, audio lowered to 60 min too; `.mp4 .mov .m4v .webm .mkv`; evals skipped; no MoviePy;
+  "implement it elegantly".
+
+## Help page + composer note (2026-12-02, owner request)
+- Help icon beside Terms opens `#/help` (over the open conversation; Back returns to it). Text from its own config
+  `backend/help.json` via `GET /api/help`: one entry per enabled format (title, summary, how it is read, example
+  questions, notes), in upload order; `{max_pages}` / `{max_audio_minutes}` / `{max_video_minutes}` filled from
+  settings; a format off in `ENABLED_FEATURES` drops out. Test enforces one help entry per handler.
+- `/api/formats` now carries `max_mb`; the browser checks each file against its own format's cap (fixes M12 gap: the
+  client refused videos over 100 MB) and the upload hint reads "up to 100 MB, Video up to 500 MB".
+- Composer: "AnyDoc may make mistakes. Verify important information."
+- Tests: backend 3 new (help, caps); frontend 257 (6 help/caps + disclaimer). Checked in Brave on the dev stack
+  (view only): help desktop, index jump, light, phone; composer note.
+
+## M12 — Video (2026-12-01, ADR-0016, evidence D21)
+- Spike (scratchpad, generated clips, no downloads): scene selection by a 160×90 grey change test (changed > 0.4% vs
+  last kept, still < 0.2% for 1 s, or every 60 s of motion) found all 6 slide changes exactly; `scdet` found none of
+  them, a 9×16 dHash 2 of 5. 61 min at 1 fps: 108 s, 115 MB. Remux 2 s. HEVC → 720p H.264 veryfast ≈ 12 min/h,
+  278 MB. OCR 0.7–1.3 s a frame. H.264 chosen over VP9 (Safari: WebKit bug 216652). MoviePy not adopted (D21).
+- Shared refactors: `transcription/speech.py` (audio's decode → VAD → diarize → ASR + `transcript_json`, used by
+  audio and video); `media.ffprobe/first_stream/binary`; `ocr.page_blocks(describe_below=)`; audio `correct(prefix,
+  to_location)`; `handler.correct(..., current)` gets the version's blocks (corrections service loads them).
+- Large renditions: `ExtractLimits.out_dir` (pipeline-owned temp dir) + `ExtractResult.rendition_files`, uploaded by
+  `Storage.put_file` (hashed in pieces; Drive resumable upload). Rendition endpoint serves `.mp4` as `video/mp4` with
+  Range.
+- Format `formats/video/`: `frames.py` (one ffmpeg pass, upright, long side ≤ 1920), `playback.py` (remux H.264 8-bit
+  4:2:0; audio-only convert; else libx264 veryfast CRF 26, short side ≤ 720; metadata/subtitles dropped; progress from
+  `-progress`), `extractor.py` (playback → scenes (OCR, same-text frames merged, ≤ 400, vision only under 20 chars)
+  → speech; `interleave` orders blocks by time and gives speech the last on-screen heading as section; renditions
+  `video.mp4` (file), `transcript.json`, `frames.json`, `frames.webp` sprite, `poster.webp`), `locate.py`
+  ("Speaker 2, 0:12–0:17" / "on screen at 0:24"), `handler.py` (box-type / Matroska video-track sniff, upload cap,
+  corrections keep scenes). `VideoLocation` in the IR.
+- Registry: `.webm` claimed by video (with a video track) then audio — `detect` tries every format naming an
+  extension; `upload_limit_mb` (video `MAX_VIDEO_MB` 500, else `MAX_UPLOAD_MB`); upload API checks it before and
+  while storing. Config `VIDEO` section, `ENABLED_FEATURES.video`, `MAX_AUDIO_MINUTES` 60.
+- Viewer: `viewers/media/MediaViewer` (the audio viewer, generalised; audio and video adapters are one line each);
+  `viewers/video/VideoStage` (picture fitted to the stage, poster, cited words boxed while their scene shows, dashed
+  for AI) and `SceneStrip` (sprite thumbnails, follows playback, seeks, citation numbers); Watch / Correct; silent
+  video says so and shows a plain scrubber. Video file icon (VID / MP4 / MOV …).
+- Tests: backend 612 passed with Postgres (18 in test_video.py + 2 API); frontend 251 (11 video). ruff, mypy strict,
+  `tsc -b`, eslint clean. Real models through the sandbox on the 205 s spike clip: 52 s, 963 MB peak, 7 scenes,
+  remuxed; it showed every slide going to vision (threshold now 20 chars, test added). E2E
+  `frontend/web/e2e/video-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m12e2e`, dropped after; ports
+  8001/5174; fake LLM; real speech + OCR; disk storage via a scratchpad `sitecustomize`): playback copy loads, strip
+  seeks and follows, speech citation washed, on-screen citation boxed over the paused picture, light, phone. Screens
+  reviewed; the black stage before playback was fixed with the poster.
+
+### M12 known limitations
+- Tried on generated clips only (slides + TTS, `testsrc2` motion); phone video, screen recordings that scroll, camera
+  footage and a 60-minute video through the app are untested. Evals skipped (owner).
+- Find searches the transcript, not on-screen text. Motion that never holds still is sampled once a minute; scenes past
+  400 are not read; vision descriptions capped by `VISION_MAX_CALLS` (40).
+- A `.webm` whose video track is declared after the first 1 KB is taken as audio (its picture is ignored).
+- Transcodes use all CPU threads; Linux memory under `RLIMIT_AS` with a transcode not measured; Safari playback and the
+  built image's libx264 not checked; H.264 patent licensing for hosted encoding to be assessed in M-Prod.
+- Corrections on video were tested at the handler and service level, not in the browser.
+
+## Transcript corrections (2026-12-01, ADR-0015, owner request after M11)
+- Owner: let the user fix misheard words "elegantly". v1: word/phrase edits, find-and-replace, speaker names,
+  visible marks with Restore and Undo all. Not in v1: moving a turn to another speaker, recogniser hotwords.
+- Backend: `corrections` table (migration 0007), `backend/corrections/service.py` (revision check, merge, one-
+  transaction swap of blocks + chunks reusing unchanged embeddings, audit counts only), `GET/POST
+  /api/documents/{id}/corrections`, `DocumentOut.correctable/corrected_at`. Audio `formats/audio/corrections.py`
+  rebuilds blocks keeping recogniser word indices (spans now `[.., word_start, word_end]`; `locate_audio` reads old
+  4-element spans too). `indexing/store.py` shared with ingestion.
+- Frontend: viewer modes Listen / Correct; `overlay()` lays corrections over transcript.json (units ↔ recogniser
+  words); inline word editor, selection editing, speaker names, CorrectBar (replace all, undo all), stale reload;
+  corrected words sit on a clay tint with a hover arrow callout "edited · was “…”" (owner rejected underline, dot); chat marks answers older than `corrected_at`.
+- Tests: backend 592 passed (9 in test_corrections.py); frontend 240. ruff, mypy strict, `tsc -b`, eslint clean.
+  Note: earlier "tsc clean" claims this session used `tsc -p .`, which checks nothing here; `tsc -b` is the check.
+- Not done: browser pass of the final marker; keyboard-only correcting of a word (find-and-replace and speaker
+  names are keyboard-reachable; clicking words is mouse/touch).
+
+## M11 — Audio (2026-12-01, ADR-0014, evidence D20)
+- Spike (scratchpad, owner-approved ~1.3 GB downloads + LibriSpeech dummy clips + macOS `say` clips): sherpa-onnx as
+  the one runtime. Parakeet TDT 0.6B v2 int8 beat Moonshine base and Whisper distil-small.en on every set (clean WER
+  3.8% / noisy 23% / meeting 8.5%) and is the only one returning word times (onset median 26 ms on exact
+  references): no aligner. Diarization pyannote seg 3.0 + CAM++ en, threshold 0.6: 5/5 voices, 96.5% of utterances
+  right. PyAV rejected (GPL x264/x265 in its wheels); ffmpeg runs as a program.
+- Long-recording bug found in the spike and fixed: at 110 min the clustering split voices (28 found for 5, 69.4%
+  right). `diarize.merge_voices` (merge cluster means ≥ 0.8 alike, fold clusters < 3% of speech, re-assign turns by
+  their own embedding): 5 voices, 95.8%; 30-min slice 14 → 5 voices; meeting unchanged at 5 (97.7%).
+- `ASR_TIMEOUT_S` 7200 (180 min at ~0.45 x real time would pass a 1-hour budget).
+- `backend/transcription/` (format-free, video-ready): `media` (ffprobe/ffmpeg: probe, 16 kHz decode with a hard
+  length guard, AAC playback copy, loudness peaks), `models` (fixed release files, SHA-256, fetched on first use into
+  `ASR_MODEL_DIR`, failures are `TransientError`), `engine` (Silero VAD stretches ≤ 30 s, Parakeet, tokens → words
+  with confidence = exp(mean log-prob)), `diarize` (pyannote + CAM++, words get the speaker of the most-overlapping
+  turn, renumbered by first appearance), `blocks` (speaker paragraphs → IR blocks, "Speaker N: " prefix).
+- Format `formats/audio/`: container signatures; `AudioLocation{regions:[{start_ms,end_ms,word_start,word_end}],
+  speaker}`; label "Speaker 2, 12:04–12:31"; extent "1:02:13, 3 speakers"; renditions `audio.m4a` + `transcript.json`;
+  original served as octet-stream.
+- Shared: `registry.budget` (OCR and ASR sandbox budgets, replaces the pipeline's `uses_ocr` check); the sandbox
+  passes `TransientError` out (a model download outage retries the job instead of failing the file); rendition
+  endpoint serves `.m4a` as `audio/mp4` with Range; config `AUDIO` section + `ENABLED_FEATURES.audio`;
+  `scripts/fetch_models.py`; Dockerfile installs ffmpeg, `ASR_MODEL_DIR=/data/models`. New dep: sherpa-onnx.
+- Viewer `viewers/audio/`: player (play, ±10 s, speed, waveform with cited bands, keyboard), serif transcript with
+  speaker dots and start times, spoken word follows playback via a DOM attribute (no re-render), click-to-seek, low-
+  confidence words underlined, citations washed with "Play" for the cited stretch, find, text zoom. Audio file icon.
+- Tests: backend `test_audio.py` 30 + 1 API test; full backend with Postgres 580 passed (owner run 2026-12-01; it
+  caught a stale `test_formats_endpoint` list missing audio, fixed); frontend 227 (12 audio). ruff, mypy strict, tsc, eslint clean.
+  Real models through the sandbox on the spike meeting (MP3, idle machine): 91 s for 7 min (0.22 x real time), peak
+  1.15 GB, 5/5 voices, 98.3% of words to the right speaker, 24 low-confidence words.
+
+- Owner test (2026-12-01): works in the browser. Fixes from it: progress sat at 40% then jumped to done (reading
+  had 10–40%, renditions saved unlabelled, indexing a short transcript < 1 s); now `registry.read_end` gives audio
+  10–80%, a "Saving the preview" stage, indexing from `read_end` + 0.1. Session hover shows the file name with its
+  extension (`document_filename`). A 2-minute two-person call got 3 speakers: one 3.5 s turn (4.3% of speech, 0.65 like speaker 0)
+  formed its own cluster, and a one-turn centroid always claims its turn back. `merge_voices` now folds a voice with
+  one turn under 10 s (`MIN_TURNS`, `LONE_TURN_MS`): 2 speakers. Spike meeting / 110-min not re-run. Follow-playback scroll now glides (`scrollBy` smooth; instant
+  with reduced motion). "Parker" read as "Harker": the VAD clipped the word's first sound; stretches now get
+  200 ms context either side (`engine.pad`, capped at the gap's middle). Owner call re-run: Parker, "Call is now…",
+  spelled name G-O-H-N-S-O-N right; numbers now spoken digits ("One nine four oh six"), one "Oh," dropped.
+
+### M11 known limitations
+- Tested on spike audio only (LibriSpeech + TTS); real recordings, accents, phone audio and overlapping speech need
+  owner samples. Evals skipped (owner).
+- Speed: 0.22 × real time end to end on 2 threads; an hour takes ~13–15 min. Not yet run through the app on a 60+
+  minute file (spike measured 110 min of diarization). Not tried in the browser (Docker down).
+- Merge threshold 0.8 tuned on synthetic voices; confirm on real recordings.
+- No checkpoint/resume inside a recording; a retry starts it again. Overlapping speech goes to one speaker per word.
+- The decoded recording is held whole (~230 MB/h) for clustering; `MAX_AUDIO_MINUTES` 180.
+- A VAD cut at the 30 s cap can split a word (only inside 30 s of unbroken speech).
+- English only (`ASR_LANGUAGE` stored per transcript).
+
+## M10 — Images + scanned PDFs (2026-11-30, ADR-0013, evidence D19)
+- Owner decisions (2026-11-30): scanned PDF pages in this milestone; English; HEIC; a vision model describes pictures
+  without text, clearly labelled; handwriting/signatures left to Claude: unread ink is read by the vision model and
+  labelled, a signature reading never claims who signed.
+- Spike (scratchpad): RapidOCR PP-OCRv6 small chosen over v6 medium (4x slower) and v5 English rec (worse). Our own
+  per-line recognition with wide-line splitting: CER 3.43% → 0.04% on clean pages. Orientation check: 90/180/270
+  turns read at CER 0.05%. pi-heif chosen over pillow-heif (GPLv2 wheels).
+- `backend/ocr/` (engine, layout, types, blocks): detection → orientation → per-line recognition with word boxes from
+  CTC columns → XY-cut reading order → paragraphs/headings; stray ink outside text boxes → unread regions (read) or
+  figures (described); blank pages skipped. Boxes in the input frame; formats map them.
+- Format `formats/image/` (`.png .jpg .jpeg .webp .tif .tiff .gif .bmp .heic .heif`): 100 MP cap before decoding,
+  EXIF rotation, transparency on white, multi-page TIFF, renditions `page-N.webp` + `ocr.json`, original served as
+  octet-stream. `ImageLocation` (normalised rects).
+- PDF: pages with no text layer (or < 20 chars and a page-sized image) are rendered and OCR'd; boxes to user space via
+  `FPDF_DeviceToPage` (verified 0/90/180/270 with CropBox offset), so `locate_pdf` and the PDF viewer are unchanged.
+  `no_text_layer` failure removed.
+- Vision step (`backend/vision/`, one pipeline step): extractors emit `VisionTask` placeholders (id + location from
+  the detector); `LLMProvider.see` (Gemini; Groq refuses; fake for tests) returns `{kind, text}`; labelled content,
+  one word box over the region, empty readings dropped, ordinals renumbered, `meta.vision` summary, `VISION_MAX_CALLS`
+  cap, never fails a document. Prompt marks `origin="ai_vision"`; validator flag `ai_vision`.
+- Shared: handlers with `uses_ocr` get `OCR_TIMEOUT_S` (1800); rendition endpoint serves `.webp`; config `VISION`
+  section + `ENABLED_FEATURES.image`. New deps: rapidocr, onnxruntime, pillow, pi-heif.
+- Viewer `viewers/image/`: stacked pages, evidence in screen space (upright on turned pages, joined per line), dashed
+  AI marks, invisible selectable text layer, auto-upright + rotate, find, Text mode (low-confidence words underlined).
+  Pills: dashed outline + "read by AI vision" for vision citations; PDF viewer marks them too. Image file icon.
+- Tests: backend 543 (36 in test_ocr.py + 2 API), frontend 210 (12 image + 1 icon). mypy strict, ruff, tsc, eslint
+  clean. E2E `frontend/web/e2e/image-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m10e2e`, ports
+  8001/5174, fake model, disk storage via a scratchpad sitecustomize): OCR citation, AI signature reading, Text mode,
+  find, rotate, sideways photo upright, scanned PDF cited, light theme, phone. Screens reviewed.
+- Evals skipped at the owner's request (2026-11-30).
+
+- Owner report (2026-11-30): image/PPTX/XLSX viewers said "no viewer files. Upload it again" while processing
+  (renditions only exist when ready). DocumentViewer now shows a shared preparing state (`ViewerPreparing`) for formats
+  in `usesRenditions` until ready. Find, zoom and fit-width are disabled until the viewer reports ready (owner
+  request). Progress bar + percentage added; the blank white page after ingestion (image still downloading from
+  Drive) is covered: ImageViewer reports ready only when page 1 has loaded (preloaded alongside ocr.json), and
+  DocumentViewer shows "Opening your image" meanwhile. 
+- Extraction progress (owner request, 2026-11-30): `extraction/progress.py` (`report(fraction, label)`, no-op outside
+  the sandbox, ≤3/s, the end always sent); the sandbox forwards reports on the result pipe (`on_progress`); the
+  pipeline shows them in the 10–40% band as `stage_detail` ("Reading scanned page 7 of 40"), written only while the
+  version is `processing` and never backwards, and awaits pending writes before the next stage. PDF (text pass 0–10%,
+  scanned pages the rest) and images report. ProcessingState shows the live detail. Verified live on a 12-page scan.
+- Vision cost fix found in that run: a whole page is described only when it has < 80 recognised chars (it fired on
+  sparse text pages: 12 calls for a 12-page text scan, now 0). `OcrPage.text_coverage` removed.
+- Dead code removed: `extract_pdf(on_page=…)` (never passed), `LOW_WORD`, `ad-img-pin` class. Sweep of every
+  top-level name and new CSS class in M10 code: no other unused ones.
+- Tests: backend 549 (5 progress + no-vision-on-text-scan), frontend 215 (2 ProcessingState). Tests: frontend 212. Checked in Brave, dark + light.
+
+### M10 known limitations
+- Tested on generated pages only; real scans, phone photos and handwriting not tried (owner samples needed).
+- Vision model's image support and handwriting accuracy not checked live (fake model only in this session).
+- Pictures inside native-text PDFs, DOCX and PPTX are not described; only images and scanned pages.
+- English only. Heavy noise (4% salt) still defeats OCR. Tables on scans read cell by cell (no table structure).
+- ~5 s a page on CPU: a 500-page scan takes ~40 min; progress shows only "Reading the file".
+- Linux container memory under `RLIMIT_AS` with onnxruntime not measured. DB `anydoc_m10e2e` left in place.
+
+## Session switch jump fixed (2026-11-30, owner report)
+- Opening a conversation painted it at the top, then jumped to the latest turn: the scroll ran in `useEffect` (after
+  paint) and the spacer room was measured a frame later. Now a `useLayoutEffect` measures the room, then scrolls,
+  before paint. `ChatPanel` is keyed by session id, so scroll state and a live answer never carry into another
+  conversation.
+- Measured read-only on the owner's dev app (Brave, per-frame position of the latest question): before, 2 frames at
+  398 / 318 / 162 px then 24; after, 24 px from the first frame. Tests: frontend 197.
+
+## Markdown answers + no streaming caret (2026-11-30, owner request)
+- Answers were one `<p>`: a Markdown table from the model collapsed to a line of pipes. New `features/chat/markdown.ts`
+  (own parser, no new dependency: markdown-it gives no inline offsets) keeps a source offset per text run, so
+  segments still map to text. Covers paragraphs, headings, lists (nested, ordered starts), GFM tables (alignment),
+  code, quotes, rules, bold/italic/code/strike, links (http/https/mailto only; React renders, no raw HTML).
+- `AnswerMarkdown.tsx`: segments joined (prose with a space, rows/items with a line break, blank line around blocks);
+  pills after a segment's last words, or on the table row whose text shares most words with the citation quote;
+  retracted text struck through in place. While streaming: a table shows only after its separator row, rows appear
+  whole, bare list markers and unclosed `**`/backticks never flash.
+- Caret removed (`.ad-caret`, `ad-blink`); the waiting line before the first text stays.
+- Prompt: Markdown only when it helps (lists, tables for items sharing fields), whole table in one segment, cite
+  every row, no headings/HTML. **Live model output not checked yet; evals not re-run after the prompt change.**
+- Tests: frontend 197 (8 markdown + 2 AssistantMessage). Not looked at in a browser yet.
+- Pre-existing, local only: `tsc -b` fails because `@fontsource-variable/hanken-grotesk` is in package.json but not
+  in node_modules (`npm install` fixes it).
+
+## File icons + session hover card (2026-11-30, owner request)
+- Owner chose an original icon set after Untitled UI's licence proved unclear for a hosted app (it forbids exposing
+  assets in browser-accessible code); approved the PDF sample, then the set. `components/FileIcon.tsx` (all formats +
+  extension fallback), theme tokens `--icon-page/--icon-line`, `SessionOut.document_format` (API + type). Placed in
+  sidebar rows, conversation header, home list, document chips, processing screen (DESIGN.md "File icons").
+- Sidebar hover card now opens on every conversation with the full title and document: it opened only when the title
+  was cut off, so short titles showed nothing (reproduced read-only on the owner's dev app).
+- Flaky PPTX viewer test fixed (it asserted before the viewer's ready report; 1 in ~6 full runs).
+- Tests: frontend 187 (4 FileIcon), backend 505 (session `document_format` asserted in the PPTX API test). Screens
+  reviewed on an isolated stack (one document per format); temporary DB `anydoc_icons` dropped.
+
+## M9 — PPTX (2026-11-30, ADR-0012, evidence D18)
+- Spike first (scratchpad, python-pptx only there): LibreOffice 26.8.3 headless renders page = slide size exactly;
+  hidden slides need `ExportHiddenSlides`; 35/36 paragraphs and 99% of chars land inside their frames; 200 slides
+  1.5 s, 433 MB. **Japanese rendered blank on macOS** (any font tried); Hindi fine. Linux + Noto CJK not verified.
+- Format module `backend/extraction/formats/pptx/`: `deck.py` (OOXML: slides, hidden, sections, titles, placeholder
+  frames from layout/master, groups, rotation, tables, chart cached data, SmartArt data, alt text, notes, classic +
+  modern comments, hyperlinks), `render.py` (soffice per document, own temp profile, fixed argv, process-group kill on
+  `PPTX_RENDER_TIMEOUT_S`, `SOFFICE_PATH`), `align.py` (OOXML text → PDFium glyphs, NFKC, best occurrence inside the
+  frame, word-by-word retry), `extractor.py` (blocks per shape / table / chart / notes / comment / picture; footer once;
+  renditions `slides.pdf` + `deck.json`), `locate.py`, `query.py` (`PptxPlan` over slide tables and charts),
+  `handler.py` (`.pptx`). No new backend dependency; LibreOffice is a system dependency (worker image updated, not built).
+- No render (LibreOffice missing, timeout, failure, page-count mismatch) → document still ready; `render_reason` in
+  metadata; viewer shows the simplified layout. Text the render didn't show keeps the shape frame and flags the slide.
+- Shared changes: `ooxml.rel_ids` resolves `../` targets; rendition endpoint serves `*.pdf` raw with `Range`;
+  `PptxLocation` added to the IR (regions like every kind); config.json `PPTX` section + `ENABLED_FEATURES.pptx`;
+  toolbar page box no longer wraps "of 8".
+- Viewer `viewers/pptx/`: paddles, keys, swipe, filmstrip, caption tags, scrubber with citation dots, Notes / Data /
+  Comments panel, Grid and Outline modes, full screen, find across slides/notes/comments, highlights from rects.
+- Eval: `eval/datasets/kittiwake_pptx_synthetic.jsonl` (12 answerable + 2 unanswerable; `gold_slides`) on a generated
+  deck (`backend/tests/pptxgen.py:eval_deck`). check_gold ok. **Not run against Gemini/Groq yet.**
+- Tests: backend 505 (19 PPTX incl. a real-LibreOffice test that skips without it, + 2 API), frontend 180 (11 PPTX).
+  E2E `frontend/web/e2e/pptx-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m9e2e`, ports 8001/5174, fake
+  model, disk storage via a scratchpad `sitecustomize`, since Drive has no OAuth client yet). Screens reviewed: dark,
+  light, grid, outline, hidden slide, mobile.
+- Fixed (owner request): the pre-existing `tsc -b` errors in `features/chat` (`numbered()` now generic so `complete`
+  survives; `findLast` → reverse `find`, ES2022 lib; unused reducer param). `npm run build` passes again.
+- DB `anydoc_m9e2e` (used by the e2e run) dropped at the owner's request.
+
+### M9 known limitations
+- Not tested on real decks (owner preparing samples): SmartArt/chart text on the render, embedded fonts, RTL, >500 slides.
+- CJK text may render blank (macOS spike); citations still land on the shape frame. Linux + Noto CJK unverified.
+- Rendering is LibreOffice's, not PowerPoint's: no animations/transitions; some effects differ.
+- Computed table results highlight the cited cells in the Data panel and the table frame on the slide (no per-cell
+  boxes for query results). Chart citations highlight the chart frame + data cells, not individual bars.
+- Master/layout-only text (not on any slide) and OLE-embedded workbooks are not read. `.ppt`, `.pptm`, `.ppsx` refused.
+- Find outlines the matching shape, not the matching words, on the render.
+
+## Google Drive storage (2026-11-30, owner request, ADR-0011, evidence D17)
+- Local file storage removed (`backend/storage/local.py`, `DATA_DIR`). `backend/storage/gdrive.py` stores originals
+  and renditions in a Drive app folder over httpx (OAuth `drive.file`, no new dependency). Files named by SHA-256 and
+  found by app property, so `storage_key` is unchanged. Uploads spool to a temp file, then resumable 8 MiB chunks.
+  Parsers get a temp copy (`async with local_path`); viewer endpoints stream from Drive with `Range` passed through.
+  Drive errors → `StorageUnavailable` (503, retried by the worker). Storage methods are async now.
+- Setup: `GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN` in `.env`; `uv run python -m scripts.gdrive_auth` prints the token (Web
+  application client, redirect URI `http://127.0.0.1:8765`). Consent screen in "Testing" → token expires in 7 days; publish it. Folder name: `STORAGE.GDRIVE_FOLDER_NAME`.
+- Tests use `backend/tests/fake_storage.py` (in memory); 8 Drive tests on a MockTransport fake. Backend 484 passed.
+- Wiped (owner approved): `var/` (data + logs) and every document/version/block/chunk/session/message row in the
+  `anydoc` DB. `audit_log` kept. Not wiped (auto-mode refused; owner to decide): `anydoc_e2e` DB rows, 165 old
+  `$TMPDIR/anydoc-test-*` dirs (5.2 MB) from the former test DATA_DIR.
+- **Not verified against live Drive** (no OAuth client yet): 206/Content-Range on ranged reads, files.list under
+  `drive.file`, latency. Next: owner creates the OAuth client, runs the consent script, upload a PDF end to end.
+- Later, many users: per-user Drive tokens (encrypted, per `owner_id`), or S3/GCS/R2 for app-owned files (ADR-0011).
 
 ## M8 — XML (2026-11-30, ADR-0010, evidence D16)
 - Format module `backend/extraction/formats/xml/`: `parse.py` (own iterative parser, exact spans, no DTD processor:
@@ -494,6 +776,8 @@ Read this first every session. Update it last.
 - OK to build the backend Docker image.
 
 ## Next
+- M12: owner review; try real videos (phone, screen recording, a 60-minute meeting); browser pass of Correct mode
+  on a video; then M2 when evaluation documents arrive, or M-Prod (owner's call).
 0. Restart the dev API + worker (they predate M4), then run the DOCX baseline:
    `uv run python -m eval.runners.run_eval eval/datasets/harbor_docx_synthetic.jsonl`; try real .docx files.
 1. Run the TXT/MD baselines against Gemini:
@@ -503,4 +787,6 @@ Read this first every session. Update it last.
    `…/fernleaf_xlsx_synthetic.jsonl`, `…/kestrel_json_synthetic.jsonl`; try real exports. 3. Owner review of M1 + M3–M7.
    4. M2 once evaluation documents arrive. 5. Run the XML baseline:
    `uv run python -m eval.runners.run_eval eval/datasets/wrenfield_xml_synthetic.jsonl`; try real XML files.
-   6. M9 PPTX after owner review of M8.
+   6. M9: try real decks; run `uv run python -m eval.runners.run_eval eval/datasets/kittiwake_pptx_synthetic.jsonl`;
+   build the worker image (LibreOffice + Noto CJK) with the owner's OK and check CJK rendering on Linux.
+   7. M10 Images/OCR after owner review of M9.

@@ -1,10 +1,13 @@
 {
   "CORE": {
     "APP_ENV": "local",
-    "DATA_DIR": "./var/data",
     "CORS_ORIGINS": "http://localhost:5173",
     "LOCAL_OWNER_ID": "9105e1ea-cf1a-485a-b827-4878842be619",
     "LOCAL_WORKSPACE_ID": "62671d53-cf13-438b-84f9-02f008942491"
+  },
+  "STORAGE": {
+    "GDRIVE_FOLDER_NAME": "AnyDoc_Ingestion_V1",
+    "GDRIVE_AUTH_PORT": 8765
   },
   "LANGSMITH": {
     "LANGSMITH_TRACING": true,
@@ -19,9 +22,30 @@
     "MAX_TEXT_CHARS": 2000000,
     "PARSE_TIMEOUT_S": 120,
     "PARSE_MEMORY_MB": 1024,
+    "OCR_TIMEOUT_S": 1800,
     "QUERY_TIMEOUT_S": 30,
     "WORKER_CONCURRENCY": 2,
     "MAX_QUESTION_CHARS": 4000
+  },
+  "PPTX": {
+    "SOFFICE_PATH": "",
+    "PPTX_RENDER_TIMEOUT_S": 60
+  },
+  "AUDIO": {
+    "ASR_TIMEOUT_S": 7200,
+    "ASR_MEMORY_MB": 3072,
+    "ASR_THREADS": 2,
+    "ASR_LANGUAGE": "en",
+    "ASR_MODEL_DIR": "",
+    "MAX_AUDIO_MINUTES": 60,
+    "DIARIZATION_ENABLED": true,
+    "DIARIZATION_THRESHOLD": 0.6,
+    "FFMPEG_PATH": "",
+    "FFPROBE_PATH": ""
+  },
+  "VIDEO": {
+    "MAX_VIDEO_MB": 500,
+    "MAX_VIDEO_MINUTES": 60
   },
   "ENABLED_FEATURES": {
     "pdf": true,
@@ -32,7 +56,11 @@
     "xlsx": true,
     "json": true,
     "jsonl": true,
-    "xml": true
+    "xml": true,
+    "pptx": true,
+    "image": true,
+    "audio": true,
+    "video": true
   },
   "LLM": {
     "LLM_PROVIDER": "gemini",
@@ -55,6 +83,12 @@
       "gemini-3.5-flash-lite": "minimal*,low,medium,high",
       "gemini-3.1-flash-lite": "minimal*,low,medium,high"
     }
+  },
+  "VISION": {
+    "VISION_ENABLED": true,
+    "VISION_MODEL": "gemini-3.5-flash-lite",
+    "VISION_MAX_CALLS": 40,
+    "VISION_CONCURRENCY": 2
   },
   "GROQ": {
     "GROQ_ANSWER_MODEL": "qwen/qwen3.8-27b",

@@ -91,7 +91,7 @@ Excluded: `jina-embeddings-v5-*` (CC-BY-NC, non-commercial); `google/embeddingge
 fp16 is unsafe for this model; GPU paths use bf16. CPU is ~15× slower: Docker (CPU) mode is usable for small documents only — M2 should test `granite-embedding-small-english-r2` as the CPU option. Model download: 536 MB.
 **Caveats.** MTEB v2 score is an aggregate across tasks and languages, not English retrieval alone; self-reported. Not yet measured on this machine (owner skipped the 2 GB local bench at M0).
 **Gate (M1/M2).** M1 measures throughput and peak RAM on the sample PDFs. M2 compares harrier-270m vs granite-small-r2 vs harrier-0.6b on the owner's eval set (recall@k, MRR). Keep the smallest that meets targets.
-**Interface.** `Embedder` protocol in `backend/indexing/embeddings/` (local `SentenceTransformerEmbedder`, optional `GeminiEmbedder`). Model ID, dim, device, batch size from env. Changing model = re-index job keyed by `embedding_model` column on `chunks`.
+**Interface.** `Embedder` protocol in `backend/indexing/embeddings.py` (local `LocalEmbedder`; `HashEmbedder` for tests/offline; optional `GeminiEmbedder` not built). Model ID, dim, device, batch size from env. Changing model = re-index job keyed by `embedding_model` column on `chunks`.
 
 Sources: <https://huggingface.co/microsoft/harrier-oss-v1-270m> · <https://huggingface.co/ibm-granite/granite-embedding-small-english-r2> · <https://huggingface.co/google/embeddinggemma-2> · <https://huggingface.co/Qwen/Qwen3-Embedding-0.6B>
 
@@ -118,7 +118,7 @@ Read from the official models, pricing and deprecations pages (ai.google.dev now
 |---|---|---|---|
 | Answering | `gemini-3.8-flash` (`LLM_ANSWER_MODEL`) | Stable, no shutdown date | $0.75 in / $3.75 out until 2026-12-31; $1.50 / $7.50 from 2027-01-01 |
 | Cheap high-volume | `gemini-3.5-flash-lite` (`LLM_FAST_MODEL`) | Stable, no shutdown date | $0.30 in / $2.50 out |
-| Embeddings | local, see D3a (`gemini-embedding-2` kept as optional `GeminiEmbedder`) | — | — |
+| Embeddings | local, see D3a (`gemini-embedding-2` kept as an optional `GeminiEmbedder`, not built) | — | — |
 
 Owner asked for "3.8-flash-lite": **no such text model exists** (only `gemini-3.8-flash-lite-tts`, a speech model). Newest stable Flash-Lite is `gemini-3.5-flash-lite`. Swap via env when Google ships one.
 
@@ -542,3 +542,246 @@ smoke still green. Generated 1.82 MB `.xml` with 15k records (2 attributes + 4 c
 process, one grouped sum 1.65 s, peak RSS 197 MB. Cost is spread over parsing (~0.8 s), table building and the
 shared column profiling; no single hot spot. **Not verified:** real-world XML (feeds, GPX/KML, plists, DocBook/TEI),
 non-UTF-8 files that rely on their `encoding=` declaration, live-model planning quality.
+
+## D17. Google Drive file storage — added 2026-11-30
+
+**Problem.** Owner request: keep uploaded originals and viewer renditions in Google Drive instead of `var/data`, and
+choose an approach that can later serve real users (ADR-0011).
+
+**Client: Drive API v3 REST over `httpx` (already a dependency); no new dependency.** The store needs six calls
+(token refresh, files.list, folder create, resumable upload, get `alt=media`, delete). Not chosen:
+`google-api-python-client` + `google-auth` + `google-auth-oauthlib` (Apache-2.0, but synchronous, three packages
+plus `httplib2`, and it would need a thread per call in our async API/worker).
+
+**Auth: OAuth refresh token with scope `drive.file`.** Google lists `drive.file` under non-sensitive scopes
+"recommended for most use cases" and `drive` under restricted scopes ("If you store restricted scope data on
+servers … you must go through a security assessment")
+(developers.google.com/workspace/drive/api/guides/api-specific-auth, read 2026-11-30). Service accounts were not
+chosen: they cannot hold files in a personal Gmail My Drive; that needs a Workspace Shared Drive.
+
+**Protocol facts used (Google docs, read 2026-11-30).** Resumable upload: `POST …/upload/drive/v3/files?
+uploadType=resumable` returns a `Location` session URI; chunks are multiples of 256 KiB except the last; `308` means
+continue, and the `Range` response header says where (guides/manage-uploads). Search: `appProperties has { key='k'
+and value='v' }` (guides/search-files). Download: `files.get` with `alt=media`; a `Range` header selects bytes
+(reference files/get, guides/manage-downloads). Delete skips the trash (reference files/delete). OAuth:
+loopback `http://127.0.0.1:port` redirect, token endpoint `https://oauth2.googleapis.com/token`; External apps in
+"Testing" status get refresh tokens that expire in 7 days (identity/protocols/oauth2, oauth2/native-app).
+
+**Measured / verified.** 8 unit tests against an in-process fake of those endpoints (`httpx.MockTransport`): folder
+creation and reuse across processes, dedupe, 256 KiB chunk rule, resume from a short `Range`, size/empty limits
+before any call, temp copy removed, ranged reads, delete, 401 refresh, 503 as retryable, revoked token message.
+Backend suite 484 passed. **Not verified:** any call against the live Drive API (no OAuth client yet); `206` and
+`Content-Range` on ranged downloads (not stated in the docs); `files.list` visibility of app-created files under
+`drive.file` (implied, not stated); throughput and latency.
+
+## D18. PPTX (M9) — added 2026-11-30
+
+**Problem.** Show slides as they look in PowerPoint (owner: "don't compromise") and still highlight the exact cited
+words, cells or shapes; read everything a deck holds (slide text, tables, notes, hidden slides, chart data, SmartArt,
+alt text, comments).
+
+**Rendering: LibreOffice headless (MPL-2.0) converts the deck to PDF; structure and citations come from our own OOXML
+reader; PDFium glyph boxes on the render are matched to the OOXML text.** Not chosen: native HTML/canvas only (exact
+boxes, but charts, SmartArt, theme effects and fonts are a long tail that never closes; it stays as the fallback
+when conversion fails); LibreOffice → PDF alone (fidelity, but citations could only say "page N": no shape identity,
+no notes, no chart data). MPL-2.0 is not AGPL/SSPL, so it is allowed in the hosted path. Run as a separate
+`soffice --headless --convert-to pdf` process per document with its own throwaway profile and a timeout, inside the
+parsing sandbox; macros are never run by headless conversion of a .pptx (no Basic in OOXML).
+
+**Spike (2026-11-30, Apple M2, LibreOffice 26.8.3.1 via Homebrew, Carlito + Caladea fonts installed).** Decks were
+generated with python-pptx in a throwaway environment (not a dependency): a 7-slide feature deck (title, bullets with
+levels, table, clustered column chart, group, 30° rotated text box, wrapped auto-fit paragraph, mixed run sizes,
+Japanese + Hindi text, a hidden slide), the same deck in Arial, and a 200-slide text deck.
+- Page size equals slide size exactly (13.333 × 7.5 in → 959.98 × 540 pt; 10 × 7.5 in → 720 × 540 pt).
+- Hidden slides are **skipped by default**; `impress_pdf_Export` with JSON filter option
+  `{"ExportHiddenSlides":{"type":"boolean","value":"true"}}` exports them (6 → 7 pages). Page *i* = slide *i*.
+- Conversion: first run 3.9 s (cold), warm 1.0 s; 200 slides 1.5 s. Peak RSS 250–433 MB (the 200-slide deck).
+- Matching paragraph text (whitespace removed) to the page's PDFium chars, choosing the occurrence inside the shape's
+  frame: feature deck 35 / 36 paragraphs matched, 573 / 580 matched chars inside their frame (the 7 outside are the
+  rotated box, whose axis-aligned frame doesn't contain rotated glyphs); 200-slide deck 1,200 / 1,200 paragraphs,
+  26,944 / 26,944 chars inside. Group transforms and layout/master placeholder geometry were applied. Mapping time
+  0.25 s for 200 slides.
+- **Failure: Japanese text rendered blank on macOS.** LibreOffice imports it (present in its ODP export) and reserves
+  its width, but draws no glyphs, with the theme's empty East Asian font, with a theme East Asian font set, with a
+  run-level `<a:ea>` (Hiragino Sans, Arial Unicode MS), and with a font-substitution rule in the profile. Hindi
+  rendered correctly (Noto Sans). Cause not found within the time-box. **Not verified:** CJK on Linux with fontconfig
+  + Noto CJK (the production path; needs the container image, a large download awaiting the owner's OK).
+  Mitigation built in: text that doesn't match the render keeps a shape-box highlight from OOXML geometry and the
+  slide is flagged, so citations still land.
+- **Not verified:** real-world decks (owner preparing samples), SmartArt and chart text placement on the render,
+  embedded fonts, right-to-left text, decks above 500 slides.
+
+## D19. Images and scanned PDF pages: local OCR + vision model (M10) — added 2026-11-30
+
+**Problem.** Read text in images (PNG, JPEG, WebP, TIFF, GIF, BMP, HEIC) and in scanned PDF pages, locally, with word
+boxes for exact highlights. Owner (2026-11-30): English for now; scanned PDFs in M10; HEIC wanted; pictures without
+text described by a vision model, clearly labelled; handwriting and signatures left to Claude's judgment.
+
+**OCR engine: RapidOCR 3.10.0 (Apache-2.0) with PP-OCRv6 small detection + recognition (Apache-2.0 model weights,
+shipped inside the wheel, 31 MB; no download at run time) on onnxruntime 1.32.0 (MIT), CPU.** Transitive:
+opencv-python-headless (Apache-2.0), pyclipper (MIT), shapely (BSD-3), omegaconf (BSD-3), colorlog (MIT), tqdm
+(MPL-2.0/MIT), requests (Apache-2.0), six (MIT). Not chosen: Tesseract (its Homebrew lib is broken on this machine and
+it needs a system package in the image), docTR (PyTorch-sized), Surya (licence restricts commercial use), PaddleOCR
+full stack (heavy), Apple Vision (macOS only, not the hosted path).
+
+**Spike (2026-11-30, Apple M2, CPU, synthetic English pages with known text and boxes: 3 fonts × 200 dpi / 100 dpi /
+small type, with JPEG q30, blur, skew 2°, 90° turn, 4% salt noise).** Configs, 36 pages each (1,776 lines):
+
+| config | mean CER | bad lines | s/page median / max | peak RSS |
+|---|---|---|---|---|
+| v6 small (default) | 6.41% | 148 | 5.69 / 14.80 | 1216 MB |
+| v6 small, max_side_len 3000 | 5.80% | 134 | 4.62 / 12.35 | 1248 MB |
+| v6 medium | 4.97% | 103 | 19.82 / 74.04 | 1650 MB |
+| v6 det + v5 English rec | 7.67% | 160 | 4.89 / 10.85 | 927 MB |
+
+- Most error came from one failure: lines wider than ~12× their height came back garbled (e.g. a 42-line page: 40
+  exact, 2 garbled — the two longest). **Fix: we run detection, then recognise each line ourselves, cutting lines
+  wider than 12× their height at the widest blank gap.** 6 clean pages: CER 3.43% → 0.04%, bad lines 9 → 0, +8% time.
+  4 onnxruntime threads vs auto: no measurable difference.
+- 90° turned pages: CER ~68% as shipped (its classifier only flips 180°). **Fix: orientation check** (tall boxes →
+  try 90/270, else 0/180; the turn whose 8 largest lines the recogniser scores highest wins). After: CER 0.05% at
+  0/90/180/270. First-word box x-IoU against truth 0.79–0.96.
+- Gotcha: RapidOCR keeps `use_det/use_cls/use_rec` from the previous call; we pass all three every time.
+- Heavy salt noise (4% of pixels) still fails (0 lines on some pages); real scans rarely look like that. Not tuned.
+- Measured in the app path: a 1400×1000 PNG in 1.5 s (engine load 0.8 s, detection 0.8 s).
+
+**Handwriting, signatures, pictures.** The detector only finds text-like ink. Ink outside every text box is found
+with a coarse grid and connected components (numpy, no new dependency): small blobs (signatures, stamps, ticks) and
+lines the recogniser scores below 0.6 become *read* tasks; large blobs (photos, charts inside a page) and whole pages
+with under 80 recognised characters become *describe* tasks. The vision model (Gemini via `LLMProvider.see`, model from config) returns
+only `{kind, text}`; boxes come from our detector (rule 2). Readings are labelled as AI readings everywhere (prompt
+attribute, `ai_vision` citation flag, dashed mark, pill title). A signature reading never claims who signed.
+
+**HEIC: pi-heif 1.4.0 (decode only; LGPLv3 binary wheel bundling libheif + libde265).** Not chosen: pillow-heif —
+its wheels are GPLv2 because they bundle the x265 encoder. Pillow 13.0.0 (MIT-CMU, per its metadata) for decoding everything else.
+
+**Not verified:** real scans and phone photos (owner samples), handwriting accuracy of the vision model, the
+vision model ID's image support on the live API (no call made in this session), 500-page scanned PDFs (time ≈ 5 s ×
+pages; `OCR_TIMEOUT_S` 1800), Linux container memory under `RLIMIT_AS` with onnxruntime.
+
+## D20. Audio: local speech recognition + speaker diarization (M11) — added 2026-12-01
+
+**Problem.** Brief §8A: the most accurate local transcription in a small footprint, with word timings, per-word
+confidence and (owner, 2026-12-01) speaker labels, on an 8 GB M2. English only.
+
+**Runtime.** sherpa-onnx 2.0.3 (Apache-2.0, from its PyPI metadata; wheel ~40 MB with its own onnxruntime, imports
+alongside onnxruntime 1.32 in the same process). It runs all three candidate recognisers, Silero VAD and a
+pyannote + speaker-embedding diarization pipeline, with no PyTorch. Not chosen: faster-whisper + WhisperX (PyTorch
+for alignment and pyannote: too heavy for 8 GB beside the embedder); onnx-asr (recogniser only); PyAV for decoding
+(its macOS wheel bundles libx264/libx265 and is configured `--enable-libx264` — GPL; same reason as pillow-heif in
+D19). Decoding uses the ffmpeg program as a subprocess instead.
+
+**Spike (scratchpad, timeboxed).** Owner-approved downloads (2026-12-01). Test audio, all with exact references:
+- *clean*: 73 LibriSpeech dev-clean utterances (HF `hf-internal-testing/librispeech_asr_dummy`, CC-BY-4.0), 8 min,
+  concatenated with known onsets;
+- *noisy*: the same with pink noise at 5 dB SNR;
+- *accented*: macOS `say` voices Aman (en-IN) and Karen (en-AU), 2.9 min;
+- *meeting*: 5 speakers (4 `say` voices + the LibriSpeech speaker), 86 turns with 0.15–0.6 s gaps, 7 min;
+- *long*: the same construction, 110 min, 15 dB noise.
+Onsets are sample-exact for TTS clips; LibriSpeech clips were trimmed at an amplitude threshold, so their onsets
+include breaths (onset errors there are an upper bound). WER uses lower-case, punctuation stripped, no number
+normalisation (digits vs spelled numbers count as errors for every engine alike).
+
+| Engine (int8, 2 threads, batch 1) | clean WER | noisy WER | meeting WER | word times | RTF | peak RSS |
+|---|---|---|---|---|---|---|
+| **Parakeet TDT 0.6B v2** | **3.83%** | **23.4%** | **8.5%** | yes, per token | 0.12 | 0.9 GB |
+| Moonshine base (2026-02 quantized) | 11.4% | 56.6% | 12.2% | none returned | 0.03–0.07 | 0.5 GB |
+| Whisper distil-small.en | 8.4% | 42.4% | 10.6% | none returned | 0.31–0.49 | 0.7–0.9 GB |
+
+- The accented set gave ~27–30% for every engine; inspection showed several `say -v Aman` clips are garbled TTS
+  plus digit/word mismatches, so it is not used to rank. Real accented speech is still untested.
+- Parakeet word onsets: TTS sets (exact references) median 26 ms, p95 68 ms; LibriSpeech (breath-inclusive
+  references) signed median +20 ms, p5 −140 / p95 +340 ms. Frames are 80 ms. **No separate aligner needed.**
+- Batch of 8 streams: same WER, RSS 1.6 GB and slower per second of audio on this machine; batch 1 chosen. 4 threads
+  were slower than 2 here (RTF 0.18 vs 0.12).
+- Word confidence = exp(mean token log-probability). Marking words below 0.7: clean flags 1.6% of words, noisy 5.6%
+  of which 59% are wrong (recall of errors 36%). Below 0.8 flags more (9.6%) at 54% precision. 0.7 chosen.
+- Whisper in sherpa-onnx warned that decoding stopped at its token limit on some short segments (possible truncation).
+
+**Diarization** (pyannote segmentation 3.0 int8 + embedding, sherpa-onnx fast clustering), meeting set:
+
+| Embedding · threshold | voices found (of 5) | utterances to the right speaker | DER (no collar) |
+|---|---|---|---|
+| CAM++ en VoxCeleb · 0.5 | 7 | 89.5% | 20.4% |
+| **CAM++ en VoxCeleb · 0.6** | **5** | **96.5%** | **10.5%** |
+| CAM++ · 0.7 | 4 | 82.6% | 20.8% |
+| TitaNet small · 0.5 / 0.7 | 7 / 4 | 88.4% / 82.6% | 21.1% / 20.8% |
+
+DER's miss/false-alarm part (~8%) is mostly reference boundaries (clip padding, `min_duration_off`). CAM++ chosen:
+same accuracy as TitaNet, smaller (28 MB).
+
+**Long recordings broke the clustering.** The 110-minute set at threshold 0.6: **28 voices found for 5, 69.4% of
+utterances right, DER 42.2%**; a 30-minute slice: 14 voices, 84.3%. Diagnosis (cluster → reference speaker, cosine of
+cluster mean embeddings): one voice split into up to 6 clusters that are 0.81–0.98 alike; the only distinct pair
+above 0.7 was two Apple TTS female voices (0.75). **Fix (`diarize.merge_voices`):** own CAM++ embedding per turn
+(≥ 1 s, first 10 s), cluster means from turns ≥ 1.5 s, agglomerative merge while cosine ≥ 0.8, clusters under 3% of
+the speech folded into the nearest voice, then every embeddable turn re-assigned to its nearest voice.
+
+| Set | before (voices · utterances right) | merge 0.5 / 0.6 / 0.7 | **merge 0.8 + re-assign** |
+|---|---|---|---|
+| meeting 7 min | 5 · 96.5% | 4 · 82.6% / 4 · 82.6% / 5 · 96.5% | **5 · 97.7%** |
+| long, first 30 min | 14 · 84.3% | – / 4 · 83.8% / 4 · 83.8% | **5 · 96.4%** (0.85 same) |
+| long, 110 min | 28 · 69.4% | – | **5 · 95.8%** |
+
+Merging costs ~0.015 × real time. Diarization itself 0.21 × real time on 2 threads with nothing else running.
+
+**Full extractor through the sandbox** (real models, the meeting as a 96 kbit/s MP3, idle machine): 418 s of audio in
+91 s including model loading (**0.22 × real time**), peak RSS 1.15 GB, 5 voices, **98.3% of words to the right
+speaker**, 24 of 1,100 words below 0.7 confidence. Before the merge step the same run found 6 voices (97.8%).
+
+**Licences (read from the downloaded files / model cards):** Parakeet TDT 0.6B v2 CC-BY-4.0 (attribution required;
+README); pyannote segmentation 3.0 MIT (LICENSE in the archive); CAM++ en VoxCeleb Apache-2.0 (ModelScope
+`iic/speech_campplus_sv_en_voxceleb_16k`); Silero VAD MIT (GitHub licence API); Moonshine English MIT (not used).
+
+**Not verified:** real recordings (owner samples pending), real accented and overlapping speech, phone-quality
+audio, a 60+ minute recording through the full app (the spike measured diarization on 110 min; recognition time is
+per stretch and scales linearly), Linux container memory under `RLIMIT_AS`, Docker image build with ffmpeg. The merge
+threshold was tuned on synthetic voices; real voices are usually further apart, but the owner's recordings should
+confirm it.
+
+## D21. Video: scene frames, playback copy, MoviePy (M12) — added 2026-12-01
+
+**Problem.** Brief §2 / §8A: video = the audio speech pipeline on its soundtrack plus frame extraction. Owner
+(2026-12-01): on-screen text read by OCR, labelled AI descriptions for frames without text, 500 MB / 60 min, five
+containers, no evals. Questions: how to pick frames, what the browser plays, what it costs on the 8 GB M2.
+
+**Spike (scratchpad, timeboxed, no downloads).** Test clip: 6 slides drawn with Pillow (25 s each, last held 50 s),
+then 30 s of ffmpeg `testsrc2` motion; macOS `say` speech; H.264 1080p30 + AAC, 205 s. A 61-minute file was made by
+looping it (`-stream_loop`, stream copy). Homebrew ffmpeg 8 has libx264, libvpx and SVT-AV1 but no `drawtext`.
+
+| Frame selection on the clip (truth: changes at 0, 25, 50, 75, 100, 125 s; motion from 175 s) | found |
+|---|---|
+| ffmpeg `scdet` threshold 10 | 175 only (slide changes too small a share of the picture) |
+| 9×16 difference hash, keep when held still | 0, 74, 125 (missed 3 of 5) |
+| **160×90 grey, > 24 levels moved: change > 0.4% vs last kept and still < 0.2% for 1 s** | **0, 25, 50, 75, 100, 125** |
+
+PySceneDetect was not tried: its detectors also score whole-picture change (like `scdet`), and it would add OpenCV.
+
+| 61-minute file (1080p H.264), M2 | wall | peak RSS |
+|---|---|---|
+| decode at 1 fps + change detection | 108 s | 115 MB (ffmpeg) + 29 MB |
+| remux to faststart MP4 (`-c copy`) | 2 s | 56 MB |
+| transcode 1080p HEVC → 720p H.264, `veryfast` CRF 26 (5-min `testsrc2`, ×12) | 62 s / 5 min ≈ 12 min / h | 278 MB |
+| same, `faster` | 85 s / 5 min | 328 MB |
+| OCR one 1080p frame (`backend/ocr`) | 0.74 s (slide), 1.31 s (busy) | — |
+
+`testsrc2` is synthetic motion; real camera footage may encode slower or faster.
+
+**Target codec.** H.264 + AAC in MP4 plays and seeks in every browser. VP9/WebM was considered (BSD libvpx): WebKit
+reports Safari plays WebM through MSE only, not file playback (WebKit bug 216652), and user reports describe
+VP9-in-MP4 failures; not verified on a device here. AV1 needs recent hardware for Safari. Chosen: remux H.264 8-bit
+4:2:0 originals; transcode the rest to H.264 with libx264 (inside the ffmpeg program, as ADR-0014; Debian's ffmpeg
+is built with it). H.264 patent licensing for hosted encoding: not assessed, flagged for M-Prod.
+
+**MoviePy** (asked by the owner): MIT, an editing/compositing library that reads frames through an ffmpeg pipe, as
+`transcription/media.py` already does. It adds imageio, imageio-ffmpeg (bundling its own ffmpeg binary, licence not
+checked), proglog and decorator, and nothing this milestone needs (probe, one-pass frame sampling, remux/transcode).
+Not adopted.
+
+**After building, real models through the sandbox** (205 s spike clip, idle M2): 52 s wall (0.25 × real time), peak
+963 MB, 7 scenes, 58 words, 1 voice, remuxed. Every slide was first sent to vision (slides hold < 80 chars, the image
+threshold); video now describes only frames under 20 chars.
+
+**Not verified:** real recordings (phone video, screen recordings with scrolling, camera footage), a 60-minute video
+through the full app, Linux container memory with a transcode under `RLIMIT_AS`, Safari playback of the remuxed copy,
+the Debian ffmpeg's libx264 in a built image.

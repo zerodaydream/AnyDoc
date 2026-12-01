@@ -1,10 +1,12 @@
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,10 +15,11 @@ from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
 from backend.core.models import AuditLog, Block, Document, DocumentVersion
-from backend.extraction.registry import describe, detect, enabled_handlers, handler_for
+from backend.corrections import service as corrections
+from backend.extraction.registry import describe, detect, enabled_handlers, handler_for, upload_limit_mb
 from backend.ingestion.pipeline import set_state
 from backend.security.auth import Principal, get_principal
-from backend.storage.local import get_storage
+from backend.storage import get_storage
 from backend.workers import queue
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -40,6 +43,8 @@ class DocumentOut(BaseModel):
     renditions_url: str | None  # base URL of files the viewer reads instead of the original (spreadsheet sheets)
     created_at: datetime  # when it was added (uploaded)
     ingested_at: datetime | None  # when it became ready to ask; None until then
+    correctable: bool  # the owner can correct its extracted text (an audio transcript)
+    corrected_at: datetime | None  # when the owner last corrected it: answers before this saw the older text
 
 
 def _out(d: Document, v: DocumentVersion) -> DocumentOut:
@@ -61,6 +66,8 @@ def _out(d: Document, v: DocumentVersion) -> DocumentOut:
         renditions_url=f"/api/documents/{d.id}/renditions" if (v.meta or {}).get("renditions") else None,
         created_at=d.created_at,
         ingested_at=v.updated_at if v.status == "ready" else None,  # "ready" is final: its last update
+        correctable=hasattr(handler, "correctable"),
+        corrected_at=(v.meta or {}).get("corrected_at"),
     )
 
 
@@ -104,8 +111,9 @@ async def upload(
 ) -> DocumentOut:
     """Raw-body upload streamed straight to storage (no multipart buffering)."""
     s = get_settings()
-    if int(request.headers.get("content-length") or 0) > s.max_upload_bytes:
-        raise InvalidFile("too_large", f"File is larger than {s.max_upload_mb} MB.")
+    largest = max([s.max_upload_mb, *(upload_limit_mb(h) for h in enabled_handlers())])
+    if int(request.headers.get("content-length") or 0) > largest * 2**20:
+        raise InvalidFile("too_large", f"File is larger than {largest} MB.")
     filename = filename.replace("/", "_").replace("\\", "_")
 
     body = request.stream()
@@ -117,13 +125,16 @@ async def upload(
     if not head:
         raise InvalidFile("empty_file", "The file is empty.")
     handler = detect(filename, head)  # extension + magic bytes, before anything is stored
+    limit_mb = upload_limit_mb(handler)  # videos get their own cap
+    if int(request.headers.get("content-length") or 0) > limit_mb * 2**20:
+        raise InvalidFile("too_large", f"{handler.label} files can be up to {limit_mb} MB.")
 
     async def all_chunks() -> AsyncIterator[bytes]:
         yield head
         async for chunk in body:
             yield chunk
 
-    stored = await get_storage().put_stream(all_chunks(), s.max_upload_bytes)
+    stored = await get_storage().put_stream(all_chunks(), limit_mb * 2**20)
     doc = Document(owner_id=p.owner_id, workspace_id=p.workspace_id, title=filename.rsplit(".", 1)[0][:512])
     db.add(doc)
     await db.flush()
@@ -184,44 +195,70 @@ async def get_document(
     return _out(*await _load(db, p, document_id))
 
 
+def _disposition(filename: str) -> str:
+    quoted = quote(filename)
+    return f"inline; filename*=utf-8''{quoted}" if quoted != filename else f'inline; filename="{filename}"'
+
+
 @router.get("/{document_id}/file")
 async def get_file(
-    document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
-) -> FileResponse:
+    document_id: uuid.UUID,
+    request: Request,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> StreamingResponse:
     _, v = await _load(db, p, document_id)
-    with get_storage().local_path(v.storage_key) as path:
-        # FileResponse serves HTTP Range requests, so pdf.js loads large files progressively.
-        return FileResponse(
-            path,
-            media_type=handler_for(v.detected_format or "").media_type,
-            filename=v.filename,
-            content_disposition_type="inline",
-            headers={
-                "Cache-Control": "private, max-age=31536000, immutable",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+    # The Range header goes through to Drive, so pdf.js loads large files progressively.
+    r = await get_storage().open_range(v.storage_key, request.headers.get("range"))
+    return StreamingResponse(
+        r.body,
+        status_code=r.status,
+        media_type=handler_for(v.detected_format or "").media_type,
+        headers={
+            **r.headers,
+            "Content-Disposition": _disposition(v.filename),
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+# Rendition extension -> (media type, served with Range). Anything else is gzipped JSON.
+_RENDITION_TYPES = {
+    ".pdf": ("application/pdf", True),
+    ".webp": ("image/webp", False),
+    ".m4a": ("audio/mp4", True),
+    ".mp4": ("video/mp4", True),
+}
 
 
 @router.get("/{document_id}/renditions/{name}")
 async def get_rendition(
-    document_id: uuid.UUID, name: str, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
-) -> FileResponse:
-    """A file derived from the original for the viewer (gzipped JSON), by the name extraction gave it."""
+    document_id: uuid.UUID,
+    name: str,
+    request: Request,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> StreamingResponse:
+    """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, a WebP page
+    image, a PDF (rendered slides), an M4A or MP4 (playback); PDF and media are served with Range like the original."""
     _, v = await _load(db, p, document_id)
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
-    with get_storage().local_path(key) as path:
-        return FileResponse(
-            path,
-            media_type="application/json",
-            headers={
-                "Content-Encoding": "gzip",
-                "Cache-Control": "private, max-age=31536000, immutable",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+    media_type, ranged = _RENDITION_TYPES.get(Path(name).suffix, ("application/json", False))
+    r = await get_storage().open_range(key, request.headers.get("range") if ranged else None)
+    return StreamingResponse(
+        r.body,
+        status_code=r.status,
+        media_type=media_type,
+        headers={
+            **r.headers,
+            **({"Content-Encoding": "gzip"} if media_type == "application/json" else {}),
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/{document_id}/cancel", status_code=202)
@@ -256,6 +293,27 @@ async def retry(
     await db.commit()
     await db.refresh(v)
     return _out(d, v)
+
+
+@router.get("/{document_id}/corrections")
+async def get_corrections(
+    document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+) -> corrections.CorrectionsOut:
+    """The owner's corrections, laid over the extracted text by the viewer (the renditions stay as extracted)."""
+    _, v = await _load(db, p, document_id)
+    return await corrections.load(db, p, v)
+
+
+@router.post("/{document_id}/corrections")
+async def correct(
+    document_id: uuid.UUID,
+    body: corrections.CorrectionsIn,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> corrections.CorrectionsOut:
+    """Change corrections (add, undo, name speakers); search, answers and citations use them at once."""
+    _, v = await _load(db, p, document_id)
+    return await corrections.apply(db, p, v, body)
 
 
 class OutlineItem(BaseModel):
@@ -294,6 +352,7 @@ class FormatOut(BaseModel):
     name: str
     label: str
     extensions: list[str]
+    max_mb: int  # upload cap for this format (videos have their own)
 
 
 formats_router = APIRouter(prefix="/api/formats", tags=["documents"])
@@ -302,4 +361,7 @@ formats_router = APIRouter(prefix="/api/formats", tags=["documents"])
 @formats_router.get("")
 async def formats() -> list[FormatOut]:
     """What can be uploaded. The upload UI reads this, so a new format needs no frontend change there."""
-    return [FormatOut(name=h.name, label=h.label, extensions=list(h.extensions)) for h in enabled_handlers()]
+    return [
+        FormatOut(name=h.name, label=h.label, extensions=list(h.extensions), max_mb=upload_limit_mb(h))
+        for h in enabled_handlers()
+    ]

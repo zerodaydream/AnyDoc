@@ -41,7 +41,13 @@ export function useRevealed(id: string, total: number, live: boolean, receiving 
       const dt = last === null ? 1 / 60 : Math.max(0, Math.min(0.1, (t - last) / 1000))
       last = t
       const backlog = target.current - pos.current
-      if (backlog > 0) {
+      if (backlog < 0) {
+        // The text got shorter (the server re-asked the model, or Stop kept only verified sentences): follow it down,
+        // so new text streams in from there instead of appearing in one burst up to the old position.
+        pos.current = target.current
+        progress.set(id, pos.current)
+        setShown(target.current)
+      } else if (backlog > 0) {
         pos.current = Math.min(target.current, pos.current + Math.min(MAX_CPS, Math.max(MIN_CPS, backlog / DRAIN_S)) * dt)
         progress.set(id, pos.current)
         const n = Math.floor(pos.current)
@@ -67,7 +73,11 @@ export function revealSegments<T extends { text: string }>(segments: T[], n: num
   return segments.map((s) => {
     let take = Math.max(0, Math.min(s.text.length, left))
     left -= s.text.length
-    if (take < s.text.length && !/\s/.test(s.text[take] ?? '')) take = s.text.lastIndexOf(' ', take) + 1 // whole words only
+    // Whole words only: back up to just after the last whitespace of any kind (a newline too). Searching for ' ' alone
+    // jumped back past text already shown after a newline, and those words vanished and faded in again.
+    if (take < s.text.length && !/\s/.test(s.text[take] ?? '')) {
+      while (take > 0 && !/\s/.test(s.text[take - 1])) take--
+    }
     return { ...s, text: s.text.slice(0, take), complete: take === s.text.length }
   })
 }

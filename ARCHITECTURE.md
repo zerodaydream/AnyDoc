@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **M1 implemented** (PDF slice); **M3 implemented** (TXT/Markdown, ADR-0004); **M4 implemented** (DOCX, ADR-0005). Deviations from the M0 plan are listed in `PROGRESS.md` → "Decisions made during M1". Technology choices and their evidence: `docs/TECHNOLOGY_EVALUATION.md`. Architectural decisions: `docs/adr/`.
+Status: **M1 implemented** (PDF slice); **M3 implemented** (TXT/Markdown, ADR-0004); **M4 implemented** (DOCX, ADR-0005); M5–M8 (CSV, XLSX, JSON, XML; ADR-0006–0010); **M9 implemented** (PPTX, ADR-0012). Deviations from the M0 plan are listed in `PROGRESS.md` → "Decisions made during M1". Technology choices and their evidence: `docs/TECHNOLOGY_EVALUATION.md`. Architectural decisions: `docs/adr/`.
 
 ## 1. System overview
 
@@ -37,14 +37,18 @@ backend/
   api/            routers, SSE, error mapping, dependencies
   core/           config (pydantic-settings), db session, principal, errors, ids
   security/       auth interface + local stub, upload validation, rate-limit hooks, audit log
-  storage/        Storage protocol, LocalDiskStorage, (S3Storage later)
+  storage/        Storage protocol, GoogleDriveStorage (ADR-0011)
   workers/        JobQueue protocol, procrastinate impl, task definitions
   ingestion/      pipeline orchestration, state machine
   document_ir/    IR models, SourceLocation union, text normaliser + offset maps
   extraction/     FormatHandler protocol, registry, formats/pdf/ ...; shared: ooxml.py (safe OOXML packages),
                   tabular/ (table rules, row blocks, cell locator, table query engine), split.py
-  ocr/ transcription/   (later milestones; interfaces only)
-  indexing/       chunker, embeddings, FTS
+  ocr/            local OCR (RapidOCR): engine, layout, OcrPage -> IR blocks + vision tasks (ADR-0013)
+  vision/         vision model step: fills VisionTask placeholders with labelled readings (ADR-0013)
+  transcription/  local speech: ffmpeg media, Silero VAD, Parakeet recogniser, pyannote+CAM++ diarizer, paragraphs
+                  -> IR blocks; models fetched by checksum (ADR-0014)
+  indexing/       chunker, embeddings, FTS; store.py writes blocks + chunks (ingestion and corrections)
+  corrections/    owner corrections to extracted text: kept apart, re-index in one transaction (ADR-0015)
   retrieval/      router, hybrid search, fusion, neighbour expansion
   llm/            LLMProvider protocol, prompts, schemas; providers/gemini/
   grounding/      citation validation, quote→location mapping, numeric checks
@@ -59,17 +63,15 @@ All are `typing.Protocol`s with a local implementation now and a production one 
 
 | Interface | Local (v1) | Production | Key methods |
 |---|---|---|---|
-| `Storage` | `LocalDiskStorage` (content-addressed under `DATA_DIR`) | `S3Storage` (R2/MinIO) | `put_stream`, `open_range`, `stat`, `delete`, `access_url(key, ttl)` |
+| `Storage` | `GoogleDriveStorage` (content-addressed in a Drive app folder, OAuth `drive.file`) | per-user Drive tokens, or `S3Storage` for app-owned files | `put_stream`, `put_bytes`, `local_path` (temp copy), `open_range`, `exists`, `delete` |
 | `JobQueue` | procrastinate on Postgres | same, separate DB or host | `enqueue(name, payload, idempotency_key)`, `cancel(job_id, abort)`, `progress(job_id)` |
 | `AuthProvider` | `LocalSingleUserAuth` (fixed owner/workspace from config) | OIDC/JWT | `authenticate(request) -> Principal` |
 | `LLMProvider` | `GeminiProvider`, `FakeProvider` for tests/offline | same | `generate`, `stream`, `generate_structured`, `embed`, `count_tokens` |
 | `FormatHandler` | one per format (PDF, TXT, Markdown, DOCX) | — | `sniff(head)`, `extract(path, limits) -> ExtractResult`, `extent(...)`; plus `name`, `label`, `extensions`, `media_type`. Each location kind also registers a locator (quote span → location) and a label (`"lines 12–14"`) |
 | `Tracer` | LangSmith wrapper, no-op fallback | + OpenTelemetry | `@traced(name, kind)`, `trace_metadata(**kv)` |
-| `Embedder` | `SentenceTransformerEmbedder` (harrier-oss-v1-270m, MPS/CPU) | same, or `GeminiEmbedder` | `embed_documents`, `embed_query`, `dim`, `model_id` |
+| `Embedder` | `LocalEmbedder` (harrier-oss-v1-270m, MPS/CPU) | same, or `GeminiEmbedder` (not built) | `embed_documents`, `embed_query`, `dim`, `model_id` |
 
-`Storage.access_url` returns an API path (`/api/files/{id}/content`) locally and a signed URL in production, so the frontend never cares which.
-
-Uploads stream to storage in chunks (`UploadFile` read in 1 MiB pieces, hashed as it goes); the API never buffers a whole file. Viewer reads use HTTP `Range` (pdf.js range requests), so large PDFs load progressively.
+Uploads stream to a private temp file (hashed and size-checked as they go), then go to Drive by resumable upload in 8 MiB chunks; the API never buffers a whole file. Viewer reads stream from Drive and pass HTTP `Range` through (pdf.js range requests), so large PDFs load progressively.
 
 ## 4. Data model (Postgres)
 
@@ -88,6 +90,7 @@ chunks(id, document_version_id, block_ids TEXT[], text, context_prefix, tsv TSVE
 chat_sessions(id, document_id, title, created_at, updated_at)       -- one conversation about one document
 messages(id, session_id, version_id, role, content, status, segments JSONB, usage JSONB)  -- context = this session only
 -- validated citations are stored inside messages.segments[].citations (block_id, quote, page, location, match, flags)
+corrections(version_id PK, revision, edits JSONB, speakers JSONB, updated_at)  -- owner fixes over a transcript
 audit_log(id, owner_id, workspace_id, actor, action, target, at, details JSONB)
 ```
 
@@ -119,7 +122,11 @@ class Block(BaseModel):
 - `CsvLocation{kind:"csv", regions:[{row_start, row_end, col_start, col_end}], rows, columns, truncated}` — rows are file records from 1 (header = row 1), columns from 0; a computed result covers the cells it read (ADR-0006)
 - `XlsxLocation{kind:"xlsx", sheet, sheet_name, regions:[CellRegion], rows, columns, truncated}` — one worksheet's cells, rows and columns as the spreadsheet numbers them; labelled `Summary!A6:B6` (ADR-0007)
 - `JsonLocation{kind:"json", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — JSON / JSON Lines values by JSONPath and exact code-point span; a computed run is a slice path with the member names read in `keys` (ADR-0008)
-- later: `JsonLocation{pointer/jsonpath}`, `XmlLocation{xpath}`, `SlideLocation{slide, element, rects}`, `ImageLocation{rects_normalised}`, `MediaLocation{start_ms, end_ms, word_ids}`.
+- `XmlLocation{kind:"xml", regions:[{path, char_start, char_end, line_start, line_end, keys}], nodes, truncated}` — XPath + exact span (ADR-0010)
+- `PptxLocation{kind:"pptx", regions:[{slide, part: slide|notes|comment|chart, shape, shape_name, box, rects, char_start, char_end, cells, comment}]}` — slide points, origin top-left; `rects` are the cited words on the LibreOffice render, empty = the shape's `box`; notes/comments by offsets, tables/charts by cells (ADR-0012)
+- `ImageLocation{kind:"image", regions:[{page, rects}], char_start, char_end}` — rects normalised 0..1 of the upright page rendition, origin top-left; scanned PDF pages use `PdfLocation` (ADR-0013)
+- `AudioLocation{kind:"audio", regions:[{start_ms, end_ms, word_start, word_end}], speaker, char_start, char_end}` — milliseconds from the start of the recording; words index the transcript rendition (end exclusive); `speaker` is "Speaker N" when several voices were found (ADR-0014).
+- `VideoLocation{kind:"video", regions:[AudioRegion], frames:[{index, start_ms, end_ms, rects}], speaker, char_start, char_end}` — speech fills `regions` (as audio, same transcript rendition); on-screen text fills `frames`: the scene (1-based, as `frames.json`), when it was on screen, and rects normalised 0..1 of the upright picture (ADR-0016)
 
 **PDF coordinate convention (tested in M1):** raw **PDF user space** (points, origin bottom-left, y up, unrotated), exactly as PDFium reports char boxes. The viewer converts both corners with pdf.js `viewport.convertToViewportPoint`, which applies CropBox offset, rotation and scale. Tests cover rotations 0/90/180/270 × with/without CropBox offset.
 
@@ -127,7 +134,7 @@ Each PDF block also stores a per-word box table (`format_metadata.words`: `[star
 
 ## 6. Ingestion pipeline
 
-Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original.
+Renditions (ADR-0007): extraction may also return files for the viewer (`ExtractResult.renditions`, e.g. a workbook's sheets as gzipped JSON, or a deck's LibreOffice render `slides.pdf`, served raw with `Range` like the original; ADR-0012). They are stored content-addressed next to the original, listed in the version's metadata, served by `GET /api/documents/{id}/renditions/{name}` and deleted with the document. Viewers for such formats never parse the original. Renditions too large to pass back as bytes (a video's playback MP4) are written into `ExtractLimits.out_dir`, a directory the pipeline owns, named in `ExtractResult.rendition_files`, and streamed to storage with `Storage.put_file` (ADR-0016).
 
 ```
 POST /api/documents (stream) → Storage.put_stream (sha256) → document_versions row
@@ -137,11 +144,16 @@ POST /api/documents (stream) → Storage.put_stream (sha256) → document_versio
 worker: extract (FormatRegistry) → IR blocks → chunk → FTS + embeddings → validate → ready
 ```
 
-- Parsing of untrusted files runs in a **child process** with CPU time and memory limits, so a hostile PDF cannot take down the worker.
+- Parsing of untrusted files runs in a **child process** with CPU time and memory limits, so a hostile PDF cannot take down the worker. Formats that run OCR or speech recognition get a larger budget (`registry.budget`). A transient failure inside the child (e.g. a speech model download) is passed out as `TransientError`, so the job is retried and the file is not blamed.
 - Progress is written to `document_versions.progress`; the client polls `GET /api/documents/{id}` every second until a terminal state.
 - Cancellation uses procrastinate `cancel_job_by_id(abort=True)`; tasks check `should_abort()` between pages.
 - Retries: exponential backoff for transient errors (LLM/embedding rate limits); no retry for deterministic failures (malformed file).
 - Temp files live under a per-job dir removed in `finally`.
+
+Corrections (ADR-0015): for a format with `handler.correctable` (audio, video), `POST /api/documents/{id}/corrections`
+stores word edits over the extraction's own word indices and speaker names, rebuilds the blocks through
+`handler.correct` (given the current blocks, so a video keeps its scene blocks), and swaps blocks + chunks in one transaction, reusing the embedding of every chunk whose text did
+not change. The original and the renditions are never rewritten; the viewer lays the corrections over the rendition.
 
 ## 7. Retrieval and answering (M1 baseline; M2 measures everything)
 
@@ -175,11 +187,11 @@ Prompt-injection defence: document text is wrapped in delimited, labelled `<docu
 
 ## 9. Frontend
 
-- Two panels via `react-resizable-panels`: chat left, viewer right; sizes persisted (`autoSaveId`); collapse either; keyboard-resizable separator; stacked tabs on mobile.
-- `ViewerContract` (TS): `load(source)`, `render(container)`, `navigateTo(location)`, `highlight(locations[])`, `clearHighlights()`, `zoom`, `search(query)`, `state: loading|ready|error`.
-- `ViewerRegistry` maps the backend's **validated** `detected_format` to an adapter. Chat and citation code depend only on the contract.
+- Two panels via `react-resizable-panels`: chat left, viewer right; sizes persisted (`useDefaultLayout`); collapse either; keyboard-resizable separator; stacked tabs on mobile.
+- `ViewerHandle` (TS, `viewers/core/contract.ts`): `navigateTo(location)`, `highlight(highlights[])`, `clearHighlights()`, `search(query)`, `zoom`, `goToPage`, optional `setMode`; adapters report `ViewerState` (`loading|ready|error`) via `onState`.
+- `adapters` (`viewers/core/registry.ts`) maps the backend's **validated** `detected_format` to an adapter. Chat and citation code depend only on the contract.
 - PDF adapter: `pdfjs-dist` directly (not a wrapper) for control over virtualised pages, text layer and a custom highlight overlay; range loading; thumbnails; find; fit-width/fit-page/zoom.
-- State: Zustand for UI (panel layout, active citation, theme); TanStack Query for server state; SSE handled in a small `useAnswerStream` hook.
+- State: Zustand for UI (panel layout, active citation, theme); TanStack Query for server state; SSE via `postSse` (`lib/sse.ts`) folded by `answerReducer`.
 - Design system: `docs/DESIGN.md` (dark Claude-style default + light theme).
 
 ## 10. Observability

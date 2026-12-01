@@ -119,13 +119,94 @@ class XmlLocation(BaseModel):
     truncated: bool = False
 
 
+class PptxRegion(BaseModel):
+    # One slide's shape, or text in its notes / a comment, or cells of a slide table or chart. Rects are slide points,
+    # origin top-left, y down (EMU / 12,700); the viewer only scales them (ADR-0012).
+    slide: int  # 1-based position in the deck, hidden slides included
+    part: Literal["slide", "notes", "comment", "chart"] = "slide"
+    shape: int | None = None  # the shape's id on its slide (cNvPr id)
+    shape_name: str = ""
+    box: Rect | None = None  # the shape's frame
+    rects: list[Rect] = []  # the cited text's word boxes on the render; empty = highlight `box`
+    char_start: int | None = None  # notes / comment: code points into that text
+    char_end: int | None = None
+    cells: list[CellRegion] = []  # table or chart: rows/columns cited (1-based rows, 0-based columns)
+    comment: int | None = None  # 0-based index among the slide's comments
+
+
+class PptxLocation(BaseModel):
+    kind: Literal["pptx"] = "pptx"
+    regions: list[PptxRegion]  # one per citation (a block is one shape, notes or comment)
+
+
+class ImageRegion(BaseModel):
+    page: int  # 1-based frame (multi-page TIFF); 1 for single images
+    rects: list[Rect]  # normalised [x0, y0, x1, y1] of the upright page rendition, origin top-left, 0..1
+
+
+class ImageLocation(BaseModel):
+    kind: Literal["image"] = "image"
+    regions: list[ImageRegion]
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
+class AudioRegion(BaseModel):
+    # Milliseconds from the start of the recording; words are indices into the transcript (end exclusive), the
+    # viewer's transcript rendition numbers them the same way.
+    start_ms: int
+    end_ms: int
+    word_start: int
+    word_end: int
+
+
+class AudioLocation(BaseModel):
+    kind: Literal["audio"] = "audio"
+    regions: list[AudioRegion]
+    speaker: str | None = None  # "Speaker 2" when the recording has several voices
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
+class VideoFrame(BaseModel):
+    # A scene: what was on screen from start_ms to end_ms. `index` is 1-based in frames.json; rects are normalised
+    # [x0, y0, x1, y1] of the upright picture, origin top-left, 0..1.
+    index: int
+    start_ms: int
+    end_ms: int
+    rects: list[Rect]
+
+
+class VideoLocation(BaseModel):
+    """Speech cites `regions` (as audio, over the same transcript rendition); on-screen text cites `frames`."""
+
+    kind: Literal["video"] = "video"
+    regions: list[AudioRegion] = []
+    frames: list[VideoFrame] = []
+    speaker: str | None = None
+    char_start: int | None = None  # offsets into the block content
+    char_end: int | None = None
+
+
 # New formats add a variant here; consumers switch on `kind`.
 SourceLocation = Annotated[
-    PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation,
+    PdfLocation
+    | TextLocation
+    | DocxLocation
+    | CsvLocation
+    | XlsxLocation
+    | JsonLocation
+    | XmlLocation
+    | PptxLocation
+    | ImageLocation
+    | AudioLocation
+    | VideoLocation,
     Field(discriminator="kind"),
 ]
 
-BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table"]
+# figure: an AI vision description of a picture; handwriting: an AI vision reading of ink the OCR couldn't read
+# (handwriting, a signature, a stamp, a checkbox). Both carry format_metadata["origin"] == "vision".
+BlockType = Literal["heading", "paragraph", "list_item", "quote", "code", "table", "figure", "handwriting"]
 
 
 class IRBlock(BaseModel):
@@ -148,6 +229,19 @@ class IRBlock(BaseModel):
 class ExtractLimits(BaseModel):
     max_pages: int
     max_chars: int
+    # A directory the pipeline owns and removes afterwards: extractors write renditions too large to pass back as
+    # bytes there (ExtractResult.rendition_files). None where no such files are expected (table queries).
+    out_dir: str | None = None
+
+
+class VisionTask(BaseModel):
+    """Work for the vision model, filled by the pipeline after extraction (ADR-0013). The extractor owns the block's
+    id and location (from the OCR detector); the model only supplies its text."""
+
+    task: Literal["describe", "read"]  # describe a whole page / read one region of ink
+    block: IRBlock  # content is empty until filled
+    image: bytes  # JPEG: the page (describe) or the region with a margin (read)
+    context: str = ""  # OCR text near the region, to help reading; untrusted document text
 
 
 class ExtractResult(BaseModel):
@@ -157,3 +251,7 @@ class ExtractResult(BaseModel):
     # Files the viewer reads instead of the original, derived from it at extraction (e.g. a spreadsheet's sheets as
     # gzipped JSON). Name -> bytes; stored next to the original and served by GET /api/documents/{id}/renditions/{name}.
     renditions: dict[str, bytes] = {}
+    # Large renditions (a video's playback copy): name -> path of a file inside ExtractLimits.out_dir, streamed to
+    # storage by the pipeline instead of crossing the sandbox pipe as bytes.
+    rendition_files: dict[str, str] = {}
+    vision: list[VisionTask] = []  # pictures and unread ink for the vision model (images, scanned PDF pages)

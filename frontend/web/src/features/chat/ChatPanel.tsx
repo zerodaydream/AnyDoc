@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, FileText, Square } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
+import { FileIcon } from '../../components/FileIcon'
 import { Fragment, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type DocumentOut, type MessageOut, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
@@ -50,11 +51,15 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   }, [])
 
   // Scroll only the conversation itself. scrollIntoView would also scroll every ancestor, the page included, and
-  // shift the whole app up (owner bug report 2026-11-29).
-  useEffect(() => {
+  // shift the whole app up (owner bug report 2026-11-29). Before paint, with the room measured first: opening a
+  // conversation painted it at the top, then jumped down a frame later, then moved again when the room arrived.
+  useLayoutEffect(() => {
     const el = scroller.current
-    if (stick.current && el) el.scrollTop = el.scrollHeight
-  }, [history.data, live])
+    if (!stick.current || !el) return
+    const end = spacer.current
+    if (end) end.style.height = `${measureRoom()}px`
+    el.scrollTop = el.scrollHeight
+  }, [history.data, live, measureRoom])
   // A new question: give its turn room, then glide it to the top of the panel.
   useLayoutEffect(() => {
     const el = scroller.current
@@ -146,7 +151,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     !!live &&
     (messages.some((m) => m.id === live.userMessageId) || (lastMsg?.role === 'user' && lastMsg.content === live.question))
   // The question the latest turn starts with: the live one until history has it, else the last saved question.
-  const lastQuestionId = showLive && live && !questionSaved ? null : messages.findLast((m) => m.role === 'user')?.id
+  const lastQuestionId = showLive && live && !questionSaved ? null : [...messages].reverse().find((m) => m.role === 'user')?.id
   const empty = ready && history.isSuccess && messages.length === 0 && !live
   const starters = starterQuestions(outline.data ?? [])
 
@@ -154,7 +159,10 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     <section className="flex h-full min-w-0 flex-col bg-bg" aria-label="Conversation">
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto"
+        // No browser scroll anchoring: this panel places the view itself (question pinned at the top, or following
+        // the bottom). Anchoring shifted the whole chat by a line and back each time the answer grew (the spacer
+        // shrinks a frame later), and could cancel the glide to a new question (owner report 2026-11-30).
+        className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
         onScroll={(e) => {
           if (anchoring.current) return
           const el = e.currentTarget
@@ -166,8 +174,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
           {empty && (
             <div className="pt-[12vh]">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-[13px] text-muted">
-                <FileText size={14} className="text-accent" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-2 pr-3 text-[13px] text-muted">
+                <FileIcon format={doc.format} filename={doc.filename} size={18} />
                 {doc.title}
                 {doc.extent && `, ${doc.extent}`}
               </span>
@@ -206,7 +214,13 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
                 <UserBubble key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
               )
             ) : (
-              <AssistantMessage key={m.id} id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
+              <Fragment key={m.id}>
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
+                {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
+                {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
+                  <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
+                )}
+              </Fragment>
             ),
           )}
           {showLive && live && !questionSaved && <UserBubble text={live.question} ref={lastQuestion} />}
@@ -233,7 +247,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         </div>
       </div>
       <form
-        className="mx-auto w-full max-w-[70ch] px-4 pb-4"
+        className="mx-auto w-full max-w-[70ch] px-4 pb-2"
         onSubmit={(e) => {
           e.preventDefault()
           void ask(draft)
@@ -259,7 +273,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
           />
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted">
-              <FileText size={13} className="shrink-0" />
+              <FileIcon format={doc.format} filename={doc.filename} size={16} />
               <span className="truncate">{doc.title}</span>
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">
@@ -288,6 +302,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             )}
           </div>
         </div>
+        <p className="mt-2 text-center text-[12px] leading-4 text-muted/80">
+          AnyDoc may make mistakes. Verify important information.
+        </p>
       </form>
     </section>
   )

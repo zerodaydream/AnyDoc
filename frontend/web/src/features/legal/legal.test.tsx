@@ -12,6 +12,7 @@ const session: SessionOut = {
   title: 'Version totals',
   document_id: 'd1',
   document_title: 'sample copy',
+  document_filename: 'sample copy.pdf',
   document_status: 'ready',
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
@@ -83,5 +84,14 @@ describe('terms and deleting', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete Version totals' }))
     await user.click(screen.getByRole('button', { name: 'Confirm delete Version totals' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('still being processed')
+  })
+})
+
+describe('conversation hover', () => {
+  it('shows the uploaded file name with its extension', async () => {
+    const user = userEvent.setup()
+    mount()
+    await user.hover(await screen.findByRole('button', { name: /^Version totals/ }))
+    expect(await screen.findByText('sample copy.pdf')).toBeInTheDocument()
   })
 })

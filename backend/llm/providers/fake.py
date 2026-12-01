@@ -97,7 +97,7 @@ class FakeProvider:
                 }
             yield ("text", json.dumps(web))
             return
-        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan", "XmlPlan", "IntentOut"):
+        if schema.__name__ in ("TablePlan", "WorkbookPlan", "JsonPlan", "XmlPlan", "PptxPlan", "IntentOut"):
             raw = json.dumps(_intent(prompt) if schema.__name__ == "IntentOut" else _table_plan(prompt))
             usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
             yield ("text", raw)
@@ -131,6 +131,14 @@ class FakeProvider:
         for i in range(0, len(raw), 24):
             yield ("text", raw[i : i + 24])
         usage.update(model=model or self.model_id, input_tokens=len(prompt) // 4, output_tokens=len(raw) // 4)
+
+    async def see(
+        self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str
+    ) -> str:
+        usage.update(model=model, input_tokens=len(prompt) // 4 + 258, output_tokens=12)
+        if schema.__name__ == "DescribeOut":
+            return json.dumps({"kind": "picture", "text": "A picture without readable text (fake vision)."})
+        return json.dumps({"kind": "handwriting", "text": "Approved by the board"})
 
     async def describe_models(self, model_ids: list[str]) -> list[dict[str, Any]]:
         return [

@@ -1,0 +1,14 @@
+{"id": "kfr-01", "question": "How many vessels does Kittiwake Ferries have in service?", "answerable": true, "gold_slides": [2], "must_contain": [["Five", "5"]]}
+{"id": "kfr-02", "question": "How many seats does MV Gannet have?", "answerable": true, "gold_slides": [2], "must_contain": [["180"]]}
+{"id": "kfr-03", "question": "How many passengers travelled on the Harbour–Lunna route?", "answerable": true, "gold_slides": [3], "must_contain": [["36,750", "36750"]]}
+{"id": "kfr-04", "question": "Which route had the lowest on-time percentage?", "answerable": true, "gold_slides": [3], "must_contain": [["Out Isles"]]}
+{"id": "kfr-05", "question": "How many passengers were carried across all routes in total?", "answerable": true, "gold_slides": [3], "must_contain": [["107,200", "107200"]], "gold_plan": {"queries": [{"table": "slide 3 table 1", "compute": "sum", "column": "Passengers"}]}}
+{"id": "kfr-06", "question": "How much fuel was used in April 2026?", "answerable": true, "gold_slides": [4], "must_contain": [["430"]]}
+{"id": "kfr-07", "question": "How much fuel was used in total from January to June 2026?", "answerable": true, "gold_slides": [4], "must_contain": [["2,500", "2500"]], "gold_plan": {"queries": [{"table": "slide 4 chart 1", "compute": "sum", "column": "2026"}]}}
+{"id": "kfr-08", "question": "Where do the fuel savings come from?", "answerable": true, "gold_slides": [4], "must_contain": [["hull coating"]]}
+{"id": "kfr-09", "question": "What step comes after online booking?", "answerable": true, "gold_slides": [5], "must_contain": [["Ticket scan"]]}
+{"id": "kfr-10", "question": "What does the Out Isles on-time figure leave out?", "answerable": true, "gold_slides": [3], "must_contain": [["storm days"]]}
+{"id": "kfr-11", "question": "What adult fare is proposed in the fare review?", "answerable": true, "gold_slides": [7], "must_contain": [["7.40"]]}
+{"id": "kfr-12", "question": "On which route will contactless ticketing be trialled?", "answerable": true, "gold_slides": [8], "must_contain": [["Lunna"]]}
+{"id": "kfr-13", "question": "What was the company's net profit in 2026?", "answerable": false}
+{"id": "kfr-14", "question": "Who is the chief executive of Kittiwake Ferries?", "answerable": false}

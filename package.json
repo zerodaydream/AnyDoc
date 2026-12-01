@@ -1,0 +1,7 @@
+{
+  "name": "anydoc",
+  "private": true,
+  "workspaces": [
+    "frontend/web"
+  ]
+}

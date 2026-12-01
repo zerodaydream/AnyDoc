@@ -18,7 +18,7 @@ from backend.extraction.registry import QueryTool
 from backend.extraction.sandbox import run_sandboxed
 from backend.llm.base import LLMProvider
 from backend.observability.tracing import Content, trace_metadata, traced
-from backend.storage.local import get_storage
+from backend.storage import get_storage
 
 log = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ async def computed_blocks(
         if not stats["queries"]:
             return []
         limits = ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars)
-        with get_storage().local_path(version.storage_key) as path:
+        async with get_storage().local_path(version.storage_key) as path:
             results = await asyncio.to_thread(
                 run_sandboxed, tool.run, path, plan, limits, timeout_s=s.query_timeout_s, mem_mb=s.parse_memory_mb
             )

@@ -1,6 +1,6 @@
 // Types mirror backend/api/*.py. Locations come from the backend IR only.
 
-export type Rect = [number, number, number, number] // PDF user space, origin bottom-left
+export type Rect = [number, number, number, number] // PDF user space, origin bottom-left (PPTX: slide points, top-left)
 export type PdfLocation = {
   kind: 'pdf'
   regions: { page: number; rects: Rect[] }[]
@@ -49,7 +49,56 @@ export type JsonLocation = { kind: 'json'; regions: JsonRegion[]; nodes: number;
  * people; `keys`: only these children / attributes ("@id") of each element in the run. */
 export type XmlRegion = TextRegion & { path: string; keys?: string[] }
 export type XmlLocation = { kind: 'xml'; regions: XmlRegion[]; nodes: number; truncated?: boolean }
-export type SourceLocation = PdfLocation | TextLocation | DocxLocation | CsvLocation | XlsxLocation | JsonLocation | XmlLocation
+/** A slide's shape, or text in its notes / a comment, or cells of a slide table or chart. Rects and `box` are slide
+ * points, origin top-left, y down; `rects` empty = highlight the shape's `box`. */
+export type PptxRegion = {
+  slide: number // 1-based, hidden slides included
+  part: 'slide' | 'notes' | 'comment' | 'chart'
+  shape?: number | null
+  shape_name?: string
+  box?: Rect | null
+  rects: Rect[]
+  char_start?: number | null
+  char_end?: number | null
+  cells?: CellRegion[]
+  comment?: number | null
+}
+export type PptxLocation = { kind: 'pptx'; regions: PptxRegion[] }
+/** Rects are normalised [x0, y0, x1, y1] (0..1, origin top-left) of the page image the viewer shows. */
+export type ImageRegion = { page: number; rects: Rect[] }
+export type ImageLocation = { kind: 'image'; regions: ImageRegion[]; char_start?: number | null; char_end?: number | null }
+/** Milliseconds from the start of the recording; words index the transcript rendition (end exclusive). */
+export type AudioRegion = { start_ms: number; end_ms: number; word_start: number; word_end: number }
+export type AudioLocation = {
+  kind: 'audio'
+  regions: AudioRegion[]
+  speaker?: string | null
+  char_start?: number | null
+  char_end?: number | null
+}
+/** A video scene: on screen from start_ms to end_ms; index is 1-based in frames.json; rects normalised to the picture. */
+export type VideoFrame = { index: number; start_ms: number; end_ms: number; rects: Rect[] }
+/** Speech cites `regions` (as audio, over transcript.json); on-screen text cites `frames`. */
+export type VideoLocation = {
+  kind: 'video'
+  regions: AudioRegion[]
+  frames: VideoFrame[]
+  speaker?: string | null
+  char_start?: number | null
+  char_end?: number | null
+}
+export type SourceLocation =
+  | PdfLocation
+  | TextLocation
+  | DocxLocation
+  | CsvLocation
+  | XlsxLocation
+  | JsonLocation
+  | XmlLocation
+  | PptxLocation
+  | ImageLocation
+  | AudioLocation
+  | VideoLocation
 
 /** Where a citation is, in words: the backend's `ref` ("lines 12–14"); older messages only have a page. */
 export function whereLabel(c: { ref?: string | null; page?: number | null }, capital = false): string {
@@ -89,6 +138,19 @@ export type DocumentOut = {
   renditions_url?: string | null // files the viewer reads instead of the original (a workbook's sheets)
   created_at: string // when it was added
   ingested_at: string | null // when it became ready to ask
+  correctable: boolean // the owner can correct its extracted text (an audio transcript)
+  corrected_at: string | null // last correction: answers given before it read the older text
+}
+
+/** The owner's corrections over extracted words ([start, end) word indices of the extraction) and speaker names. */
+export type CorrectionEdit = { start: number; end: number; text: string }
+export type Corrections = { revision: number; edits: CorrectionEdit[]; speakers: Record<string, string>; updated_at: string | null }
+export type CorrectionsChange = {
+  revision: number
+  edits?: CorrectionEdit[]
+  revert?: number[]
+  revert_all?: boolean
+  speakers?: Record<string, string | null>
 }
 
 export type Segment = { text: string; citations: Citation[]; retracted?: string }
@@ -146,13 +208,18 @@ export type SessionOut = {
   title: string | null
   document_id: string
   document_title: string
+  document_filename: string // uploaded name with its extension
   document_status: DocStatus
+  document_format: string | null
   created_at: string
   updated_at: string
 }
 
 export type OutlineItem = { block_id: string; text: string; page: number | null; ref: string; location: SourceLocation }
-export type FormatInfo = { name: string; label: string; extensions: string[] }
+export type FormatInfo = { name: string; label: string; extensions: string[]; max_mb: number }
+/** GET /api/help: the help page for the formats this server accepts now (text from backend/help.json). */
+export type FormatHelp = FormatInfo & { title: string; limit: string; summary: string; how: string[]; ask: string[]; notes: string[] }
+export type HelpOut = { title: string; intro: string; notes: string[]; formats: FormatHelp[] }
 
 export class ApiError extends Error {
   code: string
@@ -177,6 +244,7 @@ export const api = {
   getDocument: (id: string) => fetch(`/api/documents/${id}`).then(json<DocumentOut>),
   models: () => fetch('/api/models').then(json<ModelsOut>),
   formats: () => fetch('/api/formats').then(json<FormatInfo[]>),
+  help: () => fetch('/api/help').then(json<HelpOut>),
   outline: (id: string) => fetch(`/api/documents/${id}/outline`).then(json<OutlineItem[]>),
   sessions: () => fetch('/api/sessions').then(json<SessionOut[]>),
   createSession: (documentId: string) =>
@@ -202,6 +270,11 @@ export const api = {
     }).then(json<DocumentOut>),
   cancel: (id: string) => fetch(`/api/documents/${id}/cancel`, { method: 'POST' }).then(json<DocumentOut>),
   retry: (id: string) => fetch(`/api/documents/${id}/retry`, { method: 'POST' }).then(json<DocumentOut>),
+  corrections: (id: string) => fetch(`/api/documents/${id}/corrections`).then(json<Corrections>),
+  correct: (id: string, change: CorrectionsChange) =>
+    fetch(`/api/documents/${id}/corrections`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(change) }).then(
+      json<Corrections>,
+    ),
 }
 
 export const TERMINAL: DocStatus[] = ['ready', 'failed', 'cancelled']

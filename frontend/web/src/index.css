@@ -13,8 +13,17 @@
   --accent: #d97757;
   --accent-strong: #e08a6d;
   --on-accent: #1f1e1d;
+  --icon-page: #30302e;
+  --icon-line: #6b6a62;
   --evidence: rgb(217 119 87 / 0.22);
   --warn: #d4a54a;
+  /* Speaker dots in transcripts: distinct from the clay accent and from each other. */
+  --spk-0: #7fa7d9;
+  --spk-1: #8fbf88;
+  --spk-2: #c99ad6;
+  --spk-3: #d9b45f;
+  --spk-4: #6fc2c0;
+  --spk-5: #d98f8f;
   --danger: #e06c5b;
   /* Logo on charcoal: warm off-white page, lifted sand lines, brighter clay sparkle. */
   --logo-ink: #ede7dd;
@@ -33,8 +42,16 @@
   --accent: #ad5434;
   --accent-strong: #93442a;
   --on-accent: #faf9f5;
+  --icon-page: #fdfcf9;
+  --icon-line: #b7b5a9;
   --evidence: rgb(173 84 52 / 0.18);
   --warn: #9a6b12;
+  --spk-0: #3d6fae;
+  --spk-1: #3f7d3a;
+  --spk-2: #8a4fa0;
+  --spk-3: #94700f;
+  --spk-4: #217a77;
+  --spk-5: #b04848;
   --danger: #b4392a;
   /* Logo on paper: the owner's original artwork colours. */
   --logo-ink: #29231f;
@@ -147,18 +164,6 @@ body {
   }
 }
 
-.ad-caret::after {
-  content: '';
-  display: inline-block;
-  width: 0.5em;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: var(--accent);
-  border-radius: 1px;
-  /* A soft pulse, not a hard blink: the text itself is what moves. */
-  animation: ad-blink 1.1s ease-in-out infinite;
-}
 /* Streamed words fade and settle in, so the eye can follow the reveal (features/chat/Words.tsx). */
 .ad-word {
   animation: ad-word-in 420ms ease-out both;
@@ -176,11 +181,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ad-word {
     animation: none;
-  }
-}
-@keyframes ad-blink {
-  50% {
-    opacity: 0.2;
   }
 }
 
@@ -202,6 +202,77 @@ body {
     animation: none;
     color: var(--text-muted);
     background: none;
+  }
+}
+
+/* Home headline: the format word rolls letter by letter through a clipped slot (features/home/FormatWord.tsx). */
+.ad-fw {
+  position: relative;
+  display: inline-grid;
+  vertical-align: bottom;
+  clip-path: inset(0 -0.5em); /* clip above and below only, so letters roll in from out of sight */
+  transition: width 520ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.ad-fw-word {
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: pre;
+}
+.ad-fw-sizer {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+.ad-fw-ch {
+  display: inline-block;
+}
+/* In and out share timing, so each new letter follows the old one up like a ticker and the two never overlap. */
+.ad-fw-in .ad-fw-ch,
+.ad-fw-out .ad-fw-ch {
+  animation: ad-fw-in 640ms cubic-bezier(0.76, 0, 0.24, 1) both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+.ad-fw-out .ad-fw-ch {
+  animation-name: ad-fw-out;
+}
+@keyframes ad-fw-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ad-fw-out {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-fw {
+    transition: none;
+  }
+  .ad-fw-in .ad-fw-ch,
+  .ad-fw-out .ad-fw-ch {
+    animation: none;
+  }
+}
+
+/* Opening a conversation: each pane rises and fades in, the document pane a beat after the chat (app/App.tsx).
+   Fill is `backwards` only, so no transform lingers to trap the panes' fixed-position popovers afterwards. */
+.ad-enter {
+  animation: ad-enter 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.ad-enter-late {
+  animation-duration: 560ms;
+  animation-delay: 90ms;
+}
+@keyframes ad-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-enter {
+    animation: none;
   }
 }
 
@@ -1252,4 +1323,1308 @@ button.ad-jt-chev:hover {
   .ad-jt-chev svg {
     transition: none;
   }
+}
+
+/* --- Slide viewer (M9, PPTX) ------------------------------------------------------------------------------------ */
+/* One slide at a time on the sunken canvas: the slide is paper (white in both themes, like PDF pages), the chrome stays
+   quiet, and the `<` / `>` paddles are the one bold element: full-height rails on the slide's edges. */
+.ad-deck:focus-visible {
+  outline: none;
+}
+.ad-stage {
+  touch-action: pan-y pinch-zoom;
+}
+.ad-slide-in {
+  background: #fff;
+  border: 1px solid var(--line);
+  animation: ad-slide-from 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ad-slide-in[data-dir='-1'] {
+  animation-name: ad-slide-from-left;
+}
+@keyframes ad-slide-from {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+}
+@keyframes ad-slide-from-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(-28px);
+  }
+}
+.ad-slide-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ad-paddle {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--text-muted);
+  opacity: 0.35;
+  transition: opacity 160ms, background-color 160ms, color 160ms;
+  z-index: 5;
+}
+.ad-paddle[data-side='left'] {
+  left: 6px;
+}
+.ad-paddle[data-side='right'] {
+  right: 6px;
+}
+.ad-stage:hover .ad-paddle,
+.ad-paddle:focus-visible {
+  opacity: 1;
+}
+.ad-paddle:hover {
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text);
+}
+.ad-paddle:active {
+  color: var(--accent);
+}
+.ad-paddle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-paddle:disabled {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .ad-paddle {
+    opacity: 0.8;
+  }
+}
+
+/* Marks: the shared wash; a whole-shape mark (no word boxes) is an outlined frame, not a block of colour. */
+.ad-hl[data-frame] {
+  background: color-mix(in srgb, var(--evidence) 55%, transparent);
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+}
+.ad-find {
+  position: absolute;
+  border: 2px solid var(--warn);
+  border-radius: 4px;
+  background: rgb(212 165 74 / 0.14);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ad-caption {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px 0 16px;
+  font-size: 13px;
+}
+.ad-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ad-tag[data-tone='warn'] {
+  color: var(--warn);
+}
+.ad-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.ad-icon-btn:hover,
+.ad-icon-btn[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+}
+
+/* Scrubber: one segment per slide; past and current filled in clay, cited slides carry a dot above the track. */
+.ad-scrub {
+  position: relative;
+  padding: 6px 16px 10px;
+}
+.ad-scrub-track {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  align-items: center;
+  cursor: pointer;
+}
+.ad-scrub-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background-color 160ms, height 160ms;
+}
+.ad-scrub-track:hover .ad-scrub-seg {
+  height: 6px;
+}
+.ad-scrub-seg[data-on] {
+  background: color-mix(in srgb, var(--accent) 70%, var(--line));
+}
+.ad-scrub-seg[data-hidden] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 2px, var(--sunken) 2px 4px);
+}
+.ad-scrub-cite {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ad-scrub-tip {
+  position: absolute;
+  bottom: 28px;
+  transform: translateX(-50%);
+  max-width: 280px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Filmstrip */
+.ad-strip {
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  padding: 8px 0 16px;
+}
+.ad-strip-section {
+  margin: 12px 14px 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ad-strip-item {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 10px 4px 6px;
+  align-items: flex-start;
+}
+.ad-strip-num {
+  width: 18px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+.ad-strip-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  transition: border-color 160ms;
+}
+.ad-strip-item:hover .ad-strip-thumb {
+  border-color: var(--text-muted);
+}
+.ad-strip-item[aria-current='true'] .ad-strip-thumb,
+.ad-grid-slide[aria-current='true'] .ad-strip-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ad-strip-item[aria-current='true'] .ad-strip-num {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ad-strip-item[data-hidden] .ad-strip-thumb > :first-child,
+.ad-grid-slide[data-hidden] .ad-strip-thumb > :first-child {
+  opacity: 0.45;
+}
+.ad-strip-eye {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  color: #5e5d59;
+}
+.ad-strip-cite {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 10px/1 var(--font-sans);
+}
+
+/* Panel under the slide: notes, data, comments */
+.ad-panel {
+  flex: none;
+  height: min(34%, 260px);
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.ad-panel-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px 10px 0;
+}
+.ad-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+.ad-panel-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.ad-panel-tab[data-empty] {
+  opacity: 0.6;
+}
+.ad-panel-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ad-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 18px 16px;
+  font-size: 14px;
+}
+.ad-notes {
+  max-width: 72ch;
+  font: 400 16px/1.65 var(--font-serif);
+  white-space: pre-wrap;
+}
+.ad-mark-inline {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.ad-mark-inline[data-kind='evidence'] {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-mark-inline[data-kind='find'] {
+  background: rgb(212 165 74 / 0.28);
+}
+.ad-data + .ad-data {
+  margin-top: 16px;
+}
+.ad-data figcaption {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.ad-data table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ad-data th,
+.ad-data td {
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ad-data th {
+  background: var(--surface);
+  font-weight: 600;
+}
+.ad-data [data-hit] {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-comments {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+}
+.ad-comments li {
+  padding: 8px 12px;
+  border-left: 2px solid var(--line);
+}
+.ad-comments li[data-hit] {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--evidence) 40%, transparent);
+}
+.ad-comment-head {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+/* Grid of all slides */
+.ad-grid-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px 18px;
+  padding: 20px;
+  align-content: start;
+}
+.ad-grid-slide {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+}
+.ad-grid-label {
+  font-size: 13px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Outline: the Markdown page voice */
+.ad-outline-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 28px 64px;
+  font: 400 16px/1.65 var(--font-serif);
+}
+.ad-outline article {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ad-outline article[data-hidden] {
+  opacity: 0.75;
+}
+.ad-outline h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font: 600 20px/1.3 var(--font-serif);
+}
+.ad-outline h2 .ad-tag {
+  font-family: var(--font-sans);
+}
+.ad-outline-shape {
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 2px solid transparent;
+}
+.ad-outline-shape[data-hit] {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--evidence) 40%, transparent);
+}
+.ad-outline-notes {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Fallback slide layout (no render): positioned frames on the white slide, in the interface face. */
+.ad-layout-slide {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #1f1e1d;
+  font-family: var(--font-sans);
+}
+.ad-shape {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: center;
+}
+.ad-shape-title {
+  font-weight: 600;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.ad-shape-text p {
+  line-height: 1.3;
+  margin-bottom: 0.35em;
+}
+.ad-shape-text p[data-bullet]::before {
+  content: '•';
+  margin-right: 0.5em;
+  color: #5e5d59;
+}
+.ad-shape-alt {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 4%;
+  border: 1px dashed #b7b5a9;
+  color: #5e5d59;
+  font-size: 11px;
+  text-align: center;
+}
+.ad-shape-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ad-shape-table th,
+.ad-shape-table td {
+  border: 1px solid #dad7cc;
+  padding: 0.25em 0.5em;
+  text-align: left;
+}
+.ad-shape-table th {
+  background: #f0eee6;
+}
+.ad-shape-flow {
+  display: flex;
+  gap: 4%;
+  height: 100%;
+  align-items: center;
+}
+.ad-shape-flow li {
+  flex: 1;
+  padding: 0.6em;
+  border-radius: 0.4em;
+  background: #f0eee6;
+  text-align: center;
+}
+.ad-shape-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.ad-shape-chart figcaption {
+  text-align: center;
+  font-weight: 600;
+}
+.ad-shape-chart svg {
+  flex: 1;
+  width: 100%;
+}
+.ad-shape-chart rect[data-series='0'] {
+  fill: #4f81bd;
+}
+.ad-shape-chart rect[data-series='1'] {
+  fill: #c0504d;
+}
+.ad-shape-chart rect[data-series='2'] {
+  fill: #9bbb59;
+}
+.ad-shape-chart rect[data-series='3'] {
+  fill: #8064a2;
+}
+.ad-shape-chart-axis {
+  display: flex;
+  justify-content: space-around;
+  color: #5e5d59;
+}
+
+.ad-deck[data-full] {
+  background: #000;
+}
+.ad-deck[data-full] .ad-slide-in {
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-slide-in {
+    animation: none;
+  }
+  .ad-paddle,
+  .ad-scrub-seg {
+    transition: none;
+  }
+}
+
+/* Image viewer (M10). Evidence and the OCR text layer are percent boxes inside the sheet, so zoom never repaints; the
+   sheet turns as a whole, so marks follow a page shown upright. */
+.ad-hl[data-ai='true'] {
+  /* An AI vision reading (picture, handwriting, signature): a dashed edge, never the solid mark of printed text. */
+  border: 2px dashed var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--evidence) 45%, transparent);
+}
+.ad-hl[data-ai='true'][data-low='true']:not(.ad-pin) {
+  border-color: var(--warn);
+}
+.ad-img-page {
+  position: relative;
+  margin: 16px auto;
+}
+.ad-img-sheet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  container-type: size;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.ad-img-sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.ad-img-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.ad-img-text {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.ad-img-line > span {
+  position: absolute;
+  overflow: hidden;
+  color: transparent;
+  line-height: 1;
+  white-space: pre;
+  cursor: text;
+}
+.ad-img-text ::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
+}
+.ad-img-target {
+  position: absolute;
+  pointer-events: none;
+}
+.ad-img-rotate {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.ad-img-page:hover .ad-img-rotate,
+.ad-img-rotate:focus-visible {
+  opacity: 1;
+}
+.ad-img-rotate:hover {
+  color: var(--text);
+}
+@media (hover: none) {
+  .ad-img-rotate {
+    opacity: 1;
+  }
+}
+.ad-img-reading {
+  max-width: 68ch;
+  margin: 24px auto;
+  padding: 0 24px;
+  font: 16px/28px var(--font-serif);
+  color: var(--text);
+}
+.ad-img-reading h3 {
+  margin: 0 0 8px;
+  font: 600 13px/20px var(--font-sans);
+  color: var(--text-muted);
+}
+.ad-img-reading p {
+  margin: 0 0 6px;
+}
+.ad-img-hit {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-img-low {
+  text-decoration: underline dotted var(--warn) 1.5px;
+  text-underline-offset: 4px;
+}
+.ad-img-none {
+  font: italic 14px/22px var(--font-sans);
+  color: var(--text-muted);
+}
+
+/* Audio viewer (M11). The player stays on top; the transcript reads like prose in the serif voice. The spoken word
+   carries data-now (set from the playback loop), cited words the evidence wash, low-confidence words a dotted warn
+   underline. */
+.ad-aud-player {
+  flex-shrink: 0;
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.ad-aud-play {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background-color 120ms ease-out;
+}
+.ad-aud-play:hover {
+  background: var(--accent-strong, var(--accent));
+}
+.ad-aud-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.ad-aud-btn:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.ad-aud-play:disabled,
+.ad-aud-btn:disabled {
+  opacity: 0.4;
+}
+.ad-aud-wave {
+  position: relative;
+  height: 44px;
+  margin-top: 10px;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 4px;
+}
+.ad-aud-wave:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ad-aud-bars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+.ad-aud-played {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ad-aud-played .ad-aud-bars {
+  fill: var(--accent);
+}
+.ad-aud-band {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  background: var(--evidence);
+  border-left: 2px solid var(--accent);
+  border-radius: 2px;
+  animation: ad-wash 240ms ease-out;
+}
+.ad-aud-band[data-low='true'] {
+  background: rgb(212 165 74 / 0.22);
+  border-left-color: var(--warn);
+}
+.ad-aud-text {
+  max-width: 70ch;
+  margin: 0 auto;
+  padding: 20px 28px 40vh;
+  font-family: var(--font-serif);
+  color: var(--text);
+}
+.ad-aud-para {
+  margin: 0 0 18px;
+}
+.ad-aud-para header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 2px;
+  font: 13px/20px var(--font-sans);
+  color: var(--text-muted);
+}
+.ad-aud-speaker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text);
+}
+.ad-aud-speaker i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+.ad-aud-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  border-radius: 4px;
+}
+.ad-aud-time:hover {
+  color: var(--accent);
+}
+.ad-aud-para p {
+  margin: 0;
+}
+.ad-aud-para [data-w] {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background-color 120ms ease-out;
+}
+.ad-aud-para [data-w]:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.ad-aud-para [data-w][data-now] {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text);
+}
+.ad-aud-hit {
+  background: var(--evidence);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.ad-aud-hit[data-low] {
+  background: rgb(212 165 74 / 0.22);
+  box-shadow: inset 0 -2px 0 var(--warn);
+}
+.ad-aud-low {
+  text-decoration: underline dotted var(--warn) 1.5px;
+  text-underline-offset: 5px;
+}
+.ad-aud-found {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ad-aud-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+.ad-aud-pin .ad-pin {
+  position: static;
+  animation: none;
+}
+.ad-aud-clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font: 600 12px/1 var(--font-sans);
+  color: var(--text);
+}
+.ad-aud-clip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* Correct mode: a quiet bar under the player, words take a text cursor, corrected words a clay dot (their
+   recogniser text on hover), the word being fixed an inline field in the reading voice. */
+.ad-aud-correct {
+  flex-shrink: 0;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ad-aud-field {
+  height: 30px;
+  width: 11rem;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 13px/1 var(--font-sans);
+  color: var(--text);
+  outline: none;
+}
+.ad-aud-field:focus {
+  border-color: var(--accent);
+}
+.ad-aud-action {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font: 500 13px/1 var(--font-sans);
+  color: var(--text);
+}
+.ad-aud-action:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ad-aud-action:disabled {
+  opacity: 0.45;
+}
+.ad-aud-action.is-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ad-aud-text.is-correcting [data-w] {
+  cursor: text;
+}
+/* A corrected word (or phrase) sits on a soft clay tint; hovering it draws a hand-drawn clay arrow up to
+   "edited · was “…”" above the word (owner sketch). The callout is pseudo-elements, so it is never part of the
+   word's text (copying, search). */
+.ad-aud-edited {
+  position: relative;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ad-aud-edited::before,
+.ad-aud-edited::after {
+  position: absolute;
+  bottom: 100%;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.ad-aud-edited::after {
+  content: '';
+  left: 30%;
+  width: 22px;
+  height: 24px;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 23C2 13 4 6 17 5'/%3E%3Cpath d='M13 1.5 17.5 5 13.5 8.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 23C2 13 4 6 17 5'/%3E%3Cpath d='M13 1.5 17.5 5 13.5 8.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.ad-aud-edited::before {
+  content: 'edited · was “' attr(data-was) '”';
+  left: calc(30% + 24px);
+  margin-bottom: 11px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+  font: italic 500 12px/18px var(--font-sans);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.ad-aud-edited[data-was='']::before {
+  content: 'edited';
+}
+.ad-aud-edited:hover::before,
+.ad-aud-edited:hover::after {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-aud-edited::before,
+  .ad-aud-edited::after {
+    transition: none;
+    transform: none;
+  }
+}
+.ad-aud-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ad-aud-editor input,
+.ad-aud-name {
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  font: inherit;
+  color: var(--text);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ad-aud-name {
+  width: 12rem;
+  font: 600 13px/20px var(--font-sans);
+}
+.ad-aud-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font: 500 12px/1 var(--font-sans);
+  color: var(--text-muted);
+}
+.ad-aud-restore:hover {
+  color: var(--text);
+}
+.ad-aud-speaker.is-editable {
+  border-radius: 4px;
+  text-decoration: underline dotted var(--text-muted) 1px;
+  text-underline-offset: 4px;
+}
+.ad-aud-speaker.is-editable:hover {
+  color: var(--accent);
+}
+@media (max-width: 640px) {
+  .ad-aud-correct {
+    padding: 10px 12px;
+  }
+  .ad-aud-player {
+    padding: 10px 12px 12px;
+  }
+  .ad-aud-text {
+    padding: 16px 16px 40vh;
+  }
+}
+
+/* Preparing state for viewers whose files are made during processing: a paper sheet being read, a clay scan line
+   passing down it, skeleton lines breathing. Still under reduced motion. */
+.ad-prep-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 132px;
+  height: 168px;
+  padding: 22px 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.ad-prep-sheet > span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  animation: ad-prep-breathe 1.8s ease-in-out infinite;
+}
+.ad-prep-sheet > span:nth-child(2n) {
+  animation-delay: 0.3s;
+}
+.ad-prep-sheet > span:nth-child(3n) {
+  animation-delay: 0.6s;
+}
+.ad-prep-sheet.is-stopped > span {
+  animation: none;
+  opacity: 0.6;
+}
+.ad-prep-scan {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 36px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 22%, transparent));
+  border-bottom: 2px solid var(--accent);
+  animation: ad-prep-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ad-prep-dots i {
+  font-style: normal;
+  animation: ad-prep-dot 1.4s infinite;
+}
+.ad-prep-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.ad-prep-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ad-prep-scan {
+  from {
+    transform: translateY(-36px);
+  }
+  to {
+    transform: translateY(168px);
+  }
+}
+@keyframes ad-prep-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes ad-prep-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-prep-scan {
+    display: none;
+  }
+  .ad-prep-sheet > span,
+  .ad-prep-dots i {
+    animation: none;
+    opacity: 1;
+  }
+}
+.ad-prep-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.ad-prep-bar > span {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 400ms ease-out;
+}
+/* Sheen over the filled part: the bar visibly runs even while one long step (OCR) holds the same value. */
+.ad-prep-bar > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: ad-prep-sheen 1.6s ease-in-out infinite;
+}
+/* Opening: no figure to show, a short segment slides across. */
+.ad-prep-bar.is-opening > span {
+  width: 30%;
+  animation: ad-prep-slide 1.2s ease-in-out infinite;
+}
+/* Fast-loading viewers (PDF, text) never flash it: it fades in only if loading takes over 250 ms. */
+.ad-prep-delayed {
+  animation: ad-prep-in 200ms ease-out 250ms both;
+}
+@keyframes ad-prep-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes ad-prep-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@keyframes ad-prep-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-prep-bar > span::after,
+  .ad-prep-delayed {
+    animation: none;
+  }
+  .ad-prep-bar.is-opening > span {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+/* Video viewer (M12): the picture on a dark stage above the shared player, then the scene strip and transcript.
+   Cited on-screen text is boxed with the image viewer's marks; a cited scene's thumbnail carries the clay edge. */
+.ad-aud {
+  container-type: size;
+}
+.ad-vid-stage {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  height: min(46cqh, 560px);
+  min-height: 120px;
+  background: #0e0e0d;
+}
+.ad-vid-frame {
+  position: relative;
+}
+.ad-vid-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  background: #000;
+}
+.ad-vid-failed {
+  position: absolute;
+  inset: auto 16px 12px;
+  color: #f2f0eb;
+  font-size: 13px;
+  text-align: center;
+}
+.ad-vid-strip {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.ad-vid-scene {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: 500 12px/1 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.ad-vid-thumb {
+  display: block;
+  border-radius: 4px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  opacity: 0.7;
+  transition: opacity 150ms;
+}
+.ad-vid-scene:hover .ad-vid-thumb,
+.ad-vid-scene[data-now] .ad-vid-thumb,
+.ad-vid-scene[data-cited] .ad-vid-thumb {
+  opacity: 1;
+}
+.ad-vid-scene[data-now] {
+  color: var(--text);
+}
+.ad-vid-scene[data-now] .ad-vid-thumb {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.ad-vid-scene[data-cited] .ad-vid-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-vid-scene[data-cited][data-low] .ad-vid-thumb {
+  outline-color: var(--warn);
+}
+.ad-vid-scene:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.ad-vid-at {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ad-vid-at b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+}
+.ad-aud-wave[data-empty] {
+  height: 18px;
+}
+.ad-aud-wave[data-empty]::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 30%, transparent);
+}
+.ad-aud-wave[data-empty] .ad-aud-played {
+  inset: 50% auto auto 0;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ad-aud-empty {
+  max-width: 70ch;
+  margin: 24px auto 0;
+  padding: 0 28px;
+  color: var(--text-muted);
+  font: italic 15px/1.5 var(--font-serif);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-vid-thumb {
+    transition: none;
+  }
+}
+
+/* Help page: the index entry for the format being read carries the clay edge. */
+.ad-help-index[aria-current] {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Help page: what a format accepts reads at a glance: the size cap as a clay-edged badge beside the format's name,
+   its extensions as chips beneath. */
+.ad-help-ext,
+.ad-help-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 500 12.5px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.ad-help-cap {
+  padding: 0 9px 0 8px;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 600;
+}
+.ad-help-cap svg {
+  color: var(--accent);
 }
