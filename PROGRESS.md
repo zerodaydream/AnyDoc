@@ -62,6 +62,14 @@ Read this first every session. Update it last.
   Real models through the sandbox on the spike meeting (MP3, idle machine): 91 s for 7 min (0.22 x real time), peak
   1.15 GB, 5/5 voices, 98.3% of words to the right speaker, 24 low-confidence words.
 
+- Owner test (2026-12-01): works in the browser. Fixes from it: progress sat at 40% then jumped to done (reading
+  had 10–40%, renditions saved unlabelled, indexing a short transcript < 1 s); now `registry.read_end` gives audio
+  10–80%, a "Saving the preview" stage, indexing from `read_end` + 0.1. Session hover shows the file name with its
+  extension (`document_filename`). A 2-minute two-person call got 3 speakers: one 3.5 s turn (4.3% of speech, 0.65 like speaker 0)
+  formed its own cluster, and a one-turn centroid always claims its turn back. `merge_voices` now folds a voice with
+  one turn under 10 s (`MIN_TURNS`, `LONE_TURN_MS`): 2 speakers. Spike meeting / 110-min not re-run. Follow-playback scroll now glides (`scrollBy` smooth; instant
+  with reduced motion).
+
 ### M11 known limitations
 - Tested on spike audio only (LibriSpeech + TTS); real recordings, accents, phone audio and overlapping speech need
   owner samples. Evals skipped (owner).

@@ -164,7 +164,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
             <span>{title}</span>
             <span className="flex items-center gap-2 text-[12.5px] text-muted">
               <FileIcon format={s.document_format} size={16} />
-              <span className="min-w-0 break-words">{s.document_title}</span>
+              <span className="min-w-0 break-words">{s.document_filename}</span>
             </span>
           </span>
         }

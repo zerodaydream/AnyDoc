@@ -148,6 +148,12 @@ def budget(h: FormatHandler) -> tuple[int, int]:
     return s.parse_timeout_s, s.parse_memory_mb
 
 
+def read_end(h: FormatHandler) -> float:
+    """Where reading this format ends on the progress bar (reading starts at 0.1). Speech recognition is nearly all of
+    an audio file's work, so it gets most of the bar; elsewhere indexing can take as long as reading."""
+    return 0.8 if getattr(h, "uses_asr", False) else 0.4
+
+
 def handler_for(name: str) -> FormatHandler:
     return next(h for h in HANDLERS if h.name == name)
 

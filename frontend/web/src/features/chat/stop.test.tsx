@@ -10,6 +10,7 @@ const session: SessionOut = {
   title: null,
   document_id: 'd1',
   document_title: 'notes',
+  document_filename: 'notes.pdf',
   document_status: 'ready',
   created_at: '2026-11-26T00:00:00Z',
   updated_at: '2026-11-26T00:00:00Z',

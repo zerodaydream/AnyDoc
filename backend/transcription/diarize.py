@@ -19,6 +19,9 @@ ENGINE = "pyannote-segmentation-3.0 + campplus-en (sherpa-onnx)"
 # synthetic voices (0.75) apart and joined every split voice (0.81-0.98).
 MERGE_SIM = 0.8
 MIN_SHARE = 0.03  # a cluster with less of the speech than this is folded into the nearest bigger voice
+# A voice heard in one short turn is folded too: its centroid is that turn, so it would always claim it back. A
+# 2-minute two-person call (owner sample) got a third speaker from one 3.5 s turn (4.3% of speech, 0.65 alike).
+MIN_TURNS, LONE_TURN_MS = 2, 10_000
 EMBED_MIN_MS, EMBED_MAX_MS, CENTROID_MIN_MS = 1000, 10_000, 1500
 
 Vector = NDArray[np.float32]
@@ -78,13 +81,15 @@ class Pyannote:
 
 
 def merge_voices(turns: list[SpeakerTurn], embed: Embed) -> list[SpeakerTurn]:
-    """Join clusters that are one voice, fold tiny ones into the nearest voice, then give every turn long enough to
-    embed the nearest remaining voice. Speaker ids in the result are cluster ids of the input."""
+    """Join clusters that are one voice, fold tiny or one-short-turn ones into the nearest voice, then give every
+    turn long enough to embed the nearest remaining voice. Speaker ids in the result are cluster ids of the input."""
     vecs = {i: embed(t.start, min(t.end, t.start + EMBED_MAX_MS)) for i, t in enumerate(turns) if t.ms >= EMBED_MIN_MS}
     speech: dict[int, float] = {}
     sums: dict[int, Vector] = {}
+    count: dict[int, int] = {}  # turns behind each voice
     for i, t in enumerate(turns):
         speech[t.speaker] = speech.get(t.speaker, 0) + t.ms
+        count[t.speaker] = count.get(t.speaker, 0) + 1
         if i in vecs and t.ms >= CENTROID_MIN_MS:
             sums[t.speaker] = sums.get(t.speaker, 0) + vecs[i] * min(t.ms, EMBED_MAX_MS)
     if not sums:
@@ -102,10 +107,15 @@ def merge_voices(turns: list[SpeakerTurn], embed: Embed) -> list[SpeakerTurn]:
         ka, kb = ks[int(a)], ks[int(b)]
         v = voices[ka] * weight[ka] + voices[kb] * weight[kb]
         voices[ka], weight[ka] = v / (float(np.linalg.norm(v)) or 1.0), weight[ka] + weight[kb]
+        count[ka] += count[kb]
         del voices[kb]
         parent[kb] = ka
     total = sum(weight.values())
-    kept = {k: v for k, v in voices.items() if weight[k] >= MIN_SHARE * total} or voices
+    kept = {
+        k: v
+        for k, v in voices.items()
+        if weight[k] >= MIN_SHARE * total and (count[k] >= MIN_TURNS or weight[k] >= LONE_TURN_MS)
+    } or voices
 
     def root(k: int) -> int:
         while parent[k] != k:

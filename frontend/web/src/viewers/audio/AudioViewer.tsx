@@ -69,7 +69,12 @@ export default function AudioViewer({ renditions, ref, onState }: ViewerProps) {
         if (el && !audio.paused && Date.now() - userScrolled.current > FOLLOW_PAUSE_MS) {
           const r = el.getBoundingClientRect()
           const b = box.getBoundingClientRect()
-          if (r.top < b.top + 80 || r.bottom > b.bottom - 40) box.scrollTop += r.top - b.top - box.clientHeight * 0.35
+          if (r.top < b.top + 80 || r.bottom > b.bottom - 40) {
+            const top = r.top - b.top - box.clientHeight * 0.35
+            // Glide to the next lines (an instant jump loses the reader's place), unless motion is turned down.
+            if (box.scrollBy && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) box.scrollBy({ top, behavior: 'smooth' })
+            else box.scrollTop += top
+          }
         }
       }
       raf = audio.paused ? 0 : requestAnimationFrame(tick)

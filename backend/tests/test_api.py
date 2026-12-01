@@ -261,6 +261,7 @@ async def test_sessions_do_not_share_context(client: Any, monkeypatch: pytest.Mo
     listed = {x["id"]: x for x in (await client.get("/api/sessions")).json()}
     assert listed[doc["sid"]]["title"] == "zebra third quarter revenue?"
     assert listed[other]["document_title"] == "report"
+    assert listed[other]["document_filename"] == "report.pdf"  # hover shows the extension
     assert list(listed)[0] == other  # most recently active first
 
 

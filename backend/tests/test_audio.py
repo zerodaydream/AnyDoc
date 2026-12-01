@@ -106,6 +106,16 @@ def test_a_cluster_with_little_speech_joins_the_nearest_voice() -> None:
     assert [t.speaker for t in out] == [0, 1, 1]
 
 
+def test_a_voice_heard_in_one_short_turn_joins_the_nearest_voice() -> None:
+    a, b, lone = _unit(1, 0, 0), _unit(0, 1, 0), _unit(0.65, 0, 0.76)  # owner call: one 3.5 s turn, 0.65 like a
+    turns = [SpeakerTurn(i * 5000, i * 5000 + 4000, i % 2) for i in range(10)] + [SpeakerTurn(50_000, 53_500, 2)]
+    vec = {t.start: (a, b)[t.speaker] for t in turns[:10]} | {50_000: lone}
+    out = diarize.merge_voices(turns, lambda s, e: vec[s])
+    assert {t.speaker for t in out} == {0, 1} and out[-1].speaker == 0  # 8.8% of speech, still not a speaker
+    long = [*turns[:10], SpeakerTurn(50_000, 62_000, 2)]  # one 12 s turn is enough to stand alone
+    assert diarize.merge_voices(long, lambda s, e: vec[s])[-1].speaker == 2
+
+
 def test_merge_without_any_embeddable_turn_changes_nothing() -> None:
     turns = [SpeakerTurn(0, 500, 0), SpeakerTurn(600, 900, 1)]
     assert diarize.merge_voices(turns, lambda s, e: _unit(1, 0)) == turns

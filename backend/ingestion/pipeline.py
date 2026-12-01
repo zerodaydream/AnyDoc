@@ -15,7 +15,7 @@ from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
 from backend.core.models import Block, Chunk, DocumentVersion
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
-from backend.extraction.registry import budget, handler_for
+from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.chunker import chunk_blocks
 from backend.indexing.embeddings import get_embedder
@@ -51,19 +51,20 @@ _ALLOWED: dict[str, set[str]] = {
     "ready": set(),
 }
 EMBED_BATCH = 64
-# Document progress while the file is read: extraction reports 0..1 (extraction/progress.py), shown in this band.
-# Vision readings start at 0.4, indexing at 0.5.
-READ_START, READ_END = 0.1, 0.4
+# Document progress while the file is read: extraction reports 0..1 (extraction/progress.py), shown from READ_START
+# to the format's `read_end` (READ_END unless the format says otherwise). Saving and vision sit at `read_end`,
+# indexing runs from `read_end` + 0.1 to INDEX_END.
+READ_START, READ_END, INDEX_END = 0.1, 0.4, 0.95
 
 
 class Cancelled(Exception):
     pass
 
 
-async def show_progress(version_id: uuid.UUID, fraction: float, label: str) -> None:
+async def show_progress(version_id: uuid.UUID, fraction: float, label: str, end: float = READ_END) -> None:
     """Extraction progress on the document. Only while it is still being read: a late report never overwrites a
     later stage, a cancel, or a higher value."""
-    value = READ_START + (READ_END - READ_START) * fraction
+    value = READ_START + (end - READ_START) * fraction
     async with get_sessionmaker()() as db:
         await db.execute(
             update(DocumentVersion)
@@ -119,11 +120,13 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             )
             handler = handler_for(v.detected_format or "")
             timeout_s, mem_mb = budget(handler)
+            end = read_end(handler)
+            index_from = end + 0.1
             loop = asyncio.get_running_loop()
             reports: list[Future[None]] = []
 
             def on_progress(fraction: float, label: str) -> None:  # called on the sandbox's waiting thread
-                reports.append(asyncio.run_coroutine_threadsafe(show_progress(version_id, fraction, label), loop))
+                reports.append(asyncio.run_coroutine_threadsafe(show_progress(version_id, fraction, label, end), loop))
 
             async with get_storage().local_path(v.storage_key) as path:
                 result: ExtractResult = await asyncio.to_thread(
@@ -141,11 +144,13 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             blocks: list[IRBlock] = result.blocks
             vision: dict[str, Any] = {}
             if result.vision:
-                await set_state(db, version_id, "processing", progress=READ_END, stage_detail="Looking at pictures")
+                await set_state(db, version_id, "processing", progress=end, stage_detail="Looking at pictures")
                 filled, vision = await fill_vision(result.vision)
                 blocks = _merge_vision(result.blocks, filled)
                 check()
             # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
+            if result.renditions:
+                await set_state(db, version_id, "processing", progress=end, stage_detail="Saving the preview")
             storage = get_storage()
             renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
             meta = {
@@ -179,7 +184,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 db,
                 version_id,
                 "indexing",
-                progress=0.5,
+                progress=index_from,
                 stage_detail="Indexing",
                 page_count=result.page_count,
                 meta=meta,
@@ -206,7 +211,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 await db.execute(
                     update(DocumentVersion)
                     .where(DocumentVersion.id == version_id)
-                    .values(progress=0.5 + 0.45 * min(1.0, (i + len(batch)) / len(drafts)))
+                    .values(progress=index_from + (INDEX_END - index_from) * min(1.0, (i + len(batch)) / len(drafts)))
                 )
                 await db.commit()
 

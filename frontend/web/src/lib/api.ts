@@ -183,8 +183,9 @@ export type SessionOut = {
   title: string | null
   document_id: string
   document_title: string
+  document_filename: string // uploaded name with its extension
   document_status: DocStatus
-  document_format: string | null // validated format, for the file icon
+  document_format: string | null
   created_at: string
   updated_at: string
 }

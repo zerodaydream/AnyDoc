@@ -123,6 +123,27 @@ describe('AudioViewer', () => {
     expect(audio.currentTime).toBe(61)
   })
 
+  it('glides the transcript along with playback, and jumps when motion is turned down', async () => {
+    const scrollBy = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollBy', { value: scrollBy, configurable: true })
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(false)
+    const reduce = (on: boolean) =>
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: on && q.includes('reduce') }) as MediaQueryList)
+    reduce(false)
+    const { audio } = await open()
+    audio.currentTime = 61.3
+    act(() => void audio.dispatchEvent(new Event('play')))
+    await waitFor(() => expect(screen.getByText('deposit')).toHaveAttribute('data-now'))
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    reduce(true)
+    scrollBy.mockClear()
+    audio.currentTime = 1.0
+    act(() => void audio.dispatchEvent(new Event('seeked')))
+    await waitFor(() => expect(screen.getByText('to')).toHaveAttribute('data-now'))
+    expect(scrollBy).not.toHaveBeenCalled()
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollBy
+  })
+
   it('finds words and steps through matches', async () => {
     const { ref } = await open()
     act(() => ref.current!.search('the'))
