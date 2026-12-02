@@ -508,10 +508,14 @@ body {
   --ad-line: 22px;
   position: relative;
   max-width: 980px;
-  margin: 12px auto 40vh;
+  /* Flush under the toolbar and at least as tall as the panel: no strip of canvas above it or empty band below. */
+  margin: 0 auto;
+  min-height: 100%;
+  box-sizing: border-box;
   padding: 28px 20px 48px 0;
   background: var(--bg);
   border: 1px solid var(--line);
+  border-block: 0;
   color: var(--text);
   font: 400 calc(13px * var(--ad-scale, 1)) / calc(var(--ad-line) * var(--ad-scale, 1)) var(--font-mono);
   font-variant-ligatures: none; /* show the source's exact characters: "=>" must not become an arrow */
@@ -608,7 +612,7 @@ body {
 }
 @media (max-width: 640px) {
   .ad-sheet {
-    margin: 0 0 40vh;
+    margin: 0;
     padding: 16px 12px 32px 0;
     border-inline: 0;
   }
@@ -618,10 +622,13 @@ body {
 .ad-md {
   position: relative;
   max-width: 860px;
-  margin: 12px auto 40vh;
+  margin: 0 auto; /* flush and full height, like .ad-sheet */
+  min-height: 100%;
+  box-sizing: border-box;
   padding: 32px 48px 56px 56px;
   background: var(--bg);
   border: 1px solid var(--line);
+  border-block: 0;
   color: var(--text);
   font: 400 calc(16px * var(--ad-scale, 1)) / 1.7 var(--font-serif);
   overflow-wrap: anywhere;
@@ -817,7 +824,7 @@ body {
 }
 @media (max-width: 640px) {
   .ad-md {
-    margin: 0 0 40vh;
+    margin: 0;
     padding: 20px 16px 32px 44px;
     border-inline: 0;
   }

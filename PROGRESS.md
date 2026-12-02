@@ -96,6 +96,10 @@ Read this first every session. Update it last.
 - Rate limits (`security/ratelimit.py`, per process, per visitor IP): pages 60/min, file/rendition reads 600/min, downloads 20/hour per link. Behind a proxy the client IP needs uvicorn `--proxy-headers`; multi-instance needs a shared store.
 - Not checked in a signed-in browser session against real storage (Drive/R2); preview used a generated PDF.
 
+**Layout polish (2026-12-03).**
+- The conversations sidebar can be resized: drag its edge (220–440 px), double-click to reset to 264, or focus it and use the arrow keys. Width is kept in this browser (`anydoc.sidebarWidth`; `app/SidebarResizer.tsx`, `app/sidebarWidth.ts`). The chat/document split was already resizable.
+- Text and Markdown viewers: the sheet sits flush under the toolbar and fills the panel; the 12 px strip above it and the 40 vh empty band below it are gone. A citation in the last few lines now sits lower on screen instead of at 30% from the top. PDF/DOCX keep their page-on-canvas spacing.
+
 **Stop on switch.**
 - Leaving a conversation while its answer streams opens "Stop this answer?", with Keep waiting (the default) and Stop and leave.
 - Closing the tab mid-answer gets the browser's own leave warning.

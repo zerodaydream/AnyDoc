@@ -12,6 +12,8 @@ import { ProcessingState } from '../features/workspace/ProcessingState'
 import { api, TERMINAL, type SessionOut } from '../lib/api'
 import { useUi } from '../stores/ui'
 import { DocumentViewer } from '../viewers/core/DocumentViewer'
+import { SidebarResizer } from './SidebarResizer'
+import { useSidebarWidth } from './sidebarWidth'
 
 const wideQuery = window.matchMedia('(min-width: 900px)')
 const useWide = () =>
@@ -28,6 +30,8 @@ export function App() {
   const wide = useWide()
   const { sessionId, help, sidebarOpen, toggleSidebar } = useUi()
   const [drawer, setDrawer] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
+  const [resizing, setResizing] = useState(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,16 +72,16 @@ export function App() {
   return (
     <div className="flex h-full">
       <aside
-        className={`shrink-0 overflow-hidden border-line transition-[width] duration-200 ease-out motion-reduce:transition-none ${
-          sidebarOpen ? 'w-[264px] border-r' : 'w-0'
-        }`}
+        className={`shrink-0 overflow-hidden ${resizing ? '' : 'transition-[width] duration-200 ease-out motion-reduce:transition-none'}`}
+        style={{ width: sidebarOpen ? sidebarWidth : 0 }}
         aria-hidden={!sidebarOpen}
         inert={!sidebarOpen}
       >
-        <div className="h-full w-[264px]">
+        <div className="h-full" style={{ width: sidebarWidth }}>
           <Sidebar />
         </div>
       </aside>
+      {sidebarOpen && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} onDragging={setResizing} />}
       <main className="relative min-w-0 flex-1">
         {!sidebarOpen && (
           <button
