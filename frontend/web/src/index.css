@@ -326,6 +326,33 @@ body {
   }
 }
 
+/* Small menus above a message's buttons: rise from the button, items follow one after another. */
+.ad-pop-up {
+  transform-origin: bottom left;
+  animation: ad-pop-up 200ms cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+@keyframes ad-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+}
+.ad-pop-item {
+  animation: ad-pop-item 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes ad-pop-item {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-pop-up,
+  .ad-pop-item {
+    animation: none;
+  }
+}
+
 /* Answer feedback: the thumb answers the press (lift and tilt), a thumbs up throws a few sparks, thanks fades in. */
 .ad-thumb-up {
   animation: ad-thumb-up 520ms cubic-bezier(0.34, 1.56, 0.64, 1);

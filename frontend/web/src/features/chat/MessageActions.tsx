@@ -1,6 +1,8 @@
 import { Check, Copy, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Tooltip } from '../../components/ui/Tooltip'
+import type { RewriteStyle } from '../../lib/api'
+import { REWRITES } from './rewrites'
 
 /** Small icon button for message actions, with a tooltip. `pressed` marks a toggle (thumbs up/down). */
 export function ActionButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
@@ -38,8 +40,20 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 }
 
 /** A question in the conversation. Hover (or focus) shows Copy and, when allowed, Edit. Editing swaps the bubble
- * for a box: Enter or Save asks the edited question in its place, Esc or Cancel keeps it as it was. */
-export function UserTurn({ text, ref, onEdit }: { text: string; ref?: Ref<HTMLDivElement>; onEdit?: (text: string) => void }) {
+ * for a box: Enter or Save asks the edited question in its place, Esc or Cancel keeps it as it was. A question asked
+ * again in a `style` shows that style above its text and can't be edited. */
+export function UserTurn({
+  text,
+  ref,
+  onEdit,
+  style,
+}: {
+  text: string
+  ref?: Ref<HTMLDivElement>
+  onEdit?: (text: string) => void
+  style?: RewriteStyle
+}) {
+  const asked = REWRITES.find((r) => r.style === style)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -106,10 +120,19 @@ export function UserTurn({ text, ref, onEdit }: { text: string; ref?: Ref<HTMLDi
 
   return (
     <div ref={ref} className="group flex flex-col items-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-6 text-fg">{text}</p>
+      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-6 text-fg">
+        {asked && (
+          <span className="mb-0.5 flex items-center gap-1.5 text-[13px] font-medium leading-5 text-accent">
+            <asked.Icon size={13} aria-hidden />
+            {asked.label}
+            <span className="sr-only">:</span>
+          </span>
+        )}
+        <span className={asked ? 'text-muted' : undefined}>{text}</span>
+      </p>
       <div className="mt-1 flex gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <CopyButton text={text} />
-        {onEdit && (
+        {onEdit && !asked && (
           <ActionButton
             label="Edit"
             onClick={() => {

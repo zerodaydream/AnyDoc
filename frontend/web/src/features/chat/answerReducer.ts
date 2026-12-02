@@ -1,10 +1,11 @@
-import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
+import type { AnswerStatus, Citation, Closest, RewriteStyle, Segment, WebResult } from '../../lib/api'
 import type { SseEvent } from '../../lib/sse'
 
 export type LiveAnswer = {
   id: string | null
   userMessageId: string | null
   question: string
+  style?: RewriteStyle // asked again in this style (rewrites.ts)
   segments: Segment[]
   status: AnswerStatus | 'streaming'
   closest: Closest[]
@@ -19,7 +20,8 @@ export type LiveAnswer = {
   thinkingMs: number | null
 }
 
-export const startAnswer = (question: string): LiveAnswer => ({
+export const startAnswer = (question: string, style?: RewriteStyle): LiveAnswer => ({
+  style,
   id: null,
   userMessageId: null,
   question,

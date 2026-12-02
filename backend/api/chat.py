@@ -12,12 +12,12 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.answering.engine import answer_stream
+from backend.answering.engine import Rewrite, answer_stream
 from backend.billing import gates
 from backend.billing.plans import plan_for
 from backend.core.config import clamp_level, get_settings
 from backend.core.db import get_sessionmaker, session_dep
-from backend.core.errors import NotFound
+from backend.core.errors import Conflict, NotFound
 from backend.core.models import AuditLog, ChatSession, Document, DocumentVersion, Message
 from backend.core.purge import ensure_not_busy, purge_document
 from backend.security.auth import Principal, get_principal
@@ -45,14 +45,25 @@ class SessionOut(BaseModel):
     updated_at: datetime
 
 
+RewriteStyle = Literal["detail", "shorter", "simpler"]
+
+
 class AskIn(BaseModel):
-    question: str = Field(min_length=1)
+    question: str = ""  # required unless `rewrite_of` is set (the server then uses the saved question)
     model: str | None = None  # None = configured default
     thinking: str | None = None  # None = configured default; "off" = no thinking config
     replace_from: uuid.UUID | None = None  # an earlier question being edited: it and every later message are replaced
+    rewrite_of: uuid.UUID | None = None  # an earlier answer: its question is answered again, in `style`, as a new turn
+    style: RewriteStyle | None = None
 
     @model_validator(mode="after")
     def _allowed(self) -> "AskIn":
+        if (self.rewrite_of is None) != (self.style is None):
+            raise ValueError("rewrite_of and style go together.")
+        if self.rewrite_of is not None and self.replace_from is not None:
+            raise ValueError("An answer can't be rewritten while a question is edited.")
+        if self.rewrite_of is None and not self.question.strip():
+            raise ValueError("Ask a question.")
         s = get_settings()
         if len(self.question) > s.max_question_chars:
             raise ValueError(f"Questions are limited to {s.max_question_chars} characters.")
@@ -88,6 +99,7 @@ class MessageOut(BaseModel):
     thinking_ms: int | None
     error: str | None = None  # why an answer failed, in the reader's words
     feedback: FeedbackIn | None = None
+    rewrite: dict[str, Any] | None = None  # on a question asked again in a style: {style}
     created_at: datetime
 
 
@@ -235,6 +247,7 @@ async def history(
             error=(m.usage.get("error") or {}).get("message")
             or ("Something went wrong while answering. Try asking again." if m.status == "error" else None),
             feedback=FeedbackIn.model_validate(m.feedback) if m.feedback else None,
+            rewrite=m.rewrite,
             created_at=m.created_at,
         )
         for m in rows
@@ -292,6 +305,37 @@ async def _truncate(db: AsyncSession, p: Principal, session_id: uuid.UUID, quest
     await db.commit()
 
 
+async def _rewrite(db: AsyncSession, p: Principal, session_id: uuid.UUID, body: AskIn) -> tuple[str, Rewrite]:
+    """The saved question behind an earlier answer, and what to rewrite it from. 404 if the answer isn't this
+    conversation's, 409 if it has no text (an abstention keeps the answer it gave)."""
+    answer = await db.scalar(
+        select(Message).where(
+            Message.id == body.rewrite_of,
+            Message.session_id == session_id,
+            Message.owner_id == p.owner_id,
+            Message.role == "assistant",
+        )
+    )
+    if answer is None:
+        raise NotFound("Answer")
+    question = await db.scalar(
+        select(Message.content)
+        .where(
+            Message.session_id == session_id,
+            Message.owner_id == p.owner_id,
+            Message.role == "user",
+            Message.created_at < answer.created_at,
+        )
+        .order_by(Message.created_at.desc())
+        .limit(1)
+    )
+    if question is None or not answer.content.strip():
+        raise Conflict("nothing_to_rewrite", "This answer has nothing to rewrite.")
+    cited = sorted({c["block_id"] for seg in answer.segments for c in seg.get("citations", [])})
+    assert body.style is not None
+    return question, Rewrite(body.style, answer.content, cited)
+
+
 _REFUNDED = {"not_found", "not_ready", "answer_failed", "llm_busy", "unsupported_option"}  # our failure, not a use
 
 
@@ -306,12 +350,15 @@ async def ask(
     # Plan checks run before streaming, so a refusal is a plain 403/429 the composer can show.
     model, chosen = gates.pick(plan, body.model, body.thinking)
     taken = await gates.question(db, p.owner_id, plan, model)
-    if body.replace_from is not None:
-        try:
+    question, rewrite = body.question.strip(), None
+    try:
+        if body.replace_from is not None:
             await _truncate(db, p, session_id, body.replace_from)
-        except NotFound:
-            await gates.give_back_all(db, p.owner_id, taken)  # nothing was asked
-            raise
+        if body.rewrite_of is not None:
+            question, rewrite = await _rewrite(db, p, session_id, body)
+    except (NotFound, Conflict):
+        await gates.give_back_all(db, p.owner_id, taken)  # nothing was asked
+        raise
 
     # The stream outlives this request's DB session, so later counting opens its own.
     async def web_allowed() -> bool:
@@ -327,7 +374,7 @@ async def ask(
         try:
             # None keeps the provider's own default; a model is named only when asked for or swapped by the plan.
             named = None if body.model is None and model == s.default_model else model
-            async for e in answer_stream(p, session_id, body.question.strip(), named, thinking, web_allowed):
+            async for e in answer_stream(p, session_id, question, named, thinking, web_allowed, rewrite):
                 failed = failed or (e["event"] == "error" and e["data"].get("code") in _REFUNDED)
                 yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
         finally:

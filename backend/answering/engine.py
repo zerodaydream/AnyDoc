@@ -74,6 +74,15 @@ def _ev(event: str, **data: Any) -> Event:
     return {"event": event, "data": data}
 
 
+@dataclass(frozen=True, slots=True)
+class Rewrite:
+    """Answering an earlier question again in another style: the earlier answer's text and the blocks it cited."""
+
+    style: str  # a key of REWRITE_STYLES
+    previous: str
+    cited: list[str]
+
+
 def _evidence_block(b: Block) -> EvidenceBlock:
     return EvidenceBlock(b.block_id, b.source_location["kind"], b.content, b.page, b.format_metadata, b.confidence)
 
@@ -199,9 +208,11 @@ async def answer_stream(
     model: str | None = None,
     thinking: str | None = None,
     web_allowed: Callable[[], Awaitable[bool]] | None = None,
+    rewrite: Rewrite | None = None,
 ) -> AsyncIterator[Event]:
     """`model` / `thinking` must already be validated against the configured allow-lists. `web_allowed` (the plan's
-    web-search allowance) is asked only when an answer would search the web."""
+    web-search allowance) is asked only when an answer would search the web. `rewrite` answers `question` again in
+    another style."""
     s = get_settings()
     llm = get_llm()
     started = time.perf_counter()
@@ -249,6 +260,7 @@ async def answer_stream(
             version_id=version.id,
             role="user",
             content=question,
+            rewrite={"style": rewrite.style} if rewrite else None,
         )
         db.add(user_msg)
         chat.updated_at = func.now()
@@ -294,18 +306,56 @@ async def answer_stream(
                     s.retrieval_top_k,
                 )
 
+        async def rewrite_blocks(r: Rewrite) -> Retrieved:
+            # Shorter / simpler stay on the passages the earlier answer cited, so the facts don't drift. More detail
+            # (or an answer whose evidence isn't stored, e.g. computed table results) searches again, cited first.
+            cited = list(
+                (
+                    await db.scalars(
+                        select(Block).where(
+                            Block.version_id == version.id,
+                            Block.owner_id == principal.owner_id,
+                            Block.workspace_id == principal.workspace_id,
+                            Block.block_id.in_(r.cited),
+                        )
+                    )
+                ).all()
+            )
+            if cited and r.style != "detail":
+                return Retrieved(sorted(cited, key=lambda b: b.ordinal), "cited", [b.block_id for b in cited])
+            async with get_sessionmaker()() as rdb:
+                found = await retrieve(
+                    rdb,
+                    principal,
+                    version.id,
+                    f"{question}\n{r.previous}"[:2000],  # what was asked and what was found: its neighbourhood
+                    get_embedder(),
+                    s.context_budget(model or llm.model_id),
+                    s.retrieval_top_k * 2,
+                )
+            seen = {b.block_id for b in cited}
+            return Retrieved([*cited, *(b for b in found.blocks if b.block_id not in seen)], found.route, [])
+
         try:
             handler = handler_for(version.detected_format or "")
             extent = handler.extent(version.page_count, version.meta or {})
             about = f"a {handler.label} document" + (f", {extent}" if extent else "")
-            routing = asyncio.create_task(
-                route_intent(llm, question, history, doc.title, about, usage, model or llm.model_id, thinking)
+            if rewrite is not None:
+                got = await rewrite_blocks(rewrite)
+            routing = (
+                asyncio.create_task(
+                    route_intent(llm, question, history, doc.title, about, usage, model or llm.model_id, thinking)
+                )
+                if rewrite is None
+                else None
             )
-            searching = asyncio.create_task(search(question))  # speculative: most messages are document questions
-            pending += [routing, searching]
-            intent = await routing
+            # Speculative: most messages are document questions.
+            searching = asyncio.create_task(search(question)) if rewrite is None else None
+            pending += [t for t in (routing, searching) if t is not None]
+            intent = await routing if routing is not None else intent
             if intent.kind == "small_talk":
-                _drop(searching)
+                if searching is not None:
+                    _drop(searching)
                 meta_sent = True
                 yield _ev(
                     "meta", message_id=str(assistant_id), user_message_id=str(user_msg.id), route="small_talk", blocks=0
@@ -317,16 +367,18 @@ async def answer_stream(
                 usage["total_ms"] = int((time.perf_counter() - started) * 1000)
                 yield _ev("done", status=status, usage=usage, closest=[])
                 return
-            if intent.search_question != question:  # a follow-up: search its standalone restatement instead
-                _drop(searching)
-                searching = asyncio.create_task(search(intent.search_question))
-                pending.append(searching)
-            got = await searching
+            if searching is not None:
+                if intent.search_question != question:  # a follow-up: search its standalone restatement instead
+                    _drop(searching)
+                    searching = asyncio.create_task(search(intent.search_question))
+                    pending.append(searching)
+                got = await searching
+            assert got is not None
             # Tabular formats: exact results computed over the whole file go first (ADR-0006).
             tool = query_tool(version.detected_format)
             computed = (
                 await computed_blocks(llm, tool, version, question, history, usage, model or llm.model_id, thinking)
-                if tool and tool.wanted(version.meta or {})
+                if tool and tool.wanted(version.meta or {}) and got.route != "cited"
                 else []
             )
             # Model sees b0, b1, ...: it truncated long ids like pdf:8:7:38b2d058 in live tests.
@@ -342,7 +394,11 @@ async def answer_stream(
                 thinking=thinking,
                 blocks=len(aliased),
             )
-            prompt = build_prompt(question, aliased, history)
+            prompt = (
+                build_prompt(question, aliased, history, rewrite.style, rewrite.previous)
+                if rewrite
+                else build_prompt(question, aliased, history)
+            )
             for attempt in range(2):
                 # Thinking time = request start to first answer text (summaries often arrive in one late chunk).
                 think_started = time.perf_counter() if thinking else None
@@ -399,7 +455,7 @@ async def answer_stream(
             # A question the table planner turned into queries is about this file's own rows: the web can't know
             # them, so a failed or empty computation never falls back to a web search.
             about_rows = bool((usage.get("computed") or {}).get("queries"))
-            wants_web = s.web_search_enabled and not about_rows
+            wants_web = s.web_search_enabled and not about_rows and rewrite is None  # a rewrite re-reads the file
             wants_web = wants_web and (status == "insufficient_evidence" or bool(session.s.web_query))
             if wants_web and web_allowed is not None and not await web_allowed():
                 usage["web_limited"] = True  # the plan's daily web searches are used up: answer from the file only

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, Square } from 'lucide-react'
 import { FileIcon } from '../../components/FileIcon'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, type DocumentOut, type Feedback, type MessageOut, type SessionOut } from '../../lib/api'
+import { api, type DocumentOut, type Feedback, type MessageOut, type RewriteStyle, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
 import { useUi } from '../../stores/ui'
 import { applyEvent, numbered, startAnswer, stopAnswer, type LiveAnswer } from './answerReducer'
@@ -116,7 +116,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
 
   /** Ask `question`; with `replaceFrom` (an earlier question's id) it is an edit: that question and everything after
    * it are replaced, on the server and at once on screen. */
-  async function ask(question: string, replaceFrom?: string) {
+  /** Asks `question`; `replaceFrom` edits an earlier question, `rewrite` asks an earlier answer's question again in a
+   * style (the server reads the saved question; `question` is only shown while it streams). */
+  async function ask(question: string, replaceFrom?: string, rewrite?: { of: string; style: RewriteStyle }) {
     const q = question.trim()
     if (!q || busy || !ready) return
     if (replaceFrom) {
@@ -128,10 +130,16 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     setDraft('')
     stick.current = false // the new turn opens at the top; the answer grows below it without dragging the view
     anchor.current = true
-    setLive(startAnswer(q))
+    setLive(startAnswer(q, rewrite?.style))
     abort.current = new AbortController()
     try {
-      const body = { question: q, model: choice.current?.id, thinking: choice.level, ...(replaceFrom ? { replace_from: replaceFrom } : {}) }
+      const body = {
+        question: q,
+        model: choice.current?.id,
+        thinking: choice.level,
+        ...(replaceFrom ? { replace_from: replaceFrom } : {}),
+        ...(rewrite ? { rewrite_of: rewrite.of, style: rewrite.style } : {}),
+      }
       await postSse(`/api/sessions/${session.id}/messages`, body, (e) => setLive((a) => (a ? applyEvent(a, e) : a)), abort.current.signal)
     } catch (err) {
       if ((err as Error).name === 'AbortError') setLive((a) => a && stopAnswer(a))
@@ -235,15 +243,15 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               // A question with no saved reply (older failures): still answer it, so the conversation reads right.
               messages[i + 1]?.role === 'user' || (i === messages.length - 1 && !live) ? (
                 <Fragment key={m.id}>
-                  <UserTurn text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
+                  <UserTurn text={m.content} style={m.rewrite?.style} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
                   <AssistantMessage id={`${m.id}:missing`} segments={[]} status="error" error="No answer was saved for this question. Try asking again." />
                 </Fragment>
               ) : (
-                <UserTurn key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
+                <UserTurn key={m.id} text={m.content} style={m.rewrite?.style} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
               )
             ) : (
               <Fragment key={m.id}>
-                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} />
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
                   <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
@@ -251,7 +259,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               </Fragment>
             ),
           )}
-          {showLive && live && !questionSaved && <UserTurn text={live.question} ref={lastQuestion} />}
+          {showLive && live && !questionSaved && <UserTurn text={live.question} style={live.style} ref={lastQuestion} />}
           {showLive && live && (
             <AssistantMessage
               id={live.id ?? 'live'}

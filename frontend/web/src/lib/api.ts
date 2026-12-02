@@ -182,9 +182,11 @@ export type MessageOut = {
   thinking_ms: number | null
   error?: string | null
   feedback?: Feedback | null
+  rewrite?: { style: RewriteStyle } | null // a question asked again: more detail, shorter or simpler
   created_at: string
 }
 
+export type RewriteStyle = 'detail' | 'shorter' | 'simpler'
 export type FeedbackReason = 'not_in_document' | 'wrong_source' | 'incomplete' | 'unclear' | 'other'
 /** The reader's rating of an answer; reasons and note only ever come with a thumbs down. */
 export type Feedback = { rating: 'up' | 'down'; reasons: FeedbackReason[]; note: string }

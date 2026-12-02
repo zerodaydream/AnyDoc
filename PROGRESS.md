@@ -67,6 +67,15 @@ Read this first every session. Update it last.
 - Motion respects `prefers-reduced-motion`. Tooltips now close on click until the pointer leaves, so they don't cover the thanks text.
 - Not built yet: an admin view or export of the feedback.
 
+**Rewrite an answer (More detail / Shorter / Simpler).**
+- A wand button after thumbs down opens a small menu above it (so the composer never covers it) with More detail, Shorter and Simpler; it rises from the button and the items follow one by one. Hints show as tooltips. Arrow keys move, Enter picks, Esc closes. It is hidden on abstentions (the "couldn't find it" answer stays as given) and while an answer streams.
+- Picking one asks that answer's question again as a new turn at the end; the original stays. The new question shows the style ("More detail") above the text and has Copy but no Edit.
+- `POST /api/sessions/{id}/messages` takes `rewrite_of` (answer id) + `style`. The server reads the saved question; 404 for another conversation's answer, 409 for an answer with no text, 422 for a bad style. It counts against the daily question limit; a 404/409 gives the use back.
+- Each style has its own prompt instruction (`REWRITE_STYLES` in `backend/llm/prompts.py`), sent with the previous answer as reference data. The system prompt says the style overrides length/wording guidance, never the evidence rules.
+- Shorter and Simpler use only the blocks the original answer cited (route `cited`), so facts don't drift. More detail keeps those blocks first, then searches again (question + previous answer, twice the usual top-k). If no cited block is stored (computed table results), it searches as normal. Rewrites never search the web.
+- The style is saved on the question (`messages.rewrite`, migration `0012_question_rewrite`) and returned by history.
+- Not verified: answer quality per style against a real model (tests use the fake provider).
+
 **Stop on switch.**
 - Leaving a conversation while its answer streams opens "Stop this answer?", with Keep waiting (the default) and Stop and leave.
 - Closing the tab mid-answer gets the browser's own leave warning.

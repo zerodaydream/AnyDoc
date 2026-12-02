@@ -150,6 +150,7 @@ class Message(Owned, Base):
     reasoning: Mapped[str | None] = mapped_column(Text)  # model thought summaries (not evidence)
     suggestion: Mapped[str | None] = mapped_column(Text)  # uncited next-step hint (not evidence)
     web: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # web lookup result (not document evidence)
+    rewrite: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # a question asked again in a style: {style}
     feedback: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # reader rating: {rating, reasons, note}
     created_at: Mapped[datetime] = _now()
 

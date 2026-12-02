@@ -1,5 +1,5 @@
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type Feedback, type FeedbackReason } from '../../lib/api'
 import { ActionButton } from './MessageActions'
 
@@ -15,17 +15,20 @@ const BURST = 6 // sparks around a thumbs up
 
 type Note = 'thanks' | 'failed' | null
 
-/** Thumbs up / down on an answer. Up says thanks; down opens an optional "what went wrong" card. Saved per answer. */
+/** Thumbs up / down on an answer. Up says thanks; down opens an optional "what went wrong" card. Saved per answer.
+ * `after` sits right after the thumbs (Copy, then the rewrite menu). */
 export function AnswerFeedback({
   sessionId,
   messageId,
   initial = null,
   onSaved,
+  after,
 }: {
   sessionId: string
   messageId: string
   initial?: Feedback | null
   onSaved?: (f: Feedback | null) => void
+  after?: ReactNode
 }) {
   const [rating, setRating] = useState(initial?.rating ?? null)
   const [asking, setAsking] = useState(false)
@@ -112,6 +115,7 @@ export function AnswerFeedback({
           <ThumbsDown size={14} aria-hidden fill={rating === 'down' ? 'currentColor' : 'none'} fillOpacity={0.28} />
         </span>
       </ActionButton>
+      {after}
 
       <span role="status" aria-live="polite" className="ml-1.5 flex min-w-0 items-center">
         {note === 'thanks' && (

@@ -1356,3 +1356,57 @@ async def test_an_answer_from_another_conversation_cannot_be_rated_here(client: 
     foreign = (await client.get(f"/api/sessions/{other}/messages")).json()[1]["id"]
     r = await client.put(f"/api/sessions/{doc['sid']}/messages/{foreign}/feedback", json={"rating": "down"})
     assert r.status_code == 404
+
+
+async def test_an_answer_can_be_asked_again_in_another_style(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine
+    from backend.llm.prompts import REWRITE_STYLES
+    from backend.llm.providers.fake import FakeProvider
+
+    prompts: list[str] = []
+    fake = FakeProvider()
+
+    class Spy:
+        model_id = "spy"
+
+        async def stream_json(self, system: str, prompt: str, schema: Any, usage: dict[str, Any], **kw: Any) -> Any:
+            prompts.append(prompt)
+            async for d in fake.stream_json(system, prompt, schema, usage, **kw):
+                yield d
+
+    doc = await _ready_doc(client)
+    monkeypatch.setattr(engine, "get_llm", lambda: Spy())
+    ask = f"/api/sessions/{doc['sid']}/messages"
+    await client.post(ask, json={"question": "What was third quarter revenue?"})
+    answer = (await client.get(ask)).json()[1]
+    prompts.clear()
+
+    r = await client.post(ask, json={"rewrite_of": answer["id"], "style": "shorter", "question": "ignored"})
+    assert r.status_code == 200 and "event: done" in r.text
+    assert _sse(r.text)[0][1]["route"] == "cited"  # shorter stays on the passages the answer cited
+    sent = prompts[-1]
+    assert REWRITE_STYLES["shorter"] in sent and f"<previous_answer>\n{answer['content']}" in sent
+    assert "<question>\nWhat was third quarter revenue?\n</question>" in sent  # the saved question, not the client's
+    hist = (await client.get(ask)).json()
+    assert [m["role"] for m in hist] == ["user", "assistant", "user", "assistant"]  # a new turn; the old one stays
+    assert hist[2]["content"] == "What was third quarter revenue?" and hist[2]["rewrite"] == {"style": "shorter"}
+    assert hist[0]["rewrite"] is None and hist[3]["segments"][0]["citations"]
+
+    await client.post(ask, json={"rewrite_of": answer["id"], "style": "detail"})
+    assert REWRITE_STYLES["detail"] in prompts[-1]
+
+
+async def test_rewrites_need_an_answer_with_text_in_this_conversation(client: Any) -> None:
+    doc = await _ready_doc(client)
+    ask = f"/api/sessions/{doc['sid']}/messages"
+    await client.post(ask, json={"question": "zebra migration patterns"})  # the document can't answer: abstains
+    q, abstained = (await client.get(ask)).json()[:2]
+    assert (await client.post(ask, json={"rewrite_of": abstained["id"], "style": "simpler"})).status_code == 409
+    assert (await client.post(ask, json={"rewrite_of": q["id"], "style": "simpler"})).status_code == 404  # a question
+    assert (await client.post(ask, json={"style": "simpler", "question": "x"})).status_code == 422  # no answer named
+    assert (await client.post(ask, json={"rewrite_of": abstained["id"], "style": "longer"})).status_code == 422
+
+    other = await _session(client, doc["id"])
+    await client.post(f"/api/sessions/{other}/messages", json={"question": "What was third quarter revenue?"})
+    foreign = (await client.get(f"/api/sessions/{other}/messages")).json()[1]["id"]
+    assert (await client.post(ask, json={"rewrite_of": foreign, "style": "detail"})).status_code == 404
