@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, type ModelInfo, type ModelsOut } from '../../lib/api'
 import { useUi } from '../../stores/ui'
+import { levelAllowed, modelAllowed, usePlan } from '../plans/plan'
 
 export const LEVEL_NOTE: Record<string, string> = {
   minimal: 'Fastest, almost no reasoning',
@@ -28,13 +29,20 @@ export function clampLevel(level: string, supported: string[]): string {
 export function useModelChoice() {
   const q = useQuery({ queryKey: ['models'], queryFn: api.models, staleTime: 5 * 60_000 })
   const { model, thinking } = useUi()
+  const plan = usePlan()
   const data: ModelsOut | undefined = q.data
-  const current = data?.models.find((m) => m.id === model) ?? data?.models.find((m) => m.id === data.default_model)
+  // What the plan allows wins over the remembered choice and the server default (Free: fast models, low thinking).
+  const ok = (id: string) => modelAllowed(plan, id)
+  const current =
+    data?.models.find((m) => m.id === model && ok(m.id)) ??
+    data?.models.find((m) => m.id === data.default_model && ok(m.id)) ??
+    data?.models.find((m) => ok(m.id) && m.available)
   const levels = current?.thinking_levels ?? []
-  // The remembered preference is clamped to what this model accepts (same rule as the server).
+  const usable = levels.filter((l) => levelAllowed(plan, l))
+  // The remembered preference is clamped to what this model and plan accept (same rule as the server).
   const want = thinking ?? current?.default_thinking ?? 'medium' // a model may default to 'off'
-  const level = !levels.length || want === 'off' ? 'off' : clampLevel(want, levels)
-  return { data, current, levels, level, maxChars: data?.max_question_chars ?? 4000 }
+  const level = !usable.length || want === 'off' ? 'off' : clampLevel(want, usable)
+  return { data, current, levels, level, plan, maxChars: data?.max_question_chars ?? 4000 }
 }
 
 export const formatSeconds = (ms: number) => (ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`)

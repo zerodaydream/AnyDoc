@@ -12,6 +12,8 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.billing import gates, usage
+from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
@@ -55,6 +57,23 @@ _ALLOWED: dict[str, set[str]] = {
 # to the format's `read_end` (READ_END unless the format says otherwise). Saving and vision sit at `read_end`,
 # indexing runs from `read_end` + 0.1 to INDEX_END.
 READ_START, READ_END, INDEX_END = 0.1, 0.4, 0.95
+
+
+def _format_minutes(fmt: str) -> int:
+    s = get_settings()
+    return s.max_video_minutes if fmt == "video" else s.max_audio_minutes
+
+
+async def _give_back(db: AsyncSession, version_id: uuid.UUID, owner_id: uuid.UUID, taken: dict[str, str]) -> None:
+    """A file that didn't become ready doesn't count against the plan (uploads, the free audio/video try). Given
+    back once: the record is cleared, so a retry that fails again gives nothing more."""
+    if not taken:
+        return
+    for metric, period_key in taken.items():
+        await usage.give_back(db, owner_id, metric, period_key)
+    meta = await db.scalar(select(DocumentVersion.meta).where(DocumentVersion.id == version_id)) or {}
+    await db.execute(update(DocumentVersion).where(DocumentVersion.id == version_id).values(meta={**meta, "quota": {}}))
+    await db.commit()
 
 
 class Cancelled(Exception):
@@ -108,6 +127,9 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             if should_abort():
                 raise Cancelled
 
+        # Read before any rollback expires `v`: what the upload took from the plan, given back if this fails.
+        owner_id, taken = v.owner_id, dict((v.meta or {}).get("quota") or {})
+        minutes: int | None = None
         try:
             await set_state(
                 db,
@@ -119,6 +141,12 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 error_detail=None,
             )
             handler = handler_for(v.detected_format or "")
+            plan = await plan_for(db, v.owner_id)
+            max_pages = min(s.max_pages, plan.limits.max_pages or s.max_pages)
+            if handler.name in gates.MEDIA:
+                minutes = await gates.media_minutes_left(db, owner_id, plan, taken)
+                if minutes == 0:
+                    raise InvalidFile("quota_exceeded", "You've used this month's audio and video minutes.")
             timeout_s, mem_mb = budget(handler)
             end = read_end(handler)
             index_from = end + 0.1
@@ -136,7 +164,9 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                         run_sandboxed,
                         handler.extract,
                         path,
-                        ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars, out_dir=work),
+                        ExtractLimits(
+                            max_pages=max_pages, max_chars=s.max_text_chars, out_dir=work, max_minutes=minutes
+                        ),
                         timeout_s=timeout_s,
                         mem_mb=mem_mb,
                         on_progress=on_progress,
@@ -146,7 +176,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 check()
                 blocks: list[IRBlock] = result.blocks
                 vision: dict[str, Any] = {}
-                if result.vision:
+                if result.vision and plan.limits.vision:  # without vision, pictures keep only their OCR text
                     await set_state(db, version_id, "processing", progress=end, stage_detail="Looking at pictures")
                     filled, vision = await fill_vision(result.vision)
                     blocks = _merge_vision(result.blocks, filled)
@@ -163,6 +193,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 **result.metadata,
                 **({"renditions": renditions} if renditions else {}),
                 **({"vision": vision} if vision else {}),
+                **({"quota": taken} if taken else {}),  # kept so a later failure can still give it back
             }
 
             owner = {"owner_id": v.owner_id, "workspace_id": v.workspace_id, "version_id": version_id}
@@ -192,13 +223,20 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             if not n_blocks or not n_chunks:
                 raise InvalidFile("index_empty", "No readable text was found in this file.")
             await set_state(db, version_id, "ready", progress=1.0, stage_detail=None)
+            if handler.name in gates.MEDIA and result.metadata.get("duration_ms"):
+                await gates.media_used(db, owner_id, plan, taken, int(result.metadata["duration_ms"]))
             trace_metadata(pages=result.page_count, blocks=n_blocks, chunks=n_chunks)
         except InvalidFile as e:
             await db.rollback()
-            await set_state(db, version_id, "failed", error_code=e.code, error_detail=e.message, stage_detail=None)
+            message = e.message
+            if e.code == "too_long" and minutes is not None and minutes < _format_minutes(handler.name):
+                message = f"This recording is longer than the {minutes} minutes your plan has left."
+            await set_state(db, version_id, "failed", error_code=e.code, error_detail=message, stage_detail=None)
+            await _give_back(db, version_id, owner_id, taken)
         except Cancelled:
             await db.rollback()
             await set_state(db, version_id, "cancelled", stage_detail=None)
+            await _give_back(db, version_id, owner_id, taken)
         except TransientError:
             await db.rollback()
             await set_state(db, version_id, "queued", stage_detail="Retrying")
@@ -214,3 +252,4 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 error_detail="Processing failed unexpectedly. Try again.",
                 stage_detail=None,
             )
+            await _give_back(db, version_id, owner_id, taken)

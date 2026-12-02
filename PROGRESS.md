@@ -45,6 +45,48 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## M-Prod part 3 — Plans and quotas: Free / Pro (2026-12-02, docs/SUBSCRIPTION.md, uncommitted)
+
+Owner decisions:
+- Pro is $70 per year, yearly only.
+- Hard caps, no top-ups.
+- A 14-day Pro trial with no card on a new account.
+- Free gets one audio or video file of up to 10 minutes per account.
+- Billing is Razorpay later. This part has no billing.
+- Tenant isolation moves to part 4.
+
+Built:
+- **Plan rules.** `backend/billing/plans.py` holds the Limits per plan. config.json `PLANS` holds `PLAN_LIMITS`, `FREE_MODELS`, `LARGE_MODELS` and `TRIAL_DAYS`. `PLANS_ENABLED` off (tests, local) means unlimited.
+- **Usage counters.** `backend/billing/usage.py` takes from a counter with an atomic Postgres upsert that only succeeds under the limit. Periods are UTC day, month and lifetime. Takes are given back on failure.
+- **Gates.** `backend/billing/gates.py` checks:
+  - **upload:** format, size, storage, monthly uploads, the free audio/video try;
+  - **new conversation:** the active-conversations cap;
+  - **question:** model, thinking level, questions per day and per month, large-model questions;
+  - **web search:** a daily allowance, asked by the engine only when it would search;
+  - **worker:** the plan's page cap, audio/video minutes passed in as `ExtractLimits.max_minutes`, vision skipped on Free, minutes counted after success.
+- **Refunds.** A failed or cancelled file gives back its upload and its free try. A failed answer gives back its questions.
+- **Errors.** 429 `quota_exceeded` carries `metric`, `limit`, `used`, `resets_at` and `upgrade`. 403 `pro_required` is returned for a locked choice. `AppError.extra` adds these fields to the error body.
+- **Tables.** Migration `0010_plans` adds `subscriptions` and `usage`. A new account gets a trialing Pro row.
+- **API.** `/api/me` returns the plan, its limits, current usage and the allowed models. `POST /api/admin/plans` grants or ends Pro by email.
+- **Frontend.**
+  - Model and thinking choices the plan doesn't allow show a "Pro" badge and are disabled.
+  - The picker starts on an allowed model and level.
+  - The account row shows "Free · 3 of 15 questions today" or "Pro trial · 12 days left".
+  - Usage refreshes after each answer and upload.
+
+Tests:
+- `backend/tests/test_plans.py` (13 tests) is written but **not yet run**: local Postgres/Docker stopped responding during this part.
+- Frontend: 277 passed.
+- ruff, mypy --strict, tsc and eslint are clean.
+
+Not built yet:
+- Razorpay checkout and webhook.
+- Upgrade sheet and pricing page.
+- Monthly OCR-page cap.
+- Retention for idle Free files (part 7).
+
+The dev account had no subscription row before 0010, so it is Free now. Grant Pro with the admin API.
+
 ## M-Prod part 2 — Real auth: Supabase (2026-12-02, D23)
 - Backend: `security/auth.py` (`AUTH_PROVIDER` local | supabase; JWT via JWKS; bearer, or cookie on GET/HEAD only),
   `security/accounts.py` (first sign-in makes `users` + personal `workspaces` row if invited; unique lower-case

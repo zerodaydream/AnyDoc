@@ -1,6 +1,6 @@
 # AnyDoc subscriptions: Free and Pro (proposal)
 
-Status: **proposal, not built.** Numbers are starting points for the owner to adjust. Nothing here is implemented yet.
+Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Billing (Razorpay) is not built yet.** Live limits are in config.json `PLANS`.
 
 ## 1. Principles
 
@@ -228,3 +228,67 @@ Earlier note: decide by **where the paying users are**. Stripe suits a global fi
 4. Free limits: accept the numbers in section 3, or adjust them?
 5. Are images without text (vision) and handwriting Free or Pro?
 6. When to build it: as a new M-Prod part after rate limits (part 6), or as its own milestone after M-Prod?
+
+## 9. Market check and honest recommendation (2026-12-02)
+
+### Competitors (prices from third-party listings that often conflict; confirm on vendor pages)
+
+| Product | Free | Paid, per year equivalent | Notes |
+|---|---|---|---|
+| NotebookLM (Google) | Very generous: about 50 chats a day, 50 sources per notebook | Inside Google AI Pro, ≈ $240 per year | The real threat: free, good, backed by Google |
+| ChatGPT, Claude, Gemini apps | PDFs in chat | $240 per year | General tools, "good enough" for many users |
+| ChatPDF | 2 documents a day | ≈ $60–240 per year (listings vary) | Pure PDF chat |
+| Humata | 60 pages | ≈ $120 per year (student ≈ $24) | Charges per page |
+| AskYourPDF, PDF.ai | Limited | ≈ $144–180 per year | Pure PDF chat |
+| Adobe Acrobat AI Assistant | none | ≈ $60 per year add-on | Only inside Acrobat |
+| Otter, Fireflies (audio) | 300 transcription minutes a month (Otter) | ≈ $100–120 per year | Meetings only, no documents |
+
+### Honest view
+
+1. **"Chat with PDF" alone is a commodity.** NotebookLM and the big chat apps give it away. AnyDoc cannot win on price or on free limits against Google.
+2. **AnyDoc's real edge:**
+   - **Verifiable answers.** Exact citations, the source highlighted in place, and abstaining when evidence is thin.
+   - **One place for 13 formats,** including audio and video with timestamps, spreadsheets, JSON and XML.
+   - Few tools do both.
+   - **Sell to people who must trust the answer:** legal, finance, compliance, research, journalism, students with sources.
+3. **The edge must be proven.** The evals milestone is not built yet. "Accurate, cited answers" is the core pitch, so finish evals before charging, and publish the numbers.
+4. **$70 per year is a sensible price.** It sits below most pure PDF tools ($120–180) and below Otter for audio alone. Price is not the main risk. Weak differentiation and conversion are.
+5. **Yearly only will hurt conversion for an unknown brand.** Almost every competitor offers monthly. This is a recommendation, not a reversal of the owner's decision:
+   - keep yearly as the main offer;
+   - add a monthly plan at $9, priced so yearly reads as "35% off";
+   - or keep yearly only, but with the 14-day no-card trial plus the 14-day refund.
+6. **Razorpay friction.** International buyers on an Indian gateway face more declines and INR on their statement. Plan to add Stripe or PayPal once more than about 30% of attempts come from outside India.
+
+### What to change
+
+- **Hybrid pricing: plan plus top-ups.** This is the 2026 norm for AI SaaS (Metronome, Oliver Wyman, Flexera). Pro includes allowances, and heavy users buy packs instead of being cut off:
+  - +10 h of audio and video: $5;
+  - +200 large-model questions: $5;
+  - +1,000 OCR pages: $3.
+
+  This fixes the money-losing heavy user (section 3b) without hurting typical users.
+- **Cap what costs money; don't cap what is cheap.**
+  - **Cap:** large models, `high`/`xhigh` thinking, full-context answers, audio and video hours, OCR pages, vision calls, storage.
+  - **Soft fair use only:** fast-model indexed questions. They cost about $0.002–0.004 each.
+- **Free: give one taste of the magic.**
+  - 15 questions a day, fast model, 5 documents a month;
+  - **one 10-minute audio or video file**, lifetime, with timestamped citations. It costs cents of CPU, and it is the moment that sells Pro;
+  - 20 OCR pages a month.
+- **Regional price:** ₹2,499 per year in India (price-sensitive market; Humata's student plan is ≈ $24 per year). USD $70 elsewhere.
+- **Student price later:** $35 per year, verified by an academic email.
+- **Team tier is where margin is:** $12–15 per seat per month billed yearly, with shared workspaces. Build it after Pro has about 100 paying users.
+- **Cost levers before raising the price:**
+  - context caching on repeated documents;
+  - a cheaper model for Free;
+  - full context only when the router needs it;
+  - audio, video and OCR stay local;
+  - R2 has no egress fees.
+
+### Final recommendation
+
+- **Keep $70 per year.**
+- **Add top-ups and the caps above.**
+- **Make Free taste audio and video once.**
+- **Position AnyDoc as "answers you can verify, across every file type",** not as a PDF chat tool.
+- **Ship evals before launch.**
+- **Revisit price after 3 months of real cost and conversion data.** Raise it to $90 only if conversion is strong and the evals hold up.

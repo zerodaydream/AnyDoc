@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.billing.plans import start_trial
 from backend.core.config import get_settings
 from backend.core.errors import AppError, Conflict, Forbidden
 from backend.core.models import Invite, User, Workspace
@@ -106,6 +107,7 @@ async def _first_sign_in(db: AsyncSession, sub: uuid.UUID, email: str, meta: dic
     db.add(ws)
     await db.flush()
     db.add(user)
+    await start_trial(db, sub)
     try:
         await db.commit()
     except IntegrityError:  # a parallel first request won, or the username was just taken

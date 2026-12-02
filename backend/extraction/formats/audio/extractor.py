@@ -18,6 +18,8 @@ SPEECH = 0.97  # share of the progress bar for recognition; the playback copy ta
 
 def extract_audio(path: Path, limits: ExtractLimits) -> ExtractResult:
     max_ms = get_settings().max_audio_minutes * 60_000
+    if limits.max_minutes is not None:
+        max_ms = min(max_ms, limits.max_minutes * 60_000)
     info = media.probe(path)
     if info.duration_ms > max_ms:
         raise media.too_long(max_ms)

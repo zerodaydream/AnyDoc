@@ -2,7 +2,16 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 
 /** GET /api/auth/config: which sign-in this server uses. Supabase values are public (anon key, project URL). */
 export type AuthConfig = { provider: 'local' | 'supabase'; supabase_url: string; supabase_anon_key: string; signup_open: boolean }
-export type Me = { email: string | null; username: string | null; workspace_id: string; provider: string }
+/** The account's plan (backend billing/plans.py); limits null = unlimited. */
+export type Plan = {
+  plan: 'free' | 'pro' | 'local'
+  status: string // free | trialing | active | past_due | canceled | local
+  period_end: string | null
+  limits: Record<string, number | boolean | string[] | null>
+  usage: Record<string, number>
+  models: string[] | null // the only models this plan may pick; null = all
+}
+export type Me = { email: string | null; username: string | null; workspace_id: string; provider: string; plan: Plan }
 
 /** How the page was opened, read before Supabase consumes the URL: an invite link, or a link that failed. */
 export const arrival = readArrival(typeof location === 'undefined' ? '' : location.hash)
@@ -103,6 +112,11 @@ export const authApi = {
     const res = await fetch(`/api/auth/username-available?name=${encodeURIComponent(name)}`)
     if (!res.ok) throw await errorOf(res)
     return res.json() as Promise<{ available: boolean; reason: string | null }>
+  },
+  me: async (): Promise<Me> => {
+    const res = await authFetch('/api/me')
+    if (!res.ok) throw await errorOf(res)
+    return res.json() as Promise<Me>
   },
   setUsername: async (username: string): Promise<Me> => {
     const res = await authFetch('/api/me/username', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) })

@@ -2,6 +2,7 @@ class AppError(Exception):
     """Error with a stable machine code and a user-facing message. Never include document content."""
 
     status_code = 400
+    extra: dict[str, object] = {}  # more fields for the error body (a quota's limit and reset time)
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)

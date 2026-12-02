@@ -12,6 +12,64 @@
     "AUTH_COOKIE_SECURE": true,
     "APP_URL": "http://localhost:5173"
   },
+  "PLANS": {
+    "PLANS_ENABLED": true,
+    "TRIAL_DAYS": 14,
+    "FREE_MODELS": [
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "qwen/qwen3.8-27b",
+      "openai/gpt-oss-20b"
+    ],
+    "LARGE_MODELS": [
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-4-carbon",
+      "gemini-4-argon",
+      "gemini-3.1-pro-preview",
+      "openai/gpt-oss-120b"
+    ],
+    "PLAN_LIMITS": {
+      "free": {
+        "max_file_mb": 20,
+        "max_pages": 100,
+        "uploads_per_month": 5,
+        "storage_mb": 500,
+        "active_sessions": 5,
+        "questions_per_day": 15,
+        "questions_per_month": null,
+        "large_questions_per_month": 0,
+        "web_searches_per_day": 5,
+        "thinking": [
+          "off",
+          "minimal",
+          "low"
+        ],
+        "media": false,
+        "media_minutes_per_month": 0,
+        "taste_files": 1,
+        "taste_minutes": 10,
+        "vision": false
+      },
+      "pro": {
+        "max_file_mb": 100,
+        "max_pages": 500,
+        "uploads_per_month": 300,
+        "storage_mb": 20480,
+        "active_sessions": null,
+        "questions_per_day": 100,
+        "questions_per_month": 2000,
+        "large_questions_per_month": 150,
+        "web_searches_per_day": 200,
+        "thinking": null,
+        "media": true,
+        "media_minutes_per_month": 600,
+        "taste_files": 0,
+        "taste_minutes": 0,
+        "vision": true
+      }
+    }
+  },
   "STORAGE": {
     "GDRIVE_FOLDER_NAME": "AnyDoc_Ingestion_V1",
     "GDRIVE_AUTH_PORT": 8765

@@ -192,3 +192,30 @@ class Invite(Base):
     __tablename__ = "invites"
     email: Mapped[str] = mapped_column(String(320), primary_key=True)  # lower-case
     created_at: Mapped[datetime] = _now()
+
+
+class Subscription(Base):
+    """An owner's paid plan or trial. No row (or an ended one) means Free. Written only by trusted code: the trial
+    on first sign-in, the admin API and, later, the billing webhook."""
+
+    __tablename__ = "subscriptions"
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    plan: Mapped[str] = mapped_column(String(16))  # "pro"
+    status: Mapped[str] = mapped_column(String(16))  # trialing | active | past_due | canceled
+    current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider: Mapped[str | None] = mapped_column(String(16))  # "razorpay", "admin", None for a trial
+    provider_customer_id: Mapped[str | None] = mapped_column(String(128))
+    provider_subscription_id: Mapped[str | None] = mapped_column(String(128), unique=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Usage(Base):
+    """Metered use per owner and period ("2026-12-02" a day, "2026-12" a month, "life" for ever)."""
+
+    __tablename__ = "usage"
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    metric: Mapped[str] = mapped_column(String(32), primary_key=True)
+    period: Mapped[str] = mapped_column(String(10), primary_key=True)
+    used: Mapped[int] = mapped_column(Integer, default=0)

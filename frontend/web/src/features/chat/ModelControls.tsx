@@ -3,12 +3,14 @@ import { useState } from 'react'
 import { Menu, MenuItem } from '../../components/ui/Menu'
 import { useUi } from '../../stores/ui'
 import type { ModelInfo } from '../../lib/api'
+import type { Plan } from '../../lib/auth'
+import { levelAllowed, modelAllowed } from '../plans/plan'
 import { formatTokens, LEVEL_NOTE, shortName, useModelChoice } from './modelChoice'
 
 const PROVIDER_NAME: Record<string, string> = { gemini: 'Gemini', groq: 'Groq' }
 
 export function ModelControls() {
-  const { data, current, levels, level } = useModelChoice()
+  const { data, current, levels, level, plan } = useModelChoice()
   const { setModel, setThinking } = useUi()
   if (!data || !current) return null
 
@@ -24,27 +26,30 @@ export function ModelControls() {
         {(close) => (
           <>
             <p className="px-2.5 pb-1 pt-1.5 text-[12px] text-muted">Thinking</p>
-            {[...levels, 'off'].map((l) => (
-              <MenuItem key={l} selected={l === level} onSelect={() => { setThinking(l); close() }}>
-                <span className="flex-1">
-                  <span className="block capitalize text-fg">{l === 'off' ? 'Off' : l}</span>
-                  <span className="block text-[12px] text-muted">{l === 'off' ? 'Answer directly' : (LEVEL_NOTE[l] ?? '')}</span>
-                </span>
-                {l === level && <Check size={14} className="text-accent" />}
-              </MenuItem>
-            ))}
+            {[...levels, 'off'].map((l) => {
+              const locked = l !== 'off' && !levelAllowed(plan, l)
+              return (
+                <MenuItem key={l} selected={l === level} disabled={locked} onSelect={() => { setThinking(l); close() }}>
+                  <span className="flex-1">
+                    <span className="block capitalize text-fg">{l === 'off' ? 'Off' : l}</span>
+                    <span className="block text-[12px] text-muted">{l === 'off' ? 'Answer directly' : (LEVEL_NOTE[l] ?? '')}</span>
+                  </span>
+                  {locked ? <ProBadge /> : l === level && <Check size={14} className="text-accent" />}
+                </MenuItem>
+              )
+            })}
           </>
         )}
       </Menu>
       <Menu label="Model" trigger={<><span>{shortName(current)}</span><ChevronDown size={13} /></>}>
-        {(close) => <ModelMenu models={data.models} current={current} onPick={(id) => { setModel(id); close() }} />}
+        {(close) => <ModelMenu models={data.models} current={current} plan={plan} onPick={(id) => { setModel(id); close() }} />}
       </Menu>
     </div>
   )
 }
 
 /** Model list with one tab per provider (shown when more than one has a key). Opens on the current model's tab. */
-function ModelMenu({ models, current, onPick }: { models: ModelInfo[]; current: ModelInfo; onPick: (id: string) => void }) {
+function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; current: ModelInfo; plan: Plan | null; onPick: (id: string) => void }) {
   const providers = [...new Set(models.map((m) => m.provider))]
   const [tab, setTab] = useState(current.provider)
   return (
@@ -69,17 +74,25 @@ function ModelMenu({ models, current, onPick }: { models: ModelInfo[]; current: 
       </div>
       {models
         .filter((m) => m.provider === tab)
-        .map((m) => (
-          <MenuItem key={m.id} selected={m.id === current.id} disabled={!m.available} onSelect={() => onPick(m.id)}>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-fg">{m.name}</span>
-              <span className="block text-[12px] text-muted">
-                {m.available ? `${formatTokens(m.input_token_limit)} context${m.thinking ? ', thinks' : ''}` : 'Unavailable right now'}
+        .map((m) => {
+          const locked = !modelAllowed(plan, m.id)
+          return (
+            <MenuItem key={m.id} selected={m.id === current.id} disabled={!m.available || locked} onSelect={() => onPick(m.id)}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-fg">{m.name}</span>
+                <span className="block text-[12px] text-muted">
+                  {m.available ? `${formatTokens(m.input_token_limit)} context${m.thinking ? ', thinks' : ''}` : 'Unavailable right now'}
+                </span>
               </span>
-            </span>
-            {m.id === current.id && <Check size={14} className="text-accent" />}
-          </MenuItem>
-        ))}
+              {locked ? <ProBadge /> : m.id === current.id && <Check size={14} className="text-accent" />}
+            </MenuItem>
+          )
+        })}
     </>
   )
+}
+
+/** Marks a choice that needs Pro. */
+function ProBadge() {
+  return <span className="shrink-0 rounded-md border border-line px-1.5 py-px text-[11px] text-muted">Pro</span>
 }

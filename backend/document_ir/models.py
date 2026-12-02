@@ -232,6 +232,7 @@ class ExtractLimits(BaseModel):
     # A directory the pipeline owns and removes afterwards: extractors write renditions too large to pass back as
     # bytes there (ExtractResult.rendition_files). None where no such files are expected (table queries).
     out_dir: str | None = None
+    max_minutes: int | None = None  # the plan's allowance for a recording, below the format's own cap; None = none
 
 
 class VisionTask(BaseModel):

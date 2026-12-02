@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.billing import gates
+from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
@@ -128,13 +130,22 @@ async def upload(
     limit_mb = upload_limit_mb(handler)  # videos get their own cap
     if int(request.headers.get("content-length") or 0) > limit_mb * 2**20:
         raise InvalidFile("too_large", f"{handler.label} files can be up to {limit_mb} MB.")
+    plan = await plan_for(db, p.owner_id)
+    size = int(request.headers.get("content-length") or 0)
+    taken = await gates.upload(db, p.owner_id, plan, handler.name, size)
+    if plan.limits.max_file_mb is not None and handler.name not in gates.MEDIA:
+        limit_mb = min(limit_mb, plan.limits.max_file_mb)  # the stream stops here even without a Content-Length
 
     async def all_chunks() -> AsyncIterator[bytes]:
         yield head
         async for chunk in body:
             yield chunk
 
-    stored = await get_storage().put_stream(all_chunks(), limit_mb * 2**20)
+    try:
+        stored = await get_storage().put_stream(all_chunks(), limit_mb * 2**20)
+    except BaseException:
+        await gates.give_back_all(db, p.owner_id, taken)
+        raise
     doc = Document(owner_id=p.owner_id, workspace_id=p.workspace_id, title=filename.rsplit(".", 1)[0][:512])
     db.add(doc)
     await db.flush()
@@ -151,7 +162,7 @@ async def upload(
         status="queued",
         progress=0.0,
         stage_detail="Waiting to start",
-        meta={},
+        meta={"quota": taken} if taken else {},
     )
     db.add(v)
     db.add(_audit(p, "document.upload", doc.id, size=stored.size, format=handler.name))

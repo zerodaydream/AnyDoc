@@ -2,12 +2,17 @@
 the media cookie, username sign-in, reset by username, and the account's own details."""
 
 import time
+from dataclasses import asdict
+from datetime import datetime
+from typing import Any
 
 import jwt
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.billing import gates
+from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import AppError, Unauthorized
@@ -46,11 +51,21 @@ class Recover(BaseModel):
     identifier: str = Field(min_length=1, max_length=320)
 
 
+class PlanOut(BaseModel):
+    plan: str  # free | pro | local
+    status: str  # free | trialing | active | past_due | canceled | local
+    period_end: datetime | None
+    limits: dict[str, Any]  # billing/plans.Limits; None = unlimited
+    usage: dict[str, int]  # this period's counters, by metric
+    models: list[str] | None  # the only models this plan may pick; None = all
+
+
 class Me(BaseModel):
     email: str | None
     username: str | None
     workspace_id: str
     provider: str
+    plan: PlanOut
 
 
 class UsernameIn(BaseModel):
@@ -151,4 +166,17 @@ async def _me(db: AsyncSession, p: Principal) -> Me:
         username=user.username if user else None,
         workspace_id=str(p.workspace_id),
         provider=provider,
+        plan=await _plan(db, p),
+    )
+
+
+async def _plan(db: AsyncSession, p: Principal) -> PlanOut:
+    state = await plan_for(db, p.owner_id)
+    return PlanOut(
+        plan=state.plan,
+        status=state.status,
+        period_end=state.period_end,
+        limits=asdict(state.limits),
+        usage=await gates.snapshot(db, p.owner_id),
+        models=get_settings().free_models or None if state.limits.free_models_only else None,
     )

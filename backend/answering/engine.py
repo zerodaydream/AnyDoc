@@ -16,7 +16,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -198,8 +198,10 @@ async def answer_stream(
     question: str,
     model: str | None = None,
     thinking: str | None = None,
+    web_allowed: Callable[[], Awaitable[bool]] | None = None,
 ) -> AsyncIterator[Event]:
-    """`model` / `thinking` must already be validated against the configured allow-lists."""
+    """`model` / `thinking` must already be validated against the configured allow-lists. `web_allowed` (the plan's
+    web-search allowance) is asked only when an answer would search the web."""
     s = get_settings()
     llm = get_llm()
     started = time.perf_counter()
@@ -397,7 +399,12 @@ async def answer_stream(
             # A question the table planner turned into queries is about this file's own rows: the web can't know
             # them, so a failed or empty computation never falls back to a web search.
             about_rows = bool((usage.get("computed") or {}).get("queries"))
-            if s.web_search_enabled and not about_rows and (status == "insufficient_evidence" or session.s.web_query):
+            wants_web = s.web_search_enabled and not about_rows
+            wants_web = wants_web and (status == "insufficient_evidence" or bool(session.s.web_query))
+            if wants_web and web_allowed is not None and not await web_allowed():
+                usage["web_limited"] = True  # the plan's daily web searches are used up: answer from the file only
+                wants_web = False
+            if wants_web:
                 query = session.s.web_query or " ".join(intent.search_question.split())[:_MAX_WEB_QUERY]
                 yield _ev("web_searching", query=query)
                 web = await web_lookup(

@@ -91,6 +91,14 @@ class Settings(BaseSettings):
     google_refresh_token: str = ""
     gdrive_folder_name: str = "AnyDoc_Ingestion_V1"  # only used when the app folder is first created
     gdrive_auth_port: int = 8765  # consent redirect http://127.0.0.1:<port>, registered on the Web OAuth client
+    # Plans (docs/SUBSCRIPTION.md). Off = everyone unlimited (local dev, tests). PLAN_LIMITS overrides the defaults
+    # in billing/plans.py per plan; FREE_MODELS are the only models Free may use; LARGE_MODELS count against Pro's
+    # large-model allowance.
+    plans_enabled: bool = False
+    trial_days: int = 14  # Pro trial on first sign-in, no card; 0 = none
+    plan_limits: dict[str, dict[str, Any]] = {}
+    free_models: list[str] = []
+    large_models: list[str] = []
     admin_token: str = ""  # enables /api/admin/* (sent as X-Admin-Token); empty = admin endpoints don't exist
 
     max_upload_mb: int = 100

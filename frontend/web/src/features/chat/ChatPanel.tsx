@@ -114,6 +114,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     await Promise.all([
       qc.invalidateQueries({ queryKey: ['messages', session.id] }),
       qc.invalidateQueries({ queryKey: ['sessions'] }), // title + recency
+      qc.invalidateQueries({ queryKey: ['me'] }), // plan usage meter
     ])
     // Hand over to history once the server has the answer; otherwise keep the local one (error, or a stop that
     // happened before the server started answering).

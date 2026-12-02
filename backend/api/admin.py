@@ -3,9 +3,11 @@
 DELETE /api/admin/documents/{id}: removes a document for good (core/purge.py), whatever conversations it has.
 Scoped to the caller's owner and workspace. A document still being ingested must be cancelled first.
 GET/POST/DELETE /api/admin/invites: the emails allowed in while sign-up is closed (AUTH_SIGNUP_OPEN false).
+POST /api/admin/plans: give an account Pro for some days (beta testers, support), or end it, until billing exists.
 """
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
@@ -15,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import NotFound
-from backend.core.models import Document, Invite
+from backend.core.models import Document, Invite, Subscription, User
 from backend.core.purge import ensure_not_busy, purge_document
 from backend.security import supabase
 from backend.security.admin import require_admin
@@ -72,3 +74,26 @@ async def remove_invite(email: str, db: AsyncSession = Depends(session_dep)) -> 
         await db.delete(invite)
         await db.commit()
     return Response(status_code=204)
+
+
+class PlanIn(BaseModel):
+    email: str = Field(max_length=320)
+    plan: str = Field(pattern=r"^(pro|free)$")
+    days: int = Field(default=365, ge=1, le=3660)
+
+
+@router.post("/plans")
+async def set_plan(body: PlanIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+    """Pro for `days` from now, or Free (ends the current plan). Replaces whatever the account had."""
+    user = await db.scalar(select(User).where(User.email == body.email.strip().lower()))
+    if user is None:
+        raise NotFound("Account")
+    sub = await db.get(Subscription, user.id)
+    end = datetime.now(UTC) + timedelta(days=body.days) if body.plan == "pro" else datetime.now(UTC)
+    if sub is None:
+        sub = Subscription(owner_id=user.id, plan="pro", status="active", current_period_end=end, provider="admin")
+        db.add(sub)
+    sub.plan, sub.current_period_end, sub.provider = "pro", end, "admin"
+    sub.status = "active" if body.plan == "pro" else "canceled"
+    await db.commit()
+    return {"email": user.email, "plan": body.plan, "period_end": end.isoformat()}

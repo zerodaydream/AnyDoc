@@ -52,6 +52,7 @@ export function useUploadFlow(): Upload {
     mutationFn: api.upload,
     onSuccess: async (doc) => {
       void qc.invalidateQueries({ queryKey: ['documents'] })
+      void qc.invalidateQueries({ queryKey: ['me'] })
       start.mutate(doc.id)
     },
   })

@@ -67,7 +67,8 @@ async def with_request_id(request: Request, call_next: Callable[[Request], Await
 
 @app.exception_handler(AppError)
 async def app_error(_: Request, exc: AppError) -> JSONResponse:
-    return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status_code)
+    body = {"code": exc.code, "message": exc.message, **exc.extra}
+    return JSONResponse({"error": body}, status_code=exc.status_code)
 
 
 @app.get("/api/health")

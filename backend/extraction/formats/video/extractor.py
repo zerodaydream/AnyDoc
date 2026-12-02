@@ -63,6 +63,8 @@ def extract_video(path: Path, limits: ExtractLimits) -> ExtractResult:
         raise RuntimeError("video extraction needs ExtractLimits.out_dir for its playback copy")
     s = get_settings()
     max_ms = s.max_video_minutes * 60_000
+    if limits.max_minutes is not None:
+        max_ms = min(max_ms, limits.max_minutes * 60_000)
     info = media.ffprobe(path)
     video = media.first_stream(info, "video")
     if video is None or (video.get("disposition") or {}).get("attached_pic"):  # an MP4 of sound with cover art

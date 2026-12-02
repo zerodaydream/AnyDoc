@@ -13,8 +13,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.answering.engine import answer_stream
+from backend.billing import gates
+from backend.billing.plans import plan_for
 from backend.core.config import clamp_level, get_settings
-from backend.core.db import session_dep
+from backend.core.db import get_sessionmaker, session_dep
 from backend.core.errors import NotFound
 from backend.core.models import AuditLog, ChatSession, Document, DocumentVersion, Message
 from backend.core.purge import ensure_not_busy, purge_document
@@ -139,6 +141,7 @@ async def create_session(
     )
     if owned is None:
         raise NotFound()
+    await gates.new_session(db, p.owner_id, await plan_for(db, p.owner_id))
     chat = ChatSession(owner_id=p.owner_id, workspace_id=p.workspace_id, document_id=body.document_id)
     db.add(chat)
     await db.flush()
@@ -224,17 +227,40 @@ async def history(
     ]
 
 
+_REFUNDED = {"not_found", "not_ready", "answer_failed", "llm_busy", "unsupported_option"}  # our failure, not a use
+
+
 @router.post("/{session_id}/messages")
-async def ask(session_id: uuid.UUID, body: AskIn, p: Principal = Depends(get_principal)) -> StreamingResponse:
+async def ask(
+    session_id: uuid.UUID,
+    body: AskIn,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> StreamingResponse:
+    plan = await plan_for(db, p.owner_id)
+    # Plan checks run before streaming, so a refusal is a plain 403/429 the composer can show.
+    model, chosen = gates.pick(plan, body.model, body.thinking)
+    taken = await gates.question(db, p.owner_id, plan, model)
+
+    # The stream outlives this request's DB session, so later counting opens its own.
+    async def web_allowed() -> bool:
+        async with get_sessionmaker()() as own:
+            return await gates.web_search(own, p.owner_id, plan)
+
     async def sse() -> AsyncIterator[str]:
         s = get_settings()
-        model = body.model or s.default_model
-        levels, default = s.thinking_for(model)
+        levels, _ = s.thinking_for(model)
         # Clamp to what this model accepts so the API never sees an unsupported level. A model may default to off.
-        chosen = (body.thinking or default).lower()
-        thinking = None if chosen == "off" or not levels else clamp_level(chosen, levels)
-        async for e in answer_stream(p, session_id, body.question.strip(), body.model, thinking):
-            yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
+        thinking = None if chosen == "off" or not levels else clamp_level(chosen or "off", levels)
+        failed = False
+        try:
+            async for e in answer_stream(p, session_id, body.question.strip(), model, thinking, web_allowed):
+                failed = failed or (e["event"] == "error" and e["data"].get("code") in _REFUNDED)
+                yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
+        finally:
+            if failed:
+                async with get_sessionmaker()() as own:
+                    await gates.give_back_all(own, p.owner_id, taken)
 
     return StreamingResponse(
         sse(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
