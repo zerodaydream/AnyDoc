@@ -1,25 +1,22 @@
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatSeconds } from './modelChoice'
-import { useRevealed } from './smoothReveal'
 
 const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** Claude Code-style thinking: a clay glyph that turns while the model reasons, then "Thought for 4.2s". */
 export function ThinkingBlock({
-  text: received,
+  text,
   live,
   startedAt,
   ms,
 }: {
-  text: string
-  live: boolean // still reasoning (no answer text yet)
+  text: string // the reasoning revealed so far (AssistantMessage paces it, so the answer can wait for it)
+  live: boolean // still reasoning, or its reasoning is still being shown
   startedAt?: number | null
   ms?: number | null
 }) {
-  // Thought summaries arrive a paragraph at a time: reveal them at the same steady pace as the answer.
-  const text = received.slice(0, useRevealed(`thinking:${useId()}`, received.length, live, live))
   const [open, setOpen] = useState(false)
   const [tick, setTick] = useState(0)
   const [now, setNow] = useState(() => Date.now())

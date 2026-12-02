@@ -7,7 +7,9 @@ import type { Me, Plan } from '../../lib/auth'
 import { useAccount } from '../../stores/account'
 import { useUi } from '../../stores/ui'
 import { ModelControls } from '../chat/ModelControls'
-import { planLabel, questionsLine } from './plan'
+import { PlansDialog } from './PlansDialog'
+import { UsageMeter } from './UsageMeter'
+import { planLabel, planPoints, questionsLine, usePlansDialog, type PlansOut } from './plan'
 
 const free: Plan = {
   plan: 'free',
@@ -54,7 +56,10 @@ describe('plan labels', () => {
 
 describe('the picker on Free', () => {
   beforeEach(() => useUi.setState({ model: null, thinking: null }))
-  afterEach(() => useAccount.setState({ me: null }))
+  afterEach(() => {
+    useAccount.setState({ me: null })
+    usePlansDialog.setState({ open: false })
+  })
 
   it('starts on an allowed model and level, and marks the rest Pro', async () => {
     renderPicker(free)
@@ -63,13 +68,73 @@ describe('the picker on Free', () => {
     expect(screen.getByRole('button', { name: 'Thinking' })).toHaveTextContent('low') // "high" lowered
     await userEvent.click(modelBtn)
     const big = within(screen.getByRole('menu')).getByRole('menuitemradio', { name: /big/ })
-    expect(big).toBeDisabled()
     expect(within(big).getByText('Pro')).toBeInTheDocument()
+    await userEvent.click(big) // a locked model opens the plans page instead of switching
+    expect(usePlansDialog.getState().open).toBe(true)
+    expect(useUi.getState().model).toBeNull()
   })
 
   it('opens everything on Pro', async () => {
     renderPicker({ ...free, plan: 'pro', status: 'active', limits: {}, models: null })
     expect(await screen.findByRole('button', { name: 'Model' })).toHaveTextContent('big')
     expect(screen.getByRole('button', { name: 'Thinking' })).toHaveTextContent('high')
+  })
+})
+
+const plansBody: PlansOut = {
+  enabled: true,
+  pro_price_usd: 70,
+  trial_days: 14,
+  free: { questions_per_day: 15, questions_per_month: null, media: false, taste_files: 1, taste_minutes: 10, free_models_only: true, thinking: ['off', 'low'], uploads_per_month: 5, max_file_mb: 20, max_pages: 100, storage_mb: 500, active_sessions: 5, web_searches_per_day: 5, vision: false },
+  pro: { questions_per_day: 100, questions_per_month: 2000, media: true, media_minutes_per_month: 600, free_models_only: false, large_questions_per_month: 150, thinking: null, uploads_per_month: 300, max_file_mb: 100, max_pages: 500, storage_mb: 20480, active_sessions: null, web_searches_per_day: 200, vision: true },
+}
+
+describe('the plans page', () => {
+  afterEach(() => {
+    useAccount.setState({ me: null })
+    usePlansDialog.setState({ open: false })
+  })
+
+  it('shows Free and Pro with the daily question quota first and the yearly price', async () => {
+    useAccount.setState({ me: me(free) })
+    usePlansDialog.setState({ open: true })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.includes('/api/plans') ? plansBody : me(free)), { headers: { 'Content-Type': 'application/json' } })))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PlansDialog />
+      </QueryClientProvider>,
+    )
+    const pro = await screen.findByRole('region', { name: 'Pro plan' })
+    expect(within(screen.getByTestId('pro-quota')).getByText('100')).toBeInTheDocument()
+    expect(within(screen.getByTestId('pro-quota')).getByText('Up to 2,000 a month')).toBeInTheDocument()
+    expect(within(screen.getByTestId('free-quota')).getByText('15')).toBeInTheDocument()
+    expect(within(pro).getByText('$70')).toBeInTheDocument()
+    expect(within(pro).getByText('About $5.83 a month, billed yearly')).toBeInTheDocument()
+    expect(within(pro).getByRole('button', { name: 'Upgrade to Pro' })).toBeDisabled() // billing isn't live yet
+    const freeCard = screen.getByRole('region', { name: 'Free plan' })
+    expect(within(freeCard).getByText('$0')).toBeInTheDocument()
+    expect(within(freeCard).getAllByText('Free')).toHaveLength(1) // the name only, never repeated as the price
+    expect(within(freeCard).getByText('Your plan')).toBeInTheDocument()
+  })
+
+  it('lists the most valuable points with their numbers', () => {
+    const pro = planPoints(plansBody.pro)
+    expect(pro[0]).toEqual({ strong: '10 h', text: 'of audio and video a month' })
+    expect(pro.map((p) => p.text)).toContain('Unlimited conversations')
+    expect(planPoints(plansBody.free)[0].text).toBe('Try audio or video once, up to 10 minutes')
+  })
+})
+
+describe('the usage meter', () => {
+  it('shows today against the daily quota and opens the plans page', async () => {
+    const pro: Plan = { ...free, plan: 'pro', status: 'active', limits: { questions_per_day: 100 }, usage: { questions_day: 100 } }
+    render(<UsageMeter plan={pro} />)
+    const meter = screen.getByTestId('plan')
+    expect(meter).toHaveTextContent('Pro')
+    expect(meter).toHaveTextContent('100/100 today')
+    expect(within(meter).getByText('100/100 today')).toHaveClass('text-danger') // at the limit
+    await userEvent.click(meter)
+    expect(usePlansDialog.getState().open).toBe(true)
+    usePlansDialog.setState({ open: false })
   })
 })

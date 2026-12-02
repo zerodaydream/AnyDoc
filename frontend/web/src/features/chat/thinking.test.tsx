@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { applyEvent, startAnswer } from './answerReducer'
@@ -63,4 +63,26 @@ describe('clampLevel (mirrors the backend)', () => {
     ['medium', ['low', 'high'], 'low'],
     ['high', ['low', 'medium', 'high', 'xhigh'], 'high'],
   ])('%s within %j -> %s', (lvl, sup, want) => expect(clampLevel(lvl, sup)).toBe(want))
+})
+
+describe('reasoning before the answer', () => {
+  it('holds an answer that arrived with its reasoning until the reasoning is on screen', { timeout: 20_000 }, async () => {
+    const { AssistantMessage } = await import('./AssistantMessage')
+    // Groq sends the whole reasoning and the answer within a few hundred ms of each other.
+    render(
+      <AssistantMessage
+        id="m-hold"
+        live
+        status="streaming"
+        reasoning={'Checking block b1.\nRevenue is stated there.'}
+        thinkingStartedAt={Date.now()}
+        thinkingMs={200}
+        segments={[{ text: 'Revenue was $4.2M.', citations: [] }]}
+      />,
+    )
+    const answer = () => screen.getByRole('article').textContent ?? ''
+    expect(screen.getByText('Thinking')).toBeInTheDocument() // still shown as thinking, not "Thought"
+    expect(answer()).not.toContain('Revenue was') // the answer waits
+    await waitFor(() => expect(answer()).toContain('Revenue was'), { timeout: 9000 })
+  })
 })

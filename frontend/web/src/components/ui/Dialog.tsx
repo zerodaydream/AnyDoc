@@ -9,12 +9,14 @@ export function Dialog({
   children,
   footer,
   layer = 0,
+  wide = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
   layer?: number // a dialog opened from another dialog sits above it
+  wide?: boolean // room for side-by-side content (the plans page)
 }) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
@@ -48,7 +50,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={id}
         tabIndex={-1}
-        className="ad-dialog relative flex max-h-[min(640px,88vh)] w-full max-w-[480px] flex-col rounded-2xl border border-line bg-bg shadow-2xl outline-none"
+        className={`ad-dialog relative flex w-full ${wide ? 'max-h-[94vh] max-w-[760px]' : 'max-h-[min(640px,88vh)] max-w-[480px]'} flex-col rounded-2xl border border-line bg-bg shadow-2xl outline-none`}
       >
         <header className="flex items-start justify-between gap-4 px-5 pb-2 pt-4">
           <h2 id={id} className="font-serif text-[20px] leading-7 text-fg">

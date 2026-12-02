@@ -4,7 +4,7 @@ import { Menu, MenuItem } from '../../components/ui/Menu'
 import { useUi } from '../../stores/ui'
 import type { ModelInfo } from '../../lib/api'
 import type { Plan } from '../../lib/auth'
-import { levelAllowed, modelAllowed } from '../plans/plan'
+import { levelAllowed, modelAllowed, usePlansDialog } from '../plans/plan'
 import { formatTokens, LEVEL_NOTE, shortName, useModelChoice } from './modelChoice'
 
 const PROVIDER_NAME: Record<string, string> = { gemini: 'Gemini', groq: 'Groq' }
@@ -12,6 +12,7 @@ const PROVIDER_NAME: Record<string, string> = { gemini: 'Gemini', groq: 'Groq' }
 export function ModelControls() {
   const { data, current, levels, level, plan } = useModelChoice()
   const { setModel, setThinking } = useUi()
+  const showPlans = usePlansDialog((s) => s.show)
   if (!data || !current) return null
 
   return (
@@ -29,7 +30,7 @@ export function ModelControls() {
             {[...levels, 'off'].map((l) => {
               const locked = l !== 'off' && !levelAllowed(plan, l)
               return (
-                <MenuItem key={l} selected={l === level} disabled={locked} onSelect={() => { setThinking(l); close() }}>
+                <MenuItem key={l} selected={l === level} onSelect={() => { close(); if (locked) showPlans(); else setThinking(l) }}>
                   <span className="flex-1">
                     <span className="block capitalize text-fg">{l === 'off' ? 'Off' : l}</span>
                     <span className="block text-[12px] text-muted">{l === 'off' ? 'Answer directly' : (LEVEL_NOTE[l] ?? '')}</span>
@@ -42,7 +43,7 @@ export function ModelControls() {
         )}
       </Menu>
       <Menu label="Model" trigger={<><span>{shortName(current)}</span><ChevronDown size={13} /></>}>
-        {(close) => <ModelMenu models={data.models} current={current} plan={plan} onPick={(id) => { setModel(id); close() }} />}
+        {(close) => <ModelMenu models={data.models} current={current} plan={plan} onPick={(id) => { close(); if (modelAllowed(plan, id)) setModel(id); else showPlans() }} />}
       </Menu>
     </div>
   )
@@ -77,7 +78,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
         .map((m) => {
           const locked = !modelAllowed(plan, m.id)
           return (
-            <MenuItem key={m.id} selected={m.id === current.id} disabled={!m.available || locked} onSelect={() => onPick(m.id)}>
+            <MenuItem key={m.id} selected={m.id === current.id} disabled={!m.available} onSelect={() => onPick(m.id)}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-fg">{m.name}</span>
                 <span className="block text-[12px] text-muted">
@@ -92,7 +93,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
   )
 }
 
-/** Marks a choice that needs Pro. */
+/** Marks a choice that needs Pro; picking it opens the plans page. */
 function ProBadge() {
   return <span className="shrink-0 rounded-md border border-line px-1.5 py-px text-[11px] text-muted">Pro</span>
 }

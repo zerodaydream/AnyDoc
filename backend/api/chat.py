@@ -254,7 +254,9 @@ async def ask(
         thinking = None if chosen == "off" or not levels else clamp_level(chosen or "off", levels)
         failed = False
         try:
-            async for e in answer_stream(p, session_id, body.question.strip(), model, thinking, web_allowed):
+            # None keeps the provider's own default; a model is named only when asked for or swapped by the plan.
+            named = None if body.model is None and model == s.default_model else model
+            async for e in answer_stream(p, session_id, body.question.strip(), named, thinking, web_allowed):
                 failed = failed or (e["event"] == "error" and e["data"].get("code") in _REFUNDED)
                 yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
         finally:

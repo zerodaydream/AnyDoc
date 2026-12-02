@@ -11,7 +11,8 @@ import { Wordmark } from '../../components/Logo'
 import { DeleteNotice } from '../legal/DeleteNotice'
 import { deleteNoticeSeen, markDeleteNoticeSeen } from '../legal/notice'
 import { TermsDialog } from '../legal/TermsDialog'
-import { planLabel, questionsLine, usePlan } from '../plans/plan'
+import { usePlan } from '../plans/plan'
+import { UsageMeter } from '../plans/UsageMeter'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
@@ -127,7 +128,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
   const remove = useMutation({
     mutationFn: () => api.deleteSession(s.id),
     onSuccess: (r) => {
-      if (active) openSession(null)
+      if (active) openSession(null, { force: true }) // it's gone: nothing to stay on
       void qc.invalidateQueries({ queryKey: ['sessions'] })
       if (r.document_deleted) void qc.invalidateQueries({ queryKey: ['documents'] })
     },
@@ -259,7 +260,6 @@ function Account() {
   const plan = usePlan()
   if (!me || !signOut) return null
   const name = me.username ?? me.email ?? 'Account'
-  const used = plan && questionsLine(plan)
   return (
     <div className="flex items-center gap-2 border-t border-line px-3 py-2">
       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[12px] font-medium text-fg" aria-hidden>
@@ -268,12 +268,7 @@ function Account() {
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] text-fg">{name}</div>
         {me.username && me.email && <div className="truncate text-[12px] text-muted">{me.email}</div>}
-        {plan && (
-          <div className="truncate text-[12px] text-muted" data-testid="plan">
-            {planLabel(plan)}
-            {used && ` · ${used}`}
-          </div>
-        )}
+        {plan && <UsageMeter plan={plan} />}
       </div>
       <Tooltip content="Sign out">
         <button

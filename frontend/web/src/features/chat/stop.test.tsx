@@ -67,7 +67,7 @@ describe('stopping an answer', () => {
         <ChatPanel session={session} doc={doc} />
       </QueryClientProvider>,
     )
-    const box = await screen.findByRole('textbox', { name: 'Ask about this document' })
+    const box = await screen.findByRole('textbox', { name: /^Ask about your / })
     await user.type(box, 'What is the grid?{Enter}')
     await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent('Unverified half'))
 

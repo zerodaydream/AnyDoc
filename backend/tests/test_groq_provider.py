@@ -60,25 +60,45 @@ async def test_answer_is_one_json_mode_call_with_the_schema_in_the_prompt() -> N
     assert deltas == [("text", '{"status":"insufficient_evidence","segments":[]}')]
     body = sent[0]
     assert body["response_format"] == {"type": "json_object"} and body["temperature"] == 0.0
-    assert body["model"] == "qwen/qwen3.8-27b" and "stream" not in body
+    assert body["model"] == "qwen/qwen3.8-27b" and not body.get("stream")
     assert "reasoning_effort" not in body  # thinking off: nothing sent, so direct models answer directly
     system = body["messages"][0]["content"]
     assert system.startswith("SYS") and '"web_query"' in system  # full schema, every property
     assert usage["model"] == "qwen/qwen3.8-27b" and (usage["input_tokens"], usage["output_tokens"]) == (120, 30)
 
 
-async def test_thinking_sends_the_level_and_shows_the_reasoning_first() -> None:
+def _stream(*deltas: dict[str, Any]) -> httpx.Response:
+    """A streamed completion: one chunk per delta, usage on the last (as Groq sends it, in x_groq)."""
+    frames = []
+    for i, d in enumerate(deltas):
+        chunk: dict[str, Any] = {
+            "id": "c1",
+            "object": "chat.completion.chunk",
+            "created": 0,
+            "model": "openai/gpt-oss-20b",
+            "choices": [{"index": 0, "delta": d, "finish_reason": None}],
+        }
+        if i == len(deltas) - 1:
+            usage = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150}
+            chunk["x_groq"] = {"id": "x", "usage": {**usage, "completion_tokens_details": {"reasoning_tokens": 17}}}
+        frames.append(f"data: {json.dumps(chunk)}\n\n")
+    frames.append("data: [DONE]\n\n")
+    return httpx.Response(200, content="".join(frames).encode(), headers={"content-type": "text/event-stream"})
+
+
+async def test_thinking_streams_the_reasoning_before_the_answer() -> None:
     sent: list[dict[str, Any]] = []
+    answer = '{"status":"insufficient_evidence","segments":[]}'
 
     async def handler(req: httpx.Request) -> httpx.Response:
         sent.append(json.loads(req.content))
-        return _completion('{"status":"insufficient_evidence","segments":[]}', reasoning="91 = 7 x 13.")
+        return _stream({"role": "assistant", "reasoning": "91 = "}, {"reasoning": "7 x 13."}, {"content": answer})
 
     usage: dict[str, Any] = {}
     deltas = [d async for d in _provider(handler).stream_json("S", "Q", AnswerOut, usage, thinking="low")]
-    assert sent[0]["reasoning_effort"] == "low"
-    assert deltas == [("thought", "91 = 7 x 13."), ("text", '{"status":"insufficient_evidence","segments":[]}')]
-    assert usage["thinking_tokens"] == 17
+    assert sent[0]["reasoning_effort"] == "low" and sent[0]["stream"] is True
+    assert deltas == [("thought", "91 = "), ("thought", "7 x 13."), ("text", answer)]  # reasoning shown as it comes
+    assert usage["thinking_tokens"] == 17 and usage["input_tokens"] == 120
 
 
 async def test_reasoning_stays_hidden_when_thinking_is_off() -> None:
@@ -171,9 +191,11 @@ async def test_cited_answer_end_to_end(client: Any, monkeypatch: pytest.MonkeyPa
     from backend.tests.test_api import _ready_doc, _sse
 
     async def handler(req: httpx.Request) -> httpx.Response:
-        prompt = json.loads(req.content)["messages"][1]["content"]
-        raw = "".join([t async for _, t in FakeProvider().stream_json("", prompt, AnswerOut, {})])
-        return _completion(raw)
+        body = json.loads(req.content)
+        raw = "".join(
+            [t async for _, t in FakeProvider().stream_json("", body["messages"][1]["content"], AnswerOut, {})]
+        )
+        return _stream({"reasoning": "Looking."}, {"content": raw}) if body.get("stream") else _completion(raw)
 
     doc = await _ready_doc(client)
     monkeypatch.setattr(engine, "get_llm", lambda: _provider(handler))

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useAnswering } from './answering'
 import type { Citation } from '../lib/api'
 
 export type ActiveCitation = { key: string; n: number; citation: Citation; seq: number }
@@ -35,7 +36,8 @@ type UiState = {
   setModel: (m: string) => void
   setThinking: (t: string) => void
   toggleTheme: () => void
-  openSession: (id: string | null) => void
+  /** Open a conversation (null = home). While an answer streams, asks first unless `force` (a deleted one). */
+  openSession: (id: string | null, opts?: { force?: boolean }) => void
   openHelp: (open: boolean) => void
   toggleSidebar: (open?: boolean) => void
   activate: (key: string, n: number, citation: Citation) => void
@@ -67,8 +69,10 @@ export const useUi = create<UiState>((set, get) => ({
     write('anydoc.theme', theme)
     set({ theme })
   },
-  openSession: (sessionId) => {
-    if (sessionId !== get().sessionId || get().help) history.pushState(null, '', sessionId ? `#/c/${sessionId}` : '#/')
+  openSession: (sessionId, opts) => {
+    const leaving = sessionId !== get().sessionId
+    if (leaving && !opts?.force && useAnswering.getState().guard(() => get().openSession(sessionId, { force: true }))) return
+    if (leaving || get().help) history.pushState(null, '', sessionId ? `#/c/${sessionId}` : '#/')
     set({ sessionId, help: false, active: null, mobileTab: 'chat' })
   },
   openHelp: (help) => {

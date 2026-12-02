@@ -1,5 +1,5 @@
 import { CircleAlert, ChevronDown, Lightbulb, Square } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
 import { SourceQuote } from '../citations/Citations'
@@ -38,13 +38,27 @@ function abstainText(webSearching: string | null | undefined, web: WebResult | n
   return `${missed}. Asking it in other words may help.`
 }
 const SHOWN = 3
+const HOLD_MS = 1500 // longest the answer waits for its reasoning to be shown
 
 export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false }: Props) {
   const [expanded, setExpanded] = useState(false)
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
   const total = segments.reduce((n, s) => n + s.text.length, 0)
-  const revealed = useRevealed(id, total, live, live && received) // a live answer reveals from its start, even if it arrived whole
+  // Reasoning first, then the answer: a fast model (Groq) can send both within a few hundred ms, so the answer waits
+  // until the reasoning is on screen, but never longer than HOLD_MS after it arrived (long summaries never stall it).
+  const reasoningLen = reasoning?.length ?? 0
+  const thoughtShown = useRevealed(`thinking:${id}`, reasoningLen, live, live && received && thinkingMs == null)
+  const answered = segments.some((s) => s.text)
+  const catchingUp = live && reasoningLen > 0 && thoughtShown < reasoningLen
+  const [heldLongEnough, setHeldLongEnough] = useState(false)
+  useEffect(() => {
+    if (!answered || !catchingUp || heldLongEnough) return
+    const t = setTimeout(() => setHeldLongEnough(true), HOLD_MS)
+    return () => clearTimeout(t)
+  }, [answered, catchingUp, heldLongEnough])
+  const holding = catchingUp && !heldLongEnough
+  const revealed = useRevealed(id, holding ? 0 : total, live, live && received) // a live answer reveals from its start, even if it arrived whole
   const streaming = received || revealed < total
   const animating = live || revealed < total // saved answers render still
   const segs = numbered(revealSegments(segments, revealed)).map((s) => (s.complete ? s : { ...s, numbered: [] }))
@@ -56,7 +70,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   // The server only searches the web after the document answer is final, so an empty answer then is an abstention.
   const abstained = status === 'insufficient_evidence' || (webStarted && !hasText)
   const waiting = streaming && !segments.some((s) => s.text) && !webStarted // nothing received yet (not: nothing shown yet)
-  const thinkingLive = streaming && !!reasoning && thinkingMs == null
+  const thinkingLive = streaming && !!reasoning && (thinkingMs == null || holding)
   const answering = segments.some((s) => s.text) && !webSearching // text received, even if not on screen yet
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
 
@@ -65,7 +79,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
       {/* Claude-style: the AnyDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
       <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px] text-fg" aria-busy={streaming}>
-        {reasoning && <ThinkingBlock text={reasoning} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}
+        {reasoning && <ThinkingBlock text={reasoning.slice(0, thoughtShown)} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}
         {waiting && !reasoning && <WaitingLine />}
 
         {abstained && !hasText ? (

@@ -9,6 +9,8 @@ import { applyEvent, numbered, startAnswer, stopAnswer, type LiveAnswer } from '
 import { AssistantMessage } from './AssistantMessage'
 import { ModelControls } from './ModelControls'
 import { useModelChoice } from './modelChoice'
+import { askPlaceholder } from './askLabel'
+import { useAnswering } from '../../stores/answering'
 import { starterQuestions } from './starters'
 
 const TOP_GAP = 24 // the question's distance from the top of the panel when it opens there (= the list's top padding)
@@ -95,6 +97,18 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     return () => ro.disconnect()
   }, [measureRoom])
   useEffect(() => () => abort.current?.abort(), [session.id])
+  // While an answer streams, leaving this conversation asks first (StopAnswerDialog), and so does closing the tab.
+  const setStop = useAnswering((s) => s.setStop)
+  useEffect(() => {
+    if (!busy) return
+    setStop(() => abort.current?.abort())
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      setStop(null)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [busy, setStop])
 
   async function ask(question: string) {
     const q = question.trim()
@@ -268,8 +282,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             rows={1}
             maxLength={choice.maxChars}
             disabled={!ready}
-            placeholder={ready ? 'Ask about this document' : 'Available once the document is ready'}
-            aria-label="Ask about this document"
+            placeholder={askPlaceholder(doc.format, ready)}
+            aria-label={askPlaceholder(doc.format, true)}
             className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[15px] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
           />
           <div className="mt-2 flex items-center justify-between gap-2">

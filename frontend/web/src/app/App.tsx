@@ -107,7 +107,7 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
   })
 
   useEffect(() => {
-    if (sessions.isSuccess && !session) openSession(null) // deleted or foreign link
+    if (sessions.isSuccess && !session) openSession(null, { force: true }) // deleted or foreign link
   }, [sessions.isSuccess, session, openSession])
 
   if (!session || !doc.data) return null

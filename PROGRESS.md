@@ -45,6 +45,24 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Groq reasoning shown before the answer (2026-12-02, owner report)
+
+**Problem.** With gpt-oss on Groq, the reasoning appeared together with the answer.
+
+**Cause.** The provider made one non-streaming call, so the reasoning and the answer arrived in the same instant.
+
+**What was checked live (2026-12-02).** When streamed, Groq sends the reasoning first as 120–220 small deltas, then the JSON answer in one chunk. This holds for gpt-oss-20b and 120b, in JSON mode and in plain mode.
+
+**Fix.**
+- **Provider:** with thinking on, `GroqProvider` now streams. Reasoning deltas are yielded as they arrive, then the answer. Usage is read from `x_groq` on the last chunk.
+- **Unchanged:** with thinking off, it is still one call and the reasoning stays hidden.
+- **UI:** `AssistantMessage` now paces the reasoning itself. A live answer waits until its reasoning is on screen, at most 1.5 s after arriving, so long Gemini summaries never stall it. "Thinking" stays live while it waits.
+
+**Verified.**
+- AnyDoc's provider, live: 119 / 155 thought deltas, then the answer, in the right order.
+- Groq provider and API tests pass.
+- Frontend: 281 passed.
+
 ## M-Prod part 3 — Plans and quotas: Free / Pro (2026-12-02, docs/SUBSCRIPTION.md, uncommitted)
 
 Owner decisions:
@@ -75,13 +93,23 @@ Built:
   - Usage refreshes after each answer and upload.
 
 Tests:
-- `backend/tests/test_plans.py` (13 tests) is written but **not yet run**: local Postgres/Docker stopped responding during this part.
+- Backend: 651 passed, 1 skipped (`test_plans.py` adds 13). Migration 0010 tested down and up.
 - Frontend: 277 passed.
 - ruff, mypy --strict, tsc and eslint are clean.
 
+**Plans page (added later the same day):**
+- `GET /api/plans` is public. It returns both plans' limits, `PRO_PRICE_USD` (70) and the trial length.
+- The Plans dialog shows Free and Pro side by side:
+  - the daily question quota leads each card as a large serif number (15 / **100** in clay), with "Up to 2,000 a month" under Pro;
+  - the most valuable points follow, with their numbers in medium weight;
+  - "Upgrade to Pro" is disabled with "Checkout opens soon" until billing is built.
+- The account row shows a usage meter: plan name, "37/100 today" and a hairline bar, which turns red at the limit. Clicking it opens Plans.
+- A locked model or thinking level now opens Plans instead of being disabled.
+- Screenshots checked in dark and light.
+- Frontend: 280 passed.
+
 Not built yet:
 - Razorpay checkout and webhook.
-- Upgrade sheet and pricing page.
 - Monthly OCR-page cap.
 - Retention for idle Free files (part 7).
 

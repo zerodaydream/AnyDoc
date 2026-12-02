@@ -1,12 +1,12 @@
 """Groq via the official groq SDK. The only module that imports it.
 
-Each answer is one JSON-mode call, not streamed: in JSON mode Groq sends the whole answer as one chunk even when
-streaming (seen live), and its speed keeps the wait short. JSON mode checks syntax only, so the schema goes in the
-system prompt; the engine validates the answer strictly, as for every provider.
+Each answer is one JSON-mode call. JSON mode checks syntax only, so the schema goes in the system prompt; the engine
+validates the answer strictly, as for every provider. Groq sends a JSON answer as one chunk even when streaming.
 
-Thinking: a chosen level is sent as `reasoning_effort`, and the reasoning Groq returns in JSON mode
-(`message.reasoning`) is shown as the thought summary. With thinking off nothing is sent: direct models answer
-directly, and models that always reason (gpt-oss) keep their reasoning hidden.
+Thinking: a chosen level is sent as `reasoning_effort` and the call is streamed, because the reasoning arrives first as
+many small deltas before that one answer chunk (seen live 2026-12-02, gpt-oss-20b/120b): it is shown as it comes, then
+the answer. With thinking off nothing is sent and nothing is streamed: direct models answer directly, and models that
+always reason (gpt-oss) keep their reasoning hidden.
 """
 
 import json
@@ -51,7 +51,9 @@ class GroqProvider:
         self._client = groq.AsyncGroq(api_key=api_key, timeout=timeout_s, max_retries=4)
         self._meta: dict[str, dict[str, Any]] = {}
 
-    async def _json(self, model: str, system: str, prompt: str, thinking: str | None = None) -> Any:
+    async def _json(
+        self, model: str, system: str, prompt: str, thinking: str | None = None, *, stream: bool = False
+    ) -> Any:
         try:
             return await self._client.chat.completions.create(
                 model=model,
@@ -59,6 +61,7 @@ class GroqProvider:
                 response_format={"type": "json_object"},
                 temperature=0.0,
                 reasoning_effort=cast(Any, thinking) if thinking else groq.omit,
+                stream=stream,
             )
         except groq.APIStatusError as e:
             if e.status_code == 413:
@@ -83,6 +86,10 @@ class GroqProvider:
     ) -> AsyncIterator[Delta]:
         model = model or self.model_id
         started = time.perf_counter()
+        if thinking:
+            async for d in self._streamed(model, system + _json_instruction(schema), prompt, thinking, usage, started):
+                yield d
+            return
         r = await self._json(model, system + _json_instruction(schema), prompt, thinking)
         if r.usage:
             details = r.usage.completion_tokens_details
@@ -97,6 +104,35 @@ class GroqProvider:
         if thinking and message.reasoning:
             yield ("thought", message.reasoning)
         yield ("text", message.content or "")
+
+    async def _streamed(
+        self, model: str, system: str, prompt: str, thinking: str, usage: dict[str, Any], started: float
+    ) -> AsyncIterator[Delta]:
+        """Reasoning deltas as they arrive, then the answer text once it is complete."""
+        stream = await self._json(model, system, prompt, thinking, stream=True)
+        text: list[str] = []
+        try:
+            async for chunk in stream:
+                totals = chunk.usage or (chunk.x_groq.usage if chunk.x_groq else None)  # sent on the last chunk
+                if totals:
+                    details = totals.completion_tokens_details
+                    usage.update(
+                        model=model,
+                        input_tokens=totals.prompt_tokens,
+                        output_tokens=totals.completion_tokens,
+                        thinking_tokens=(details.reasoning_tokens or 0) if details else 0,
+                    )
+                if not chunk.choices:
+                    continue
+                delta = chunk.choices[0].delta
+                if delta.reasoning:
+                    yield ("thought", delta.reasoning)
+                if delta.content:
+                    text.append(delta.content)
+        except groq.APIConnectionError as e:  # dropped mid-answer: retried like any connection failure
+            raise TransientError("groq connection failed") from e
+        usage["latency_ms"] = int((time.perf_counter() - started) * 1000)
+        yield ("text", "".join(text))
 
     async def see(
         self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str

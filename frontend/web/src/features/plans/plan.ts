@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { create } from 'zustand'
 import { authApi, type Plan } from '../../lib/auth'
 import { useAccount } from '../../stores/account'
 
@@ -30,4 +31,52 @@ export function questionsLine(plan: Plan): string | null {
   const cap = plan.limits.questions_per_day
   if (typeof cap !== 'number') return null
   return `${plan.usage.questions_day ?? 0} of ${cap} questions today`
+}
+
+export type Limits = Record<string, number | boolean | string[] | null>
+/** GET /api/plans: both plans for the plans page. */
+export type PlansOut = { enabled: boolean; free: Limits; pro: Limits; pro_price_usd: number; trial_days: number }
+
+export function usePlans(enabled = true) {
+  return useQuery({
+    queryKey: ['plans'],
+    enabled,
+    queryFn: async (): Promise<PlansOut> => (await fetch('/api/plans')).json() as Promise<PlansOut>,
+    staleTime: 10 * 60_000,
+  })
+}
+
+/** Whether the plans page is open; any locked choice or the account row opens it. */
+export const usePlansDialog = create<{ open: boolean; show: () => void; hide: () => void }>((set) => ({
+  open: false,
+  show: () => set({ open: true }),
+  hide: () => set({ open: false }),
+}))
+
+const num = (n: number) => n.toLocaleString('en-US')
+const size = (mb: number) => (mb >= 1024 ? `${+(mb / 1024).toFixed(1)} GB` : `${num(mb)} MB`)
+
+/** A plan's points for the plans page, most valuable first. `strong` is the number to stand out. */
+export function planPoints(l: Limits): { strong?: string; text: string }[] {
+  const n = (k: string) => (typeof l[k] === 'number' ? (l[k] as number) : null)
+  const out: { strong?: string; text: string }[] = []
+  const minutes = n('media_minutes_per_month')
+  if (l.media) out.push(minutes == null ? { text: 'Audio and video, with timestamps' } : { strong: `${num(minutes / 60)} h`, text: 'of audio and video a month' })
+  else if (n('taste_files')) out.push({ text: `Try audio or video once, up to ${n('taste_minutes')} minutes` })
+  out.push(l.free_models_only ? { text: 'Fast models' } : { text: 'Every model, including the largest' })
+  const large = n('large_questions_per_month')
+  if (!l.free_models_only && large) out.push({ strong: num(large), text: 'large-model questions a month' })
+  out.push(Array.isArray(l.thinking) ? { text: 'Light thinking' } : { text: 'Deep thinking, up to the highest level' })
+  if (l.vision) out.push({ text: 'Reads pictures, scans and handwriting' })
+  const uploads = n('uploads_per_month')
+  if (uploads != null) out.push({ strong: num(uploads), text: 'uploads a month' })
+  const mb = n('max_file_mb')
+  if (mb != null) out.push({ strong: size(mb), text: `files, up to ${num(n('max_pages') ?? 0)} pages` })
+  const storage = n('storage_mb')
+  if (storage != null) out.push({ strong: size(storage), text: 'storage' })
+  const sessions = n('active_sessions')
+  out.push(sessions == null ? { text: 'Unlimited conversations' } : { strong: num(sessions), text: 'conversations' })
+  const web = n('web_searches_per_day')
+  if (web != null) out.push({ strong: num(web), text: 'web searches a day' })
+  return out
 }

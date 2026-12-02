@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     # large-model allowance.
     plans_enabled: bool = False
     trial_days: int = 14  # Pro trial on first sign-in, no card; 0 = none
+    pro_price_usd: int = 70  # per year, shown on the plans page
     plan_limits: dict[str, dict[str, Any]] = {}
     free_models: list[str] = []
     large_models: list[str] = []

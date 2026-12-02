@@ -2,7 +2,7 @@
   "_comment": "Help page text (GET /api/help). Edit wording here, not in code. One entry per format name in extraction/registry.py; formats turned off in ENABLED_FEATURES are left out automatically. \"title\" (optional) replaces the format's short upload label. \"limit\" is the badge beside the title (the top-level one unless a format sets its own). Never write a number for a limit: use {placeholders}, filled from config.json when the page loads. {max_mb} is that format's own upload cap (MAX_UPLOAD_MB, or MAX_VIDEO_MB for video); also {max_upload_mb}, {max_video_mb}, {max_pages}, {max_audio_minutes}, {max_video_minutes}.",
   "limit": "Up to {max_mb} MB",
   "title": "How AnyDoc reads your files",
-  "intro": "Every format is read in its own way, keeping track of where each word came from, so an answer can point back to the exact place in your file. If the file doesn't say, AnyDoc tells you instead of guessing or hallucinating.",
+  "intro": "AnyDoc understands every document while preserving source context, so every answer is traceable to its original location. No unsupported answers. No guesswork.",
   "notes": [
     "Text read from pictures, scans and speech is a best reading, not the original. Words AnyDoc was unsure of are marked; check them against the file.",
     "Descriptions written by AI (of a photo, a chart or handwriting) are always labelled as such."

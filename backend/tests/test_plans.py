@@ -212,3 +212,11 @@ async def test_new_account_starts_a_pro_trial(client: Any, monkeypatch: pytest.M
     assert plan["plan"] == "pro" and plan["status"] == "trialing"
     days = (datetime.fromisoformat(plan["period_end"]) - datetime.now(UTC)).days
     assert get_settings().trial_days - 1 <= days <= get_settings().trial_days
+
+
+async def test_plans_page_lists_both_plans_and_the_price(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "plans_enabled", True)
+    body = (await client.get("/api/plans")).json()
+    assert body["enabled"] is True and body["pro_price_usd"] == get_settings().pro_price_usd
+    assert body["free"]["questions_per_day"] == 15 and body["pro"]["questions_per_day"] == 100
+    assert body["free"]["media"] is False and body["pro"]["media"] is True
