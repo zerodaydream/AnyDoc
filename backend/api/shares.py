@@ -34,12 +34,14 @@ _MAX_MESSAGES = 500
 _TOKEN = Path(pattern=r"^[A-Za-z0-9_-]{16,64}$")
 _PUBLIC = "no-store"  # a deleted or expired link stops at once: nothing kept in caches
 Access = Literal["sources", "document"]
+Theme = Literal["dark", "light"]
 
 
 class ShareIn(BaseModel):
     session_id: uuid.UUID
     message_id: uuid.UUID | None = None  # an answer: share it and its question; None = the whole conversation
     access: Access = "sources"  # "document" (Pro) also shares the whole file, with download
+    theme: Theme = "dark"  # the sharer's theme: the page opens in it until a viewer picks their own
 
 
 class ShareOut(BaseModel):
@@ -47,6 +49,7 @@ class ShareOut(BaseModel):
     token: str
     kind: Literal["message", "thread"]
     access: Access
+    theme: Theme
     title: str
     created_at: datetime
     expires_at: datetime
@@ -56,6 +59,7 @@ class PublicShareOut(BaseModel):
     kind: Literal["message", "thread"]
     access: Access  # what this visit gets: a document link whose owner left Pro shows sources only
     document: DocumentOut | None  # the viewer's document, with public file URLs (document access only)
+    theme: Theme  # the sharer's theme when the link was made
     title: str
     document_title: str
     document_format: str | None
@@ -74,6 +78,7 @@ def _out(link: SharedLink) -> ShareOut:
         token=link.token,
         kind=link.kind,
         access=link.access,
+        theme=link.snapshot.get("theme", "dark"),
         title=link.title,
         created_at=link.created_at,
         expires_at=link.expires_at,
@@ -199,6 +204,7 @@ async def create_share(
         kind, title = "message", session_title(question.content) if question else chat.title or "Answer"
 
     snapshot = {
+        "theme": body.theme,
         "document_title": doc.title if doc else "",
         "document_format": None,
         "messages": await _snapshot(db, p, rows, body.access == "document"),
@@ -353,6 +359,7 @@ async def open_share(
         kind=link.kind,
         access="document" if shared else "sources",
         document=document_out(shared[0], shared[1], f"/api/public/shares/{token}") if shared else None,
+        theme=link.snapshot.get("theme", "dark"),
         title=link.title,
         document_title=link.snapshot.get("document_title", ""),
         document_format=link.snapshot.get("document_format"),

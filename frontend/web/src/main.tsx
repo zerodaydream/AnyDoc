@@ -17,7 +17,7 @@ import { Toaster } from './components/ui/Toaster'
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5_000, retry: 1, refetchOnWindowFocus: false } } })
 
 // A share link (#/s/<token>) opens the public read-only page, outside sign-in. Moving between it and the app reloads.
-const SHARE = /^#\/s\/([A-Za-z0-9_-]{16,64})$/
+const SHARE = /^#\/s\/([A-Za-z0-9_-]{16,64})(?:\?theme=(?:dark|light))?$/
 const shared = location.hash.match(SHARE)?.[1]
 if (shared) document.documentElement.classList.add('ad-page')
 window.addEventListener('hashchange', () => {

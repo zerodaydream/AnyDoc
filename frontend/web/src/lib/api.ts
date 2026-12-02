@@ -189,7 +189,8 @@ export type MessageOut = {
 /** A public link the owner made: one answer ("message") or the whole conversation ("thread"). */
 /** "sources": the chat and cited passages only. "document" (Pro): also the whole file, viewer and download. */
 export type ShareAccess = 'sources' | 'document'
-export type ShareOut = { id: string; token: string; kind: 'message' | 'thread'; access: ShareAccess; title: string; created_at: string; expires_at: string }
+export type Theme = 'dark' | 'light'
+export type ShareOut = { id: string; token: string; kind: 'message' | 'thread'; access: ShareAccess; theme: Theme; title: string; created_at: string; expires_at: string }
 /** A cited quote as a share viewer gets it: the passage around the quote, never the document. */
 export type SharedCitation = Citation & { passage: { before: string; quote: string; after: string } | null }
 export type SharedMessage =
@@ -199,6 +200,7 @@ export type PublicShare = {
   kind: 'message' | 'thread'
   access: ShareAccess // what this visit gets (a document link whose owner left Pro shows sources only)
   document: DocumentOut | null // with public file URLs, on document links
+  theme: Theme // the sharer's theme when the link was made
   title: string
   document_title: string
   document_format: string | null
@@ -206,8 +208,9 @@ export type PublicShare = {
   expires_at: string
   messages: SharedMessage[]
 }
-/** The public address of a share link (hash route, so any static host serves it). */
-export const shareUrl = (token: string) => `${location.origin}/#/s/${token}`
+/** The public address of a share link (hash route, so any static host serves it). It carries the sharer's theme so
+ * the page opens in it before anything loads, for every viewer. */
+export const shareUrl = (link: { token: string; theme: Theme }) => `${location.origin}/#/s/${link.token}?theme=${link.theme}`
 
 export type RewriteStyle = 'detail' | 'shorter' | 'simpler'
 export type FeedbackReason = 'not_in_document' | 'wrong_source' | 'incomplete' | 'unclear' | 'other'
@@ -298,7 +301,12 @@ export const api = {
     authFetch('/api/shares', {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ session_id: sessionId, message_id: messageId ?? null, access }),
+      body: JSON.stringify({
+        session_id: sessionId,
+        message_id: messageId ?? null,
+        access,
+        theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', // the page opens in this theme
+      }),
     }).then(
       json<ShareOut>,
     ),

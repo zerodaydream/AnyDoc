@@ -169,3 +169,13 @@ async def test_the_owner_can_download_their_own_file(client: Any) -> None:
     r = await client.get(f"/api/documents/{doc['id']}/file?download=1")
     assert r.status_code == 200 and r.headers["content-disposition"].startswith("attachment")
     assert (await client.get(f"/api/documents/{doc['id']}/file")).headers["content-disposition"].startswith("inline")
+
+
+async def test_a_link_keeps_the_theme_it_was_shared_in(client: Any) -> None:
+    doc, hist = await _conversation(client)
+    link = (await client.post("/api/shares", json={"session_id": doc["sid"], "theme": "light"})).json()
+    assert link["theme"] == "light"
+    assert (await client.get(f"/api/public/shares/{link['token']}")).json()["theme"] == "light"
+    again = (await client.post("/api/shares", json={"session_id": doc["sid"]})).json()
+    assert again["token"] == link["token"] and again["theme"] == "dark"  # re-sharing takes the current theme
+    assert (await client.post("/api/shares", json={"session_id": doc["sid"], "theme": "blue"})).status_code == 422

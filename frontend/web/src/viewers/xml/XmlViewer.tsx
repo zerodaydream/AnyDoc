@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Table2 } from 'lucide-react'
+import { Tooltip } from '../../components/ui/Tooltip'
 import type { SourceLocation, TextLocation } from '../../lib/api'
 import type { Highlight, ViewerHandle, ViewerMode, ViewerProps, ViewerState } from '../core/contract'
 import { decodeText } from '../text/text'
@@ -350,18 +351,21 @@ export default function XmlViewer({ src, ref, onState }: ViewerProps) {
       </span>
       {mode === 'tree' && (
         <>
-          <button
-            type="button"
-            className="ad-json-tool"
-            title="Expand all"
-            aria-label="Expand all"
-            onClick={() => setExpanded(new Set(doc.nodes.flatMap((_, i) => (rowChildren(doc, i).length ? [i] : []))))}
-          >
-            <ChevronsUpDown size={14} />
-          </button>
-          <button type="button" className="ad-json-tool" title="Collapse all" aria-label="Collapse all" onClick={() => setExpanded(new Set([0]))}>
-            <ChevronsDownUp size={14} />
-          </button>
+          <Tooltip content="Expand all" className="contents">
+            <button
+              type="button"
+              className="ad-json-tool"
+              aria-label="Expand all"
+              onClick={() => setExpanded(new Set(doc.nodes.flatMap((_, i) => (rowChildren(doc, i).length ? [i] : []))))}
+            >
+              <ChevronsUpDown size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip content="Collapse all" className="contents">
+            <button type="button" className="ad-json-tool" aria-label="Collapse all" onClick={() => setExpanded(new Set([0]))}>
+              <ChevronsDownUp size={14} />
+            </button>
+          </Tooltip>
         </>
       )}
     </div>

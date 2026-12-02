@@ -5,18 +5,23 @@ import { createPortal } from 'react-dom'
  * Soft tooltip (portal, so scroll containers can't clip it): a small label below buttons, or beside an element with
  * `side="right"` (the sidebar). Opens after a short hover/focus delay, only when `when()` is true; stays on screen.
  */
+/** Where the tip points: the wrapped element (a `contents` wrapper has no box of its own). */
+const rectOf = (el: HTMLElement) => (el.firstElementChild ?? el).getBoundingClientRect()
+
 export function Tooltip({
   content,
   children,
   when = () => true,
   delay = 380,
   side = 'bottom',
+  className = 'block',
 }: {
   content: ReactNode
   children: ReactNode
   when?: () => boolean
   delay?: number
   side?: 'bottom' | 'right'
+  className?: string // "contents" keeps the wrapper out of layout (buttons placed absolutely)
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
   const tip = useRef<HTMLDivElement>(null)
@@ -30,7 +35,7 @@ export function Tooltip({
     timer.current = window.setTimeout(() => {
       const el = anchor.current
       if (!el || !when()) return
-      const r = el.getBoundingClientRect()
+      const r = rectOf(el)
       setPos(side === 'right' ? { left: r.right + 10, top: r.top + r.height / 2 } : { left: r.left + r.width / 2, top: r.bottom + 8 })
     }, delay)
   }
@@ -48,7 +53,7 @@ export function Tooltip({
     const h = box.offsetHeight
     const left = Math.min(Math.max(pos.left, 8 + w / 2), window.innerWidth - 8 - w / 2)
     const up = pos.top + h > window.innerHeight - 8
-    const top = up ? el.getBoundingClientRect().top - 8 - h : pos.top
+    const top = up ? rectOf(el).top - 8 - h : pos.top
     if (left !== pos.left || top !== pos.top) setPos({ left, top, up })
   }, [pos, side])
 
@@ -62,7 +67,7 @@ export function Tooltip({
   return (
     <span
       ref={anchor}
-      className="block"
+      className={className}
       onMouseEnter={show}
       onMouseLeave={() => {
         clicked.current = false

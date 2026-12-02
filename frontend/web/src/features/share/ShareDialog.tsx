@@ -58,7 +58,7 @@ export function ShareDialog({
   const create = () => {
     if (state.kind === 'busy') return
     if (link) {
-      void navigator.clipboard?.writeText(shareUrl(link.token)).then(
+      void navigator.clipboard?.writeText(shareUrl(link)).then(
         () => setState({ kind: 'copied', link }),
         () => setState({ kind: 'failed', message: NOT_COPIED, link }),
       )
@@ -70,7 +70,7 @@ export function ShareDialog({
       setLinks((all) => ({ ...all, [access]: l }))
       void qc.invalidateQueries({ queryKey: ['shares'] })
     }
-    void copyWhenReady(made.then((l) => shareUrl(l.token)))
+    void copyWhenReady(made.then((l) => shareUrl(l)))
       .then(async () => {
         const l = await made
         keep(l)
@@ -154,7 +154,7 @@ export function ShareDialog({
           {state.link && (
             <input
               readOnly
-              value={shareUrl(state.link.token)}
+              value={shareUrl(state.link)}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Share link"
               className="mt-1.5 h-9 w-full rounded-lg border border-line bg-surface px-3 font-mono text-[12.5px] text-fg outline-none"

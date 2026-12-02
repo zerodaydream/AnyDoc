@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, EyeOff, Expand, MessageSquare, PanelBottomClose, PanelBottomOpen, Shrink, StickyNote, Table2 } from 'lucide-react'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import type { PptxRegion, SourceLocation } from '../../lib/api'
@@ -259,12 +260,16 @@ export default function PptxViewer({ renditions, ref, onState }: ViewerProps) {
                   )}
                 </div>
               </div>
-              <button className="ad-paddle" data-side="left" onClick={() => go(current - 1)} disabled={current <= 1} aria-label="Previous slide" title="Previous slide (←)">
+              <Tooltip content="Previous slide (←)" className="contents">
+              <button className="ad-paddle" data-side="left" onClick={() => go(current - 1)} disabled={current <= 1} aria-label="Previous slide">
                 <ChevronLeft size={22} strokeWidth={1.75} />
               </button>
-              <button className="ad-paddle" data-side="right" onClick={() => go(current + 1)} disabled={current >= count} aria-label="Next slide" title="Next slide (→)">
+              </Tooltip>
+              <Tooltip content="Next slide (→)" className="contents">
+              <button className="ad-paddle" data-side="right" onClick={() => go(current + 1)} disabled={current >= count} aria-label="Next slide">
                 <ChevronRight size={22} strokeWidth={1.75} />
               </button>
+              </Tooltip>
             </div>
             <Caption deck={deck} slide={slide} full={full} onFull={toggleFull} panel={panel} onPanel={() => setPanel((p) => !p)} />
             <Scrubber deck={deck} current={current} cited={cited} onPick={go} />
@@ -516,12 +521,16 @@ function Caption({ deck, slide, full, onFull, panel, onPanel }: { deck: Deck; sl
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         {notes}
-        <button className="ad-icon-btn" onClick={onPanel} aria-pressed={panel} aria-label={panel ? 'Hide notes panel' : 'Show notes panel'} title={panel ? 'Hide notes panel' : 'Show notes panel'}>
-          {panel ? <PanelBottomClose size={15} /> : <PanelBottomOpen size={15} />}
-        </button>
-        <button className="ad-icon-btn" onClick={onFull} aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen (Esc)' : 'Full screen'}>
-          {full ? <Shrink size={15} /> : <Expand size={15} />}
-        </button>
+        <Tooltip content={panel ? 'Hide notes panel' : 'Show notes panel'}>
+          <button className="ad-icon-btn" onClick={onPanel} aria-pressed={panel} aria-label={panel ? 'Hide notes panel' : 'Show notes panel'}>
+            {panel ? <PanelBottomClose size={15} /> : <PanelBottomOpen size={15} />}
+          </button>
+        </Tooltip>
+        <Tooltip content={full ? 'Exit full screen (Esc)' : 'Full screen'}>
+          <button className="ad-icon-btn" onClick={onFull} aria-label={full ? 'Exit full screen' : 'Full screen'}>
+            {full ? <Shrink size={15} /> : <Expand size={15} />}
+          </button>
+        </Tooltip>
       </div>
     </div>
   )

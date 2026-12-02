@@ -1,4 +1,5 @@
 import { RotateCw } from 'lucide-react'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Rect, SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerMode, ViewerProps } from '../core/contract'
@@ -200,15 +201,16 @@ export default function ImageViewer({ renditions, ref, onState }: ViewerProps) {
               {found?.page === p.page && <div className="ad-find" style={pct(turned(found.rect, turn))} />}
               {targetRect && <div data-target className="ad-img-target" style={pct(turned(targetRect, turn))} />}
             </div>
-            <button
-              type="button"
-              className="ad-img-rotate"
-              onClick={() => setTurns((t) => ({ ...t, [p.page]: (turn + 90) % 360 }))}
-              aria-label={count > 1 ? `Rotate page ${p.page}` : 'Rotate image'}
-              title="Rotate"
-            >
-              <RotateCw size={16} />
-            </button>
+            <Tooltip content="Rotate" className="contents">
+              <button
+                type="button"
+                className="ad-img-rotate"
+                onClick={() => setTurns((t) => ({ ...t, [p.page]: (turn + 90) % 360 }))}
+                aria-label={count > 1 ? `Rotate page ${p.page}` : 'Rotate image'}
+              >
+                <RotateCw size={16} />
+              </button>
+            </Tooltip>
           </figure>
         )
       })}

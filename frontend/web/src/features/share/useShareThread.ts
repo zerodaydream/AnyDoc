@@ -15,7 +15,7 @@ export function useShareThread(sessionId: string) {
     setBusy(access)
     const made = api.createShare(sessionId, undefined, access)
     try {
-      await copyWhenReady(made.then((l) => shareUrl(l.token)))
+      await copyWhenReady(made.then((l) => shareUrl(l)))
       useToast.getState().show({
         tone: 'success',
         title: access === 'document' ? 'Public link with document copied' : 'Public link copied',

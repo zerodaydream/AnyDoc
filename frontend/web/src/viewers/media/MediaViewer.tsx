@@ -1,5 +1,6 @@
 import { QueryClientContext } from '@tanstack/react-query'
 import { Pause, Play, RotateCcw, RotateCw, Undo2 } from 'lucide-react'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { ApiError, type Corrections, type CorrectionsChange, type SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
@@ -433,31 +434,38 @@ function Player({ doc, audioRef, marks, seek }: { doc: Doc; audioRef: RefObject<
   return (
     <div className="ad-aud-player">
       <div className="flex items-center gap-1.5">
-        <button type="button" className="ad-aud-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={failed}>
-          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="translate-x-px" />}
-        </button>
-        <button type="button" className="ad-aud-btn" onClick={() => step(-10_000)} aria-label="Back 10 seconds" title="Back 10 s" disabled={failed}>
-          <RotateCcw size={15} />
-        </button>
-        <button type="button" className="ad-aud-btn" onClick={() => step(10_000)} aria-label="Forward 10 seconds" title="Forward 10 s" disabled={failed}>
-          <RotateCw size={15} />
-        </button>
+        <Tooltip content={playing ? 'Pause' : 'Play'}>
+          <button type="button" className="ad-aud-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={failed}>
+            {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="translate-x-px" />}
+          </button>
+        </Tooltip>
+        <Tooltip content="Back 10s">
+          <button type="button" className="ad-aud-btn" onClick={() => step(-10_000)} aria-label="Back 10s" disabled={failed}>
+            <RotateCcw size={15} />
+          </button>
+        </Tooltip>
+        <Tooltip content="Forward 10s">
+          <button type="button" className="ad-aud-btn" onClick={() => step(10_000)} aria-label="Forward 10s" disabled={failed}>
+            <RotateCw size={15} />
+          </button>
+        </Tooltip>
         <span className="ml-1 text-[13px] tabular-nums text-muted">
           <span className="text-fg">{clock(now)}</span> / {clock(doc.duration)}
         </span>
+        <Tooltip content="Playback speed" className="ml-auto block">
         <button
           type="button"
-          className="ad-aud-btn ml-auto w-auto px-2 text-[13px] tabular-nums"
+          className="ad-aud-btn ad-aud-speed"
           onClick={() => {
             const next = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length]
             setRate(next)
             if (audioRef.current) audioRef.current.playbackRate = next
           }}
           aria-label={`Playback speed ${rate}×`}
-          title="Playback speed"
         >
           {rate}×
         </button>
+        </Tooltip>
       </div>
       <div
         ref={wave}

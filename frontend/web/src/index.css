@@ -2216,6 +2216,14 @@ button.ad-jt-chev:hover {
   border-radius: 6px;
   color: var(--text-muted);
 }
+/* The speed button holds text ("1.25×"): it sizes to it, the same width for every speed so nothing shifts. */
+.ad-aud-speed {
+  width: auto;
+  min-width: 52px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .ad-aud-btn:hover {
   background: var(--surface);
   color: var(--text);

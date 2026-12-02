@@ -22,6 +22,7 @@ const link = (over: Partial<ShareOut> = {}): ShareOut => ({
   token: 'tok_abcdefghijklmnop',
   kind: 'message',
   access: 'sources',
+  theme: 'dark',
   title: 'Q3 revenue',
   created_at: '2026-12-02T10:00:00Z',
   expires_at: '2027-01-01T10:00:00Z',
@@ -49,7 +50,7 @@ describe('sharing one answer', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Creating link')
     await act(async () => resolve(link()))
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
-    expect(copied).toEqual([`${location.origin}/#/s/tok_abcdefghijklmnop`])
+    expect(copied).toEqual([`${location.origin}/#/s/tok_abcdefghijklmnop?theme=dark`]) // opens in the sharer's theme
     expect(screen.getByText(/until January 1, 2027/)).toBeInTheDocument()
   })
 })
@@ -89,7 +90,7 @@ describe('managing shared links', () => {
     const all = vi.spyOn(api, 'deleteAllShares').mockResolvedValue({ deleted: 1 })
     useSharedLinks.setState({ open: true })
     wrap(<ManageLinksDialog />)
-    expect(await screen.findByRole('link', { name: 'Whole chat' })).toHaveAttribute('href', `${location.origin}/#/s/tok_qrstuvwxyz123456`)
+    expect(await screen.findByRole('link', { name: 'Whole chat' })).toHaveAttribute('href', `${location.origin}/#/s/tok_qrstuvwxyz123456?theme=dark`)
     expect(screen.getByText('Conversation')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Delete link Q3 revenue' }))
     expect(one).toHaveBeenCalledWith('l1')
@@ -107,6 +108,7 @@ describe('the public page', () => {
     kind: 'message',
     access: 'sources',
     document: null,
+    theme: 'dark',
     title: 'Q3 revenue',
     document_title: 'Report.pdf',
     document_format: 'pdf',
@@ -152,6 +154,18 @@ describe('the public page', () => {
     expect(screen.getByRole('heading', { name: /Sources found in the pdf/ })).toHaveTextContent('· 1')
     expect(screen.getByText('revenue of $4.2M', { selector: 'mark' })).toBeInTheDocument()
     expect(screen.getByText(/In Q3 we saw/)).toBeInTheDocument()
+  })
+
+  it('opens in the theme it was shared in; a switch by the viewer lasts for that tab', async () => {
+    vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, theme: 'light' })
+    document.documentElement.dataset.theme = 'dark'
+    localStorage.setItem('anydoc.theme', 'dark')
+    wrap(<SharedView token="tok_abcdefghijklmnop" />)
+    expect(await screen.findByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument()
+    expect(document.documentElement.dataset.theme).toBe('light') // the sharer's, not this browser's app theme
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(sessionStorage.getItem('anydoc.shareTheme:tok_abcdefghijklmnop')).toBe('dark') // this tab only
   })
 
   it('names the file by its type, as the composer does', async () => {

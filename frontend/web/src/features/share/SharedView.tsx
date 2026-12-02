@@ -13,6 +13,7 @@ import { UserTurn } from '../chat/MessageActions'
 import { WebAnswer } from '../chat/WebAnswer'
 import { DocumentViewer } from '../../viewers/core/DocumentViewer'
 import { publicSource, ViewerSourceProvider } from '../../viewers/core/source'
+import { ShareThemeToggle } from './ShareThemeToggle'
 import { longDate } from './store'
 
 const wideQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null // same break as the app
@@ -65,6 +66,7 @@ export function SharedView({ token }: { token: string }) {
           <Conversation share={share.data} />
         </main>
       )}
+      <ShareThemeToggle token={token} linkTheme={share.data?.theme} />
     </div>
   )
 }

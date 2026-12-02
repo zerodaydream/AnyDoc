@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Table2 } from 'lucide-react'
+import { Tooltip } from '../../components/ui/Tooltip'
 import type { SourceLocation, TextLocation } from '../../lib/api'
 import type { Highlight, ViewerHandle, ViewerMode, ViewerProps, ViewerState } from '../core/contract'
 import { decodeText } from '../text/text'
@@ -292,12 +293,16 @@ export default function JsonViewer({ src, format, ref, onState }: ViewerProps) {
         <span className="ad-json-syntax" title={syntaxTip}>
           {syntax}
         </span>
-        <button type="button" className="ad-json-tool" title="Expand all" aria-label="Expand all" onClick={() => setExpanded(new Set(doc.nodes.flatMap((n, i) => (n.children.length ? [i] : []))))}>
+<Tooltip content="Expand all" className="contents">
+        <button type="button" className="ad-json-tool" aria-label="Expand all" onClick={() => setExpanded(new Set(doc.nodes.flatMap((n, i) => (n.children.length ? [i] : []))))}>
           <ChevronsUpDown size={14} />
         </button>
-        <button type="button" className="ad-json-tool" title="Collapse all" aria-label="Collapse all" onClick={() => setExpanded(new Set([0]))}>
+        </Tooltip>
+        <Tooltip content="Collapse all" className="contents">
+        <button type="button" className="ad-json-tool" aria-label="Collapse all" onClick={() => setExpanded(new Set([0]))}>
           <ChevronsDownUp size={14} />
         </button>
+        </Tooltip>
       </div>
       <div
         ref={box}

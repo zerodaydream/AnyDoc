@@ -98,7 +98,7 @@ function Links({ onClose }: { onClose: () => void }) {
               {rows.map((l, i) => (
                 <tr key={l.id} className="ad-pop-item border-t border-line" style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}>
                   <td className="truncate px-3.5 py-2.5">
-                    <a href={shareUrl(l.token)} target="_blank" rel="noreferrer" className="text-fg underline decoration-line underline-offset-2 hover:decoration-fg">
+                    <a href={shareUrl(l)} target="_blank" rel="noreferrer" className="text-fg underline decoration-line underline-offset-2 hover:decoration-fg">
                       {l.title}
                     </a>
                   </td>

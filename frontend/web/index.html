@@ -7,7 +7,13 @@
     <meta name="color-scheme" content="dark light" />
     <title>AnyDoc</title>
     <script>
-      try { if (localStorage.getItem('anydoc.theme') === 'light') document.documentElement.dataset.theme = 'light' } catch {}
+      try {
+        // Share page: the viewer's choice in this tab, else the theme it was shared in, else the system's.
+        var share = location.hash.match(/^#\/s\/([A-Za-z0-9_-]+)(?:\?theme=(dark|light))?$/)
+        var t = share ? sessionStorage.getItem('anydoc.shareTheme:' + share[1]) || share[2] : localStorage.getItem('anydoc.theme')
+        if (share && !t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        if (t === 'light') document.documentElement.dataset.theme = 'light'
+      } catch {}
     </script>
   </head>
   <body>

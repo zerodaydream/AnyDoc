@@ -69,17 +69,19 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
     <section className="flex h-full min-w-0 flex-col bg-sunken" aria-label="Document viewer">
       <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-bg px-2">
         <div className="relative" data-outline>
-          <button
-            className={`${btn} gap-1.5 px-2`}
-            onClick={() => setOutlineOpen((o) => !o)}
-            disabled={!outline.data?.length}
-            aria-expanded={outlineOpen}
-            aria-haspopup="menu"
-            title="Sections"
-          >
-            <ListTree size={16} />
-            <span className="hidden text-[13px] lg:inline">Sections</span>
-          </button>
+          <Tooltip content={outline.data?.length ? 'Sections' : 'No sections in this file'}>
+            <button
+              className={`${btn} gap-1.5 px-2`}
+              onClick={() => setOutlineOpen((o) => !o)}
+              disabled={!outline.data?.length}
+              aria-expanded={outlineOpen}
+              aria-haspopup="menu"
+              aria-label="Sections"
+            >
+              <ListTree size={16} />
+              <span className="hidden text-[13px] lg:inline">Sections</span>
+            </button>
+          </Tooltip>
           {outlineOpen && (
             <ul role="menu" className="absolute left-0 top-10 z-20 max-h-[60vh] w-72 overflow-y-auto rounded-xl border border-line bg-bg p-1">
               {outline.data?.map((o) => (
@@ -124,15 +126,19 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
 
         {regions > 1 && (
           <div className="ml-2 flex shrink-0 items-center rounded-md border border-line text-[13px]" aria-label="Evidence locations">
-            <button className={btn} onClick={() => stepRegion(-1)} aria-label="Previous evidence location">
-              <ChevronLeft size={15} />
-            </button>
+            <Tooltip content="Previous place">
+              <button className={btn} onClick={() => stepRegion(-1)} aria-label="Previous evidence location">
+                <ChevronLeft size={15} />
+              </button>
+            </Tooltip>
             <span className="whitespace-nowrap tabular-nums text-fg">
               {region + 1} of {regions}
             </span>
-            <button className={btn} onClick={() => stepRegion(1)} aria-label="Next evidence location">
-              <ChevronRight size={15} />
-            </button>
+            <Tooltip content="Next place">
+              <button className={btn} onClick={() => stepRegion(1)} aria-label="Next evidence location">
+                <ChevronRight size={15} />
+              </button>
+            </Tooltip>
           </div>
         )}
 
@@ -162,12 +168,16 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
             />
             {query && !idle && (
               <>
-                <button type="button" className={btn} onClick={() => handle.current?.search(query, true)} aria-label="Previous match">
-                  <ChevronUp size={14} />
-                </button>
-                <button type="submit" className={btn} aria-label="Next match">
-                  <ChevronDown size={14} />
-                </button>
+                <Tooltip content="Previous match (Shift+Enter)">
+                  <button type="button" className={btn} onClick={() => handle.current?.search(query, true)} aria-label="Previous match">
+                    <ChevronUp size={14} />
+                  </button>
+                </Tooltip>
+                <Tooltip content="Next match (Enter)">
+                  <button type="submit" className={btn} aria-label="Next match">
+                    <ChevronDown size={14} />
+                  </button>
+                </Tooltip>
               </>
             )}
           </form>
