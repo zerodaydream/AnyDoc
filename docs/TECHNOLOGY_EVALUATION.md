@@ -907,3 +907,36 @@ takes an email or a username; invite-only (`AUTH_SIGNUP_OPEN` false, emails in t
   Found live: deleting a Supabase user and signing in again (Google) gives a new `sub` for the same email, which
   first returned 409. A verified email under a new `sub` now re-links to the same account and its documents. This
   relies on "Confirm email" staying on (unconfirmed emails never get a session).
+
+## D24. Cloudflare R2 file storage (M-Prod part 4) — added 2026-12-03
+
+**Problem.** The Drive store (D17) holds every file in one Google account behind a local consent flow; a hosted,
+multi-user service needs a private bucket the server reaches with its own credentials.
+
+**Choice: R2 through its S3 API over `httpx` (already a dependency), SigV4 signed in `backend/storage/r2.py`; no new
+dependency.** The store needs four calls: HeadObject, GetObject (with `Range`), PutObject, DeleteObject. Not chosen:
+`boto3` (Apache-2.0, synchronous: a thread per call in our async API/worker) and `aioboto3`/`aiobotocore`
+(Apache-2.0, pins exact `botocore` versions). `STORAGE_BACKEND` = `gdrive` (default, local dev) or `r2`.
+
+**Facts used (Cloudflare docs, read 2026-12-03).** Endpoint `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`;
+jurisdictional buckets only through `https://<ACCOUNT_ID>.<eu|fedramp|us>.r2.cloudflarestorage.com` (r2/api/s3/api,
+r2/reference/data-location). Region `auto`; `us-east-1` and empty alias to it (r2/api/s3/api). PutObject with
+conditional headers, GetObject with `Range`, HeadObject, DeleteObject implemented (r2/api/s3/api). Single upload up to
+5 GiB, objects up to 5 TiB (r2/platform/limits). Access Key ID = API token id, Secret = SHA-256 of the token value,
+permission "Object Read & Write" scoped to buckets (r2/api/tokens). Free monthly usage, from the owner's R2 dashboard
+2026-12-03: 10 GB-month storage, 1M Class A and 10M Class B operations, Standard class only; then $0.015/GB-month,
+$4.50 and $0.36 per million operations; no egress fees.
+
+**Design.** Keys stay the SHA-256 of the bytes (same contract as Drive). Uploads are one streamed PutObject with
+`x-amz-content-sha256` set to that hash (so the content is signed and checked), and `If-None-Match: *`; a `412`
+(another upload of the same bytes won) counts as stored. Path-style URLs `/<bucket>/<key>`. No storage class header
+(Standard, the free-tier class).
+
+**Measured / verified.** SigV4: matches the AWS "GET Object" example signature
+(`f0e8bdb8…bdb41`) and botocore's `S3SigV4Auth` on an R2 PutObject and an EU HeadObject (one-off `uvx --with
+botocore`, not a project dependency). 11 unit tests against an in-process fake (`httpx.MockTransport`): dedupe,
+signed-hash check, 412, limits before any call, ranged reads, delete, 503 retryable, bad credentials, key validation,
+jurisdiction endpoint, missing settings. Backend suite 678 passed, 1 skipped. **Not verified:** any call against a
+live R2 bucket (no bucket or token yet); that R2 checks `x-amz-content-sha256` (standard SigV4, not stated on R2's
+page); path-style addressing (not stated); `206`/`Content-Range` from R2 (Range is listed, status not stated);
+throughput and latency.

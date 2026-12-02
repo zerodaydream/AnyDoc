@@ -72,6 +72,10 @@
     }
   },
   "STORAGE": {
+    "STORAGE_BACKEND": "gdrive",
+    "R2_ACCOUNT_ID": "",
+    "R2_BUCKET": "",
+    "R2_JURISDICTION": "",
     "GDRIVE_FOLDER_NAME": "AnyDoc_Ingestion_V1",
     "GDRIVE_AUTH_PORT": 8765
   },

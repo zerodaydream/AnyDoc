@@ -52,7 +52,7 @@ class TransientError(Exception):
 
 
 class StorageUnavailable(TransientError, AppError):
-    """File storage (Google Drive) is unreachable, rate-limited or not configured. Retried by the worker."""
+    """File storage (Drive or R2) is unreachable, rate-limited or not configured. Retried by the worker."""
 
     status_code = 503
 

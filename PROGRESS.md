@@ -45,6 +45,17 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## M-Prod part 4a — Cloudflare R2 storage (2026-12-03, D24, uncommitted)
+- `backend/storage/r2.py`: `R2Storage` (S3 API over httpx, own SigV4 `sign_v4`), same `Storage` protocol and SHA-256
+  keys as Drive. Uploads: one streamed PutObject signed with the content hash, `If-None-Match: *` (412 = already
+  stored). Ranged GET streams to pdf.js/video. Selected by `STORAGE_BACKEND` (`gdrive` default | `r2`).
+- Config: STORAGE section gains `STORAGE_BACKEND`, `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_JURISDICTION` (eu/fedramp/us for
+  jurisdictional buckets); `.env` gains `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+- Tests: `test_r2_storage.py` 11 (AWS example vector, botocore vector, fake S3). Backend 678 passed + 1 skipped;
+  ruff, mypy --strict clean.
+- Not done: live bucket test (owner creates bucket + token), moving existing Drive files to R2 (none in production),
+  presigned direct downloads (would skip our host's egress), tenant isolation tests (part 4b).
+
 ## Chat polish: copy, edit, stop on switch, file-type composer (2026-12-02, owner requests)
 
 **Copy and edit a question.**

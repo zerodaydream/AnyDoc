@@ -1,4 +1,4 @@
-"""Storage boundary: content-addressed, immutable files keyed by SHA-256. Google Drive is the only backend."""
+"""Storage boundary: content-addressed, immutable files keyed by SHA-256. Backends: Google Drive, Cloudflare R2."""
 
 import hashlib
 import os
@@ -84,9 +84,19 @@ _storage: Storage | None = None
 def get_storage() -> Storage:
     global _storage
     if _storage is None:
-        from backend.storage.gdrive import GoogleDriveStorage
+        from backend.core.config import get_settings
 
-        _storage = GoogleDriveStorage.from_settings()
+        backend = get_settings().storage_backend
+        if backend == "r2":
+            from backend.storage.r2 import R2Storage
+
+            _storage = R2Storage.from_settings()
+        elif backend == "gdrive":
+            from backend.storage.gdrive import GoogleDriveStorage
+
+            _storage = GoogleDriveStorage.from_settings()
+        else:
+            raise ValueError(f"STORAGE_BACKEND must be 'gdrive' or 'r2', not {backend!r}")
     return _storage
 
 

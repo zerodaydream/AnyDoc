@@ -85,6 +85,13 @@ class Settings(BaseSettings):
     auth_signup_open: bool = False  # False = only emails in the invites table may use the app
     auth_cookie_secure: bool = True  # the media cookie is Secure; False only for plain-http local testing
     app_url: str = "http://localhost:5173"  # where password-reset emails send people back to
+    # File storage: "gdrive" (one Drive, local dev) or "r2" (Cloudflare R2, hosted; D24).
+    storage_backend: str = "gdrive"
+    r2_account_id: str = ""
+    r2_bucket: str = ""
+    r2_jurisdiction: str = ""  # "" (default), "eu", "fedramp" or "us"; jurisdictional buckets need the matching one
+    r2_access_key_id: str = ""  # .env: API token id
+    r2_secret_access_key: str = ""  # .env: SHA-256 of the API token value, shown once when the token is made
     # Google Drive file storage.
     google_client_id: str = ""
     google_client_secret: str = ""
