@@ -159,7 +159,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
                 onSaved={(f) => onFeedback?.(id, f)}
                 after={
                   <>
-                    <CopyButton text={answerText(segs)} label="Copy answer" />
+                    <CopyButton text={answerText(segs)} label="Copy" />
                     {onShare && (
                       <ActionButton label="Share" onClick={onShare}>
                         <Share size={14} aria-hidden />
@@ -170,7 +170,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
                 }
               />
             ) : (
-              <CopyButton text={answerText(segs)} label="Copy answer" />
+              <CopyButton text={answerText(segs)} label="Copy" />
             )}
           </div>
         )}

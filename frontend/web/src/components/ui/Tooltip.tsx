@@ -1,24 +1,27 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 /**
- * Soft tooltip beside an element (portal, so scroll containers can't clip it).
- * Opens after a short hover/focus delay, only when `when()` is true (e.g. the text is truncated).
+ * Soft tooltip (portal, so scroll containers can't clip it): a small label below buttons, or beside an element with
+ * `side="right"` (the sidebar). Opens after a short hover/focus delay, only when `when()` is true; stays on screen.
  */
 export function Tooltip({
   content,
   children,
   when = () => true,
   delay = 380,
+  side = 'bottom',
 }: {
   content: ReactNode
   children: ReactNode
   when?: () => boolean
   delay?: number
+  side?: 'bottom' | 'right'
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
+  const tip = useRef<HTMLDivElement>(null)
   const timer = useRef<number | undefined>(undefined)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; up?: boolean } | null>(null)
 
   const clicked = useRef(false) // a click closes the tip until the pointer leaves: it would cover what the click shows
   const show = () => {
@@ -28,13 +31,26 @@ export function Tooltip({
       const el = anchor.current
       if (!el || !when()) return
       const r = el.getBoundingClientRect()
-      setPos({ left: r.right + 10, top: r.top + r.height / 2 })
+      setPos(side === 'right' ? { left: r.right + 10, top: r.top + r.height / 2 } : { left: r.left + r.width / 2, top: r.bottom + 8 })
     }, delay)
   }
   const hide = () => {
     window.clearTimeout(timer.current)
     setPos(null)
   }
+
+  // Below a button: centre on it, then keep the whole tip inside the window (shift sideways, or flip above).
+  useLayoutEffect(() => {
+    const box = tip.current
+    const el = anchor.current
+    if (!pos || side !== 'bottom' || !box || !el) return
+    const w = box.offsetWidth
+    const h = box.offsetHeight
+    const left = Math.min(Math.max(pos.left, 8 + w / 2), window.innerWidth - 8 - w / 2)
+    const up = pos.top + h > window.innerHeight - 8
+    const top = up ? el.getBoundingClientRect().top - 8 - h : pos.top
+    if (left !== pos.left || top !== pos.top) setPos({ left, top, up })
+  }, [pos, side])
 
   useEffect(() => {
     if (!pos) return
@@ -63,10 +79,23 @@ export function Tooltip({
       {pos &&
         createPortal(
           // Outer box centres on the anchor; the inner box animates (both use `translate`, so they can't share).
-          <div role="tooltip" style={{ left: pos.left, top: pos.top }} className="pointer-events-none fixed z-50 -translate-y-1/2">
-            <div className="ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]">
-              {content}
-            </div>
+          <div
+            ref={tip}
+            role="tooltip"
+            style={{ left: pos.left, top: pos.top }}
+            className={`pointer-events-none fixed z-[90] ${side === 'right' ? '-translate-y-1/2' : '-translate-x-1/2'}`}
+          >
+            {side === 'right' ? (
+              <div className="ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]">
+                {content}
+              </div>
+            ) : (
+              <div
+                className={`${pos.up ? 'ad-tip-up' : 'ad-tip-down'} max-w-[260px] whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12.5px] leading-[18px] text-fg shadow-[0_6px_18px_rgb(0_0_0/0.22)]`}
+              >
+                {content}
+              </div>
+            )}
           </div>,
           document.body,
         )}

@@ -104,7 +104,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         >
           <CircleHelp size={15} aria-hidden />
         </button>
-        <Tooltip content="Shared links">
+        <Tooltip content="Shared links" side="right">
           <button
             onClick={showLinks}
             aria-label="Shared links"
@@ -193,6 +193,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
       {/* Every conversation shows its full title and document on hover (not only cut-off titles: a short title
           can still sit over a cut-off document name, and readers expect the same popup on every row). */}
       <Tooltip
+        side="right"
         content={
           <span className="flex flex-col gap-1.5">
             <span>{title}</span>
@@ -304,7 +305,7 @@ function Account() {
         {me.username && me.email && <div className="truncate text-[12px] text-muted">{me.email}</div>}
         {plan && <UsageMeter plan={plan} />}
       </div>
-      <Tooltip content="Sign out">
+      <Tooltip content="Sign out" side="right">
         <button
           onClick={() => void signOut()}
           aria-label="Sign out"

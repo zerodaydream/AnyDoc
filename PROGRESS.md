@@ -90,7 +90,7 @@ Read this first every session. Update it last.
 - Share dialog: Pro sees two option cards (Sources only / With the document); the document choice shows a "Note:" line (view and download, 7 days, delete any time) and the button reads "Create link with document". Free sees no choice.
 - Sidebar menu: one Share item. Pro: it opens "Sources only" / "With document" inside the same menu (`PopMenu` item `children`); "With document" asks once (`ShareDocumentConfirm`). Free: Share makes a sources link at once.
 - Shared links: an Access column (Sources / Document badge).
-- Public page, document links: chat beside the real viewer (tabs on phones), Download in the header and the viewer toolbar; sources and [n] jump the viewer. The viewer reads its outline/corrections from `viewers/core/source.ts` (public routes, read-only: no Correct mode).
+- Public page, document links: chat beside the real viewer (tabs on phones), Download in the viewer toolbar; sources and [n] jump the viewer. The viewer reads its outline/corrections from `viewers/core/source.ts` (public routes, read-only: no Correct mode).
 - Owner app: a Download button in the viewer toolbar for every plan (`/api/documents/{id}/file?download=1`, attachment).
 - Backend: `shared_links.access` + `version_id` (migration `0014_share_access`, pinned to the version shared). `share_document` plan allowance (Free off). Document links expire after `SHARE_DOCUMENT_TTL_DAYS` = 7. Public routes `/api/public/shares/{token}/file|renditions/{name}|outline|corrections` reuse `serve_file` / `serve_rendition` / `outline_items` from `api/documents.py`, `Cache-Control: no-store`. A document link whose owner is no longer on a plan that allows it falls back to sources at the next view (locations hidden, file 404).
 - Rate limits (`security/ratelimit.py`, per process, per visitor IP): pages 60/min, file/rendition reads 600/min, downloads 20/hour per link. Behind a proxy the client IP needs uvicorn `--proxy-headers`; multi-instance needs a shared store.
@@ -98,6 +98,7 @@ Read this first every session. Update it last.
 
 **Layout polish (2026-12-03).**
 - The conversations sidebar can be resized: drag its edge (220–440 px), double-click to reset to 264, or focus it and use the arrow keys. Width is kept in this browser (`anydoc.sidebarWidth`; `app/SidebarResizer.tsx`, `app/sidebarWidth.ts`). The chat/document split was already resizable.
+- Tooltips open below their button by default (compact, centred, kept inside the window, flipping above near the bottom); the sidebar passes `side="right"` for its rows and footer buttons.
 - Text and Markdown viewers: the sheet sits flush under the toolbar and fills the panel; the 12 px strip above it and the 40 vh empty band below it are gone. A citation in the last few lines now sits lower on screen instead of at 30% from the top. PDF/DOCX keep their page-on-canvas spacing.
 
 **Stop on switch.**

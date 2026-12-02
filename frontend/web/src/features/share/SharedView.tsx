@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Download, FileSearch, Link2Off, Lock } from 'lucide-react'
+import { FileSearch, Link2Off, Lock } from 'lucide-react'
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { FileIcon } from '../../components/FileIcon'
 import { LogoMark, Wordmark } from '../../components/Logo'
@@ -26,7 +26,7 @@ const useWide = () =>
   )
 
 /** The public, read-only page a share link opens, without sign-in. A sources link shows the conversation and its
- * cited passages; a document link (Pro) adds the document viewer beside it, with download. */
+ * cited passages; a document link (Pro) adds the document viewer beside it (download is in its toolbar). */
 export function SharedView({ token }: { token: string }) {
   const share = useQuery({ queryKey: ['public-share', token], queryFn: () => api.publicShare(token), retry: false })
   const doc = share.data?.access === 'document' ? share.data.document : null
@@ -41,21 +41,9 @@ export function SharedView({ token }: { token: string }) {
         <a href="/" aria-label="AnyDoc home">
           <Wordmark height={30} />
         </a>
-        <div className="flex items-center gap-2">
-          {doc && (
-            <a
-              href={`${doc.file_url}?download=1`}
-              download={doc.filename}
-              className="flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-medium text-fg hover:bg-surface"
-            >
-              <Download size={14} aria-hidden />
-              Download
-            </a>
-          )}
-          <a href="/" className="h-8 rounded-full bg-fg px-3.5 text-[13px] font-medium leading-8 text-bg hover:opacity-90">
-            Try AnyDoc
-          </a>
-        </div>
+        <a href="/" target="_blank" rel="noopener" className="h-8 rounded-full bg-fg px-3.5 text-[13px] font-medium leading-8 text-bg hover:opacity-90">
+          Try AnyDoc
+        </a>
       </header>
 
       {share.isPending ? (

@@ -145,6 +145,7 @@ describe('the public page', () => {
     wrap(<SharedView token="tok_abcdefghijklmnop" />)
     expect(await screen.findByRole('heading', { name: 'Q3 revenue' })).toBeInTheDocument()
     expect(screen.getByText('What was Q3 revenue?')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Try AnyDoc' })).toHaveAttribute('target', '_blank') // keeps the shared page open
     expect(screen.getByTitle('Report.pdf')).toHaveTextContent('Report.pdf') // the extension is always shown
     expect(screen.getByText(/pdf itself isn’t shared/)).toBeInTheDocument()
     // Sources are open from the start: no click needed.
@@ -160,12 +161,12 @@ describe('the public page', () => {
     expect(screen.getByText(/recording itself isn’t shared/)).toBeInTheDocument()
   })
 
-  it('a document link shows the viewer beside the chat, with Download', async () => {
+  it('a document link shows the viewer beside the chat', async () => {
     const document = { id: 'd', filename: 'Report.pdf', file_url: '/api/public/shares/tok/file' } as never
     vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, access: 'document', document })
     wrap(<SharedView token="tok_abcdefghijklmnop" />)
     expect(await screen.findByText('Document viewer')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/api/public/shares/tok/file?download=1')
+    expect(screen.queryByRole('link', { name: 'Download' })).toBeNull() // only in the viewer's toolbar
     expect(screen.getByText(/shared with its pdf/)).toBeInTheDocument()
   })
 

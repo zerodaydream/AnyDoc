@@ -171,17 +171,23 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               </>
             )}
           </form>
-          <button className={btn} onClick={() => handle.current?.zoom('out')} disabled={idle} aria-label="Zoom out">
-            <Minus size={15} />
-          </button>
+          <Tooltip content="Zoom out">
+            <button className={btn} onClick={() => handle.current?.zoom('out')} disabled={idle} aria-label="Zoom out">
+              <Minus size={15} />
+            </button>
+          </Tooltip>
           <span className="hidden w-11 text-center text-[13px] tabular-nums text-muted sm:inline">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
-          <button className={btn} onClick={() => handle.current?.zoom('in')} disabled={idle} aria-label="Zoom in">
-            <Plus size={15} />
-          </button>
-          <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} disabled={idle} aria-label="Fit to width" title="Fit to width">
-            <Maximize2 size={14} />
-          </button>
-          <Tooltip content={`Download ${doc.filename}`}>
+          <Tooltip content="Zoom in">
+            <button className={btn} onClick={() => handle.current?.zoom('in')} disabled={idle} aria-label="Zoom in">
+              <Plus size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip content="Fit to width">
+            <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} disabled={idle} aria-label="Fit to width">
+              <Maximize2 size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip content={`Download`}>
             <a className={btn} href={`${doc.file_url}?download=1`} download={doc.filename} aria-label={`Download ${doc.filename}`}>
               <Download size={15} aria-hidden />
             </a>

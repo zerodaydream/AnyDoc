@@ -332,8 +332,29 @@ body {
     scale: 0.98;
   }
 }
+.ad-tip-down,
+.ad-tip-up {
+  animation: ad-tip-down 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ad-tip-up {
+  animation-name: ad-tip-up;
+}
+@keyframes ad-tip-down {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+}
+@keyframes ad-tip-up {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ad-tip {
+  .ad-tip,
+  .ad-tip-down,
+  .ad-tip-up {
     animation: none;
   }
 }
