@@ -9,6 +9,8 @@ import { AnswerMarkdown } from './AnswerMarkdown'
 import { joinSegments } from './markdown'
 import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
+import { answerText } from './answerText'
+import { CopyButton } from './MessageActions'
 import { WebAnswer } from './WebAnswer'
 
 type Props = {
@@ -138,6 +140,12 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         )}
 
         <WebAnswer web={web} searching={webSearching} />
+
+        {hasText && !streaming && (
+          <div className="-ml-1.5 mt-2 flex font-sans">
+            <CopyButton text={answerText(segs)} label="Copy answer" />
+          </div>
+        )}
 
         {abstained && closest.length > 0 && (
           <div className="mt-3 font-sans">

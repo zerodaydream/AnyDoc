@@ -1293,3 +1293,31 @@ async def test_help_lists_enabled_formats_with_live_limits(client: Any, monkeypa
     monkeypatch.setattr(get_settings(), "max_video_minutes", 90)
     video = next(f for f in (await client.get("/api/help")).json()["formats"] if f["name"] == "video")
     assert video["limit"] == "Up to 750 MB and 90 minutes" and video["max_mb"] == 750
+
+
+async def test_editing_a_question_replaces_it_and_everything_after(client: Any) -> None:
+    doc = await _ready_doc(client)
+    ask = f"/api/sessions/{doc['sid']}/messages"
+    for q in ("What was third quarter revenue?", "And the second quarter?"):
+        assert (await client.post(ask, json={"question": q})).status_code == 200
+    hist = (await client.get(ask)).json()
+    first_q = hist[0]["id"]
+
+    r = await client.post(ask, json={"question": "What was revenue in Q3?", "replace_from": first_q})
+    assert r.status_code == 200 and "event: done" in r.text
+    hist = (await client.get(ask)).json()
+    assert [m["role"] for m in hist] == ["user", "assistant"]  # the old turns after the edited question are gone
+    assert hist[0]["content"] == "What was revenue in Q3?" and hist[0]["id"] != first_q
+
+    gone = await client.post(ask, json={"question": "x", "replace_from": first_q})
+    assert gone.status_code == 404  # an id that no longer exists (or another user's) edits nothing
+
+
+async def test_a_question_from_another_conversation_cannot_be_edited_here(client: Any) -> None:
+    doc = await _ready_doc(client)
+    other = await _session(client, doc["id"])
+    await client.post(f"/api/sessions/{other}/messages", json={"question": "Revenue?"})
+    foreign = (await client.get(f"/api/sessions/{other}/messages")).json()[0]["id"]
+    r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "x", "replace_from": foreign})
+    assert r.status_code == 404
+    assert len((await client.get(f"/api/sessions/{other}/messages")).json()) == 2  # untouched

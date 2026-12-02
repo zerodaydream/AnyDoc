@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, Square } from 'lucide-react'
 import { FileIcon } from '../../components/FileIcon'
-import { Fragment, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type DocumentOut, type MessageOut, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
 import { useUi } from '../../stores/ui'
@@ -11,6 +11,7 @@ import { ModelControls } from './ModelControls'
 import { useModelChoice } from './modelChoice'
 import { askPlaceholder } from './askLabel'
 import { useAnswering } from '../../stores/answering'
+import { UserTurn } from './MessageActions'
 import { starterQuestions } from './starters'
 
 const TOP_GAP = 24 // the question's distance from the top of the panel when it opens there (= the list's top padding)
@@ -110,16 +111,24 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     }
   }, [busy, setStop])
 
-  async function ask(question: string) {
+  /** Ask `question`; with `replaceFrom` (an earlier question's id) it is an edit: that question and everything after
+   * it are replaced, on the server and at once on screen. */
+  async function ask(question: string, replaceFrom?: string) {
     const q = question.trim()
     if (!q || busy || !ready) return
+    if (replaceFrom) {
+      qc.setQueryData<MessageOut[]>(['messages', session.id], (old) => {
+        const i = old?.findIndex((m) => m.id === replaceFrom) ?? -1
+        return old && i >= 0 ? old.slice(0, i) : old
+      })
+    }
     setDraft('')
     stick.current = false // the new turn opens at the top; the answer grows below it without dragging the view
     anchor.current = true
     setLive(startAnswer(q))
     abort.current = new AbortController()
     try {
-      const body = { question: q, model: choice.current?.id, thinking: choice.level }
+      const body = { question: q, model: choice.current?.id, thinking: choice.level, ...(replaceFrom ? { replace_from: replaceFrom } : {}) }
       await postSse(`/api/sessions/${session.id}/messages`, body, (e) => setLive((a) => (a ? applyEvent(a, e) : a)), abort.current.signal)
     } catch (err) {
       if ((err as Error).name === 'AbortError') setLive((a) => a && stopAnswer(a))
@@ -167,6 +176,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     (messages.some((m) => m.id === live.userMessageId) || (lastMsg?.role === 'user' && lastMsg.content === live.question))
   // The question the latest turn starts with: the live one until history has it, else the last saved question.
   const lastQuestionId = showLive && live && !questionSaved ? null : [...messages].reverse().find((m) => m.role === 'user')?.id
+  const canEdit = ready && !busy
   const empty = ready && history.isSuccess && messages.length === 0 && !live
   const starters = starterQuestions(outline.data ?? [])
 
@@ -222,11 +232,11 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               // A question with no saved reply (older failures): still answer it, so the conversation reads right.
               messages[i + 1]?.role === 'user' || (i === messages.length - 1 && !live) ? (
                 <Fragment key={m.id}>
-                  <UserBubble text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
+                  <UserTurn text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
                   <AssistantMessage id={`${m.id}:missing`} segments={[]} status="error" error="No answer was saved for this question. Try asking again." />
                 </Fragment>
               ) : (
-                <UserBubble key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} />
+                <UserTurn key={m.id} text={m.content} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
               )
             ) : (
               <Fragment key={m.id}>
@@ -238,7 +248,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               </Fragment>
             ),
           )}
-          {showLive && live && !questionSaved && <UserBubble text={live.question} ref={lastQuestion} />}
+          {showLive && live && !questionSaved && <UserTurn text={live.question} ref={lastQuestion} />}
           {showLive && live && (
             <AssistantMessage
               id={live.id ?? 'live'}
@@ -322,13 +332,5 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         </p>
       </form>
     </section>
-  )
-}
-
-function UserBubble({ text, ref }: { text: string; ref?: Ref<HTMLDivElement> }) {
-  return (
-    <div ref={ref} className="flex justify-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-6 text-fg">{text}</p>
-    </div>
   )
 }

@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.answering.engine import answer_stream
@@ -49,6 +49,7 @@ class AskIn(BaseModel):
     question: str = Field(min_length=1)
     model: str | None = None  # None = configured default
     thinking: str | None = None  # None = configured default; "off" = no thinking config
+    replace_from: uuid.UUID | None = None  # an earlier question being edited: it and every later message are replaced
 
     @model_validator(mode="after")
     def _allowed(self) -> "AskIn":
@@ -227,6 +228,27 @@ async def history(
     ]
 
 
+async def _truncate(db: AsyncSession, p: Principal, session_id: uuid.UUID, question_id: uuid.UUID) -> None:
+    """Editing a question: it and everything after it go, so the edited one is asked in its place."""
+    asked = await db.scalar(
+        select(Message.created_at).where(
+            Message.id == question_id,
+            Message.session_id == session_id,
+            Message.owner_id == p.owner_id,
+            Message.role == "user",
+        )
+    )
+    if asked is None:
+        raise NotFound("Question")
+    await db.execute(
+        delete(Message).where(
+            Message.session_id == session_id, Message.owner_id == p.owner_id, Message.created_at >= asked
+        )
+    )
+    db.add(_audit(p, "message.edit", question_id))
+    await db.commit()
+
+
 _REFUNDED = {"not_found", "not_ready", "answer_failed", "llm_busy", "unsupported_option"}  # our failure, not a use
 
 
@@ -241,6 +263,12 @@ async def ask(
     # Plan checks run before streaming, so a refusal is a plain 403/429 the composer can show.
     model, chosen = gates.pick(plan, body.model, body.thinking)
     taken = await gates.question(db, p.owner_id, plan, model)
+    if body.replace_from is not None:
+        try:
+            await _truncate(db, p, session_id, body.replace_from)
+        except NotFound:
+            await gates.give_back_all(db, p.owner_id, taken)  # nothing was asked
+            raise
 
     # The stream outlives this request's DB session, so later counting opens its own.
     async def web_allowed() -> bool:

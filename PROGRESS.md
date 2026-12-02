@@ -45,6 +45,28 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Chat polish: copy, edit, stop on switch, file-type composer (2026-12-02, owner requests)
+
+**Copy and edit a question.**
+- Hovering a question (or focusing it; always shown on touch screens) shows Copy and Edit.
+- Edit swaps the bubble for a box with Cancel and Save. Enter saves; Esc cancels; Shift+Enter adds a new line.
+- Saving asks the edited question in its place. `POST /api/sessions/{id}/messages` takes `replace_from` and deletes that question and every later message (owner- and session-scoped, audited as `message.edit`). It counts as a new question; a missing id returns 404 and gives the quota back.
+- Unlike Claude, the old branch isn't kept: there are no ‹ 1/2 › versions.
+- Edit is hidden while an answer streams.
+
+**Copy an answer.**
+- A Copy button sits under each finished answer.
+- It copies the verified sentences with [n] markers, then a "Sources" list with each location and quote. Struck-through text is left out.
+
+**Stop on switch.**
+- Leaving a conversation while its answer streams opens "Stop this answer?", with Keep waiting (the default) and Stop and leave.
+- Closing the tab mid-answer gets the browser's own leave warning.
+- `openSession(id, { force })` skips the question for deleted or missing conversations.
+
+**Composer.** The placeholder names the file type: "Ask about your markdown", "Ask about your video".
+
+**Tests.** Frontend 288 passed. Backend: the edit tests are in test_api.py.
+
 ## Groq reasoning shown before the answer (2026-12-02, owner report)
 
 **Problem.** With gpt-oss on Groq, the reasoning appeared together with the answer.
