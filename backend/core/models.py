@@ -161,3 +161,34 @@ class AuditLog(Owned, Base):
     target: Mapped[str | None] = mapped_column(String(128))
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     at: Mapped[datetime] = _now()
+
+
+class Workspace(Base):
+    """A user's space for documents and conversations. One personal workspace per user for now."""
+
+    __tablename__ = "workspaces"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = _now()
+
+
+class User(Base):
+    """An AnyDoc account. `id` is the stable owner_id of everything it owns; `auth_sub` is the auth provider's user id
+    (JWT `sub`), which changes if the identity is recreated."""
+
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    auth_sub: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True)  # lower-case
+    username: Mapped[str | None] = mapped_column(String(32), unique=True)  # lower-case; optional (Google sign-in)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"))
+    created_at: Mapped[datetime] = _now()
+
+
+class Invite(Base):
+    """Email allowed to use the app while sign-up is closed. System table, managed by the admin API."""
+
+    __tablename__ = "invites"
+    email: Mapped[str] = mapped_column(String(320), primary_key=True)  # lower-case
+    created_at: Mapped[datetime] = _now()

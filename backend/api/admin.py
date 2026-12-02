@@ -2,18 +2,22 @@
 
 DELETE /api/admin/documents/{id}: removes a document for good (core/purge.py), whatever conversations it has.
 Scoped to the caller's owner and workspace. A document still being ingested must be cancelled first.
+GET/POST/DELETE /api/admin/invites: the emails allowed in while sign-up is closed (AUTH_SIGNUP_OPEN false).
 """
 
 import uuid
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import NotFound
-from backend.core.models import Document
+from backend.core.models import Document, Invite
 from backend.core.purge import ensure_not_busy, purge_document
+from backend.security import supabase
 from backend.security.admin import require_admin
 from backend.security.auth import Principal, get_principal
 
@@ -33,4 +37,38 @@ async def delete_document(
         raise NotFound()
     await ensure_not_busy(db, p, document_id)
     await purge_document(db, p, document_id, reason="admin")
+    return Response(status_code=204)
+
+
+class InviteIn(BaseModel):
+    email: str = Field(max_length=320, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@router.get("/invites")
+async def list_invites(db: AsyncSession = Depends(session_dep)) -> list[str]:
+    return list(await db.scalars(select(Invite.email).order_by(Invite.email)))
+
+
+@router.post("/invites")
+async def add_invite(body: InviteIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+    """Put the email on the list; with Supabase and a secret key, also email the invite link."""
+    email = body.email.strip().lower()
+    if await db.get(Invite, email) is None:
+        db.add(Invite(email=email))
+        await db.commit()
+    s = get_settings()
+    if s.auth_provider != "supabase" or not s.supabase_secret_key:
+        return {"email": email, "email_sent": False, "note": "On the list. They sign up with this email."}
+    if await supabase.send_invite(email):
+        return {"email": email, "email_sent": True, "note": "Invite email sent."}
+    return {"email": email, "email_sent": False, "note": "Already has an account: they can sign in."}
+
+
+@router.delete("/invites/{email}", status_code=204)
+async def remove_invite(email: str, db: AsyncSession = Depends(session_dep)) -> Response:
+    """Stops new sign-ins for this email; an account already created keeps working."""
+    invite = await db.get(Invite, email.lower())
+    if invite is not None:
+        await db.delete(invite)
+        await db.commit()
     return Response(status_code=204)

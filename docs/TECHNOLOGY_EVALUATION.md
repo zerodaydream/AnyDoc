@@ -872,3 +872,38 @@ open issue (supabase/cli#4488); tests will use locally generated keys and a fake
 Sources: supabase.com/docs/guides/platform/manage-your-usage/monthly-active-users,
 supabase.com/docs/guides/auth/signing-keys, supabase.com/docs/guides/auth/jwts, casdoor.com/blog/auth0-pricing,
 isuptime.com/blog/clerk-pricing-2026, idsync.com/guides/clerk-pricing, idsync.com/guides/auth0-pricing.
+
+**Built (M-Prod part 2, 2026-12-02).** Owner choices: Google + email/password with "forgot password"; the login box
+takes an email or a username; invite-only (`AUTH_SIGNUP_OPEN` false, emails in the `invites` table, admin API).
+- Dependencies: `pyjwt[crypto]` 2.15.1 (MIT; `cryptography` was already locked). `PyJWKClient` caches the key set
+  300 s and refetches once for an unknown `kid` (30 s cooldown), read from its signature in the installed package.
+  `@supabase/supabase-js` 2.120.0 (MIT; all 7 `@supabase/*` packages MIT; `npm audit --omit=dev`: 0 issues), loaded
+  as a separate 230 kB chunk only when the server reports Supabase mode.
+- Checks on every token: `alg` RS256/ES256 only (HS256 and `none` refused), signature via JWKS, `iss`
+  `https://<ref>.supabase.co/auth/v1` (Supabase JWT claims reference), `aud` authenticated, `exp` (30 s leeway),
+  `role` authenticated, an email present. `sub` is the owner id.
+- Media: `<img>`, `<audio>`, `<video>` and pdf.js can't send headers, so `POST /api/auth/session` copies the token into
+  an httpOnly, Secure, SameSite=Lax cookie on path `/api` that expires with it. The cookie is accepted only on GET and
+  HEAD; every write needs the bearer header, so a cross-site request can't act as the user.
+- Username sign-in: the server maps username to email and calls Supabase `POST /auth/v1/token?grant_type=password`;
+  the browser never sees the email. Password reset: `POST /auth/v1/recover` with `redirect_to` as a query parameter
+  (confirmed in auth-js `lib/fetch.js`); always answers 204. Email sign-in, Google, sign-up and token refresh go from
+  the browser to Supabase directly.
+- Deployment requirements (not testable here, no Supabase project): turn on asymmetric JWT signing keys; keep
+  "Confirm email" on (an unconfirmed address must never get a session, or anyone could claim an invited email);
+  add `APP_URL` to the redirect allow-list; configure the Google provider; use custom SMTP (the built-in sender is
+  heavily rate-limited); serve `/api` from the same site as the web app so the cookie stays first-party.
+- Limits: Supabase limits `/token` per IP (default 150 per 5 min). Username sign-ins all come from the API's address,
+  so they share that budget; part 6 adds AnyDoc's own per-IP limit in front. Removing an invite stops new sign-ins
+  only; disabling an existing account is part 7 (deletion).
+- Invite emails (owner request, 2026-12-02): `POST /api/admin/invites` puts the email on the list and, with
+  `SUPABASE_SECRET_KEY` set (server only, `.env`), calls Supabase `POST /auth/v1/invite` with `redirect_to=APP_URL`,
+  the secret key in both `apikey` and `Authorization: Bearer` (as auth-js `GoTrueAdminApi.inviteUserByEmail` sends
+  it). An email that already has a Supabase account is not re-invited. The link opens "Finish your account"
+  (username + password) because the page reads `type=invite` from the URL before Supabase consumes it. Not yet run
+  against the live project. Supabase's dashboard "Invite user" button skips AnyDoc's list; use the admin API.
+- Failed email links (`#error_code=otp_expired`) and any session-start error are now shown on the sign-in screen.
+- Accounts keep a stable `users.id` (the owner_id) and store the Supabase id in `users.auth_sub` (migration 0009).
+  Found live: deleting a Supabase user and signing in again (Google) gives a new `sub` for the same email, which
+  first returned 409. A verified email under a new `sub` now re-links to the same account and its documents. This
+  relies on "Confirm email" staying on (unconfirmed emails never get a session).

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleHelp, Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
+import { CircleHelp, LogOut, Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FileIcon } from '../../components/FileIcon'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { api, type SessionOut } from '../../lib/api'
+import { useAccount } from '../../stores/account'
 import { useUi } from '../../stores/ui'
 import { bucket } from './bucket'
 import { Wordmark } from '../../components/Logo'
@@ -75,6 +76,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </section>
         ))}
       </div>
+      <Account />
       <div className="flex items-center gap-1 border-t border-line px-2 py-2">
         <button
           onClick={toggleTheme}
@@ -247,5 +249,32 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
       )}
       {terms && <TermsDialog layer={1} onClose={() => setTerms(false)} />}
     </li>
+  )
+}
+
+/** Who is signed in, and sign out. Hidden in local mode (no account). */
+function Account() {
+  const { me, signOut } = useAccount()
+  if (!me || !signOut) return null
+  const name = me.username ?? me.email ?? 'Account'
+  return (
+    <div className="flex items-center gap-2 border-t border-line px-3 py-2">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[12px] font-medium text-fg" aria-hidden>
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[13px] text-fg">{name}</div>
+        {me.username && me.email && <div className="truncate text-[12px] text-muted">{me.email}</div>}
+      </div>
+      <Tooltip content="Sign out">
+        <button
+          onClick={() => void signOut()}
+          aria-label="Sign out"
+          className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
+        >
+          <LogOut size={15} aria-hidden />
+        </button>
+      </Tooltip>
+    </div>
   )
 }

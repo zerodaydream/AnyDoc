@@ -76,6 +76,15 @@ class Settings(BaseSettings):
 
     local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
     local_workspace_id: UUID = UUID("62671d53-cf13-438b-84f9-02f008942491")
+    # Auth (D23). "local" = the single local user (dev, tests); "supabase" = Supabase Auth JWTs checked via JWKS.
+    auth_provider: str = "local"
+    supabase_url: str = ""  # https://<project-ref>.supabase.co
+    supabase_anon_key: str = ""  # public client key (sent to the browser); never the service-role key
+    supabase_secret_key: str = ""  # server-only (.env): sends invite emails; empty = invites are list-only
+    auth_audience: str = "authenticated"
+    auth_signup_open: bool = False  # False = only emails in the invites table may use the app
+    auth_cookie_secure: bool = True  # the media cookie is Secure; False only for plain-http local testing
+    app_url: str = "http://localhost:5173"  # where password-reset emails send people back to
     # Google Drive file storage.
     google_client_id: str = ""
     google_client_secret: str = ""

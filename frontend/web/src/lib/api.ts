@@ -1,3 +1,4 @@
+import { authFetch } from './auth'
 // Types mirror backend/api/*.py. Locations come from the backend IR only.
 
 export type Rect = [number, number, number, number] // PDF user space, origin bottom-left (PPTX: slide points, top-left)
@@ -240,39 +241,39 @@ async function json<T>(res: Response): Promise<T> {
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 export const api = {
-  listDocuments: () => fetch('/api/documents').then(json<DocumentOut[]>),
-  getDocument: (id: string) => fetch(`/api/documents/${id}`).then(json<DocumentOut>),
-  models: () => fetch('/api/models').then(json<ModelsOut>),
-  formats: () => fetch('/api/formats').then(json<FormatInfo[]>),
-  help: () => fetch('/api/help').then(json<HelpOut>),
-  outline: (id: string) => fetch(`/api/documents/${id}/outline`).then(json<OutlineItem[]>),
-  sessions: () => fetch('/api/sessions').then(json<SessionOut[]>),
+  listDocuments: () => authFetch('/api/documents').then(json<DocumentOut[]>),
+  getDocument: (id: string) => authFetch(`/api/documents/${id}`).then(json<DocumentOut>),
+  models: () => authFetch('/api/models').then(json<ModelsOut>),
+  formats: () => authFetch('/api/formats').then(json<FormatInfo[]>),
+  help: () => authFetch('/api/help').then(json<HelpOut>),
+  outline: (id: string) => authFetch(`/api/documents/${id}/outline`).then(json<OutlineItem[]>),
+  sessions: () => authFetch('/api/sessions').then(json<SessionOut[]>),
   createSession: (documentId: string) =>
-    fetch('/api/sessions', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ document_id: documentId }) }).then(
+    authFetch('/api/sessions', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ document_id: documentId }) }).then(
       json<SessionOut>,
     ),
   renameSession: (id: string, title: string) =>
-    fetch(`/api/sessions/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ title }) }).then(json<SessionOut>),
+    authFetch(`/api/sessions/${id}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ title }) }).then(json<SessionOut>),
   /** Hard delete. `document_deleted`: it was the document's last conversation, so the document was erased too. */
   deleteSession: async (id: string): Promise<{ document_deleted: boolean }> => {
-    const res = await fetch(`/api/sessions/${id}`, { method: 'DELETE' })
+    const res = await authFetch(`/api/sessions/${id}`, { method: 'DELETE' })
     if (res.status === 404) return { document_deleted: false }
     if (res.status === 409) throw new ApiError('still_processing', 'Its document is still being processed. Try again when it’s ready.')
     if (!res.ok) throw new ApiError(`http_${res.status}`, 'Could not delete the conversation.')
     return res.json() as Promise<{ document_deleted: boolean }>
   },
-  messages: (sessionId: string) => fetch(`/api/sessions/${sessionId}/messages`).then(json<MessageOut[]>),
+  messages: (sessionId: string) => authFetch(`/api/sessions/${sessionId}/messages`).then(json<MessageOut[]>),
   upload: (file: File) =>
-    fetch(`/api/documents?filename=${encodeURIComponent(file.name)}`, {
+    authFetch(`/api/documents?filename=${encodeURIComponent(file.name)}`, {
       method: 'POST',
       body: file,
       headers: { 'Content-Type': file.type || 'application/octet-stream' },
     }).then(json<DocumentOut>),
-  cancel: (id: string) => fetch(`/api/documents/${id}/cancel`, { method: 'POST' }).then(json<DocumentOut>),
-  retry: (id: string) => fetch(`/api/documents/${id}/retry`, { method: 'POST' }).then(json<DocumentOut>),
-  corrections: (id: string) => fetch(`/api/documents/${id}/corrections`).then(json<Corrections>),
+  cancel: (id: string) => authFetch(`/api/documents/${id}/cancel`, { method: 'POST' }).then(json<DocumentOut>),
+  retry: (id: string) => authFetch(`/api/documents/${id}/retry`, { method: 'POST' }).then(json<DocumentOut>),
+  corrections: (id: string) => authFetch(`/api/documents/${id}/corrections`).then(json<Corrections>),
   correct: (id: string, change: CorrectionsChange) =>
-    fetch(`/api/documents/${id}/corrections`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(change) }).then(
+    authFetch(`/api/documents/${id}/corrections`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(change) }).then(
       json<Corrections>,
     ),
 }

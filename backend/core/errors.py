@@ -16,6 +16,13 @@ class NotFound(AppError):
         super().__init__("not_found", f"{what} not found.")
 
 
+class Unauthorized(AppError):
+    status_code = 401
+
+    def __init__(self, code: str = "unauthorized", message: str = "Sign in to continue.") -> None:
+        super().__init__(code, message)
+
+
 class Forbidden(AppError):
     status_code = 403
 

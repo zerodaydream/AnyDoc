@@ -1,0 +1,281 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { authFetch, setToken, supabaseClient, type AuthConfig } from '../../lib/auth'
+import { useAccount } from '../../stores/account'
+import { useUi } from '../../stores/ui'
+import { AuthGate } from './AuthGate'
+
+const session = (t = 'tok-1') => ({ access_token: t, refresh_token: 'r', user: { email: 'ada@example.com' } })
+
+// A stand-in Supabase client: records calls, lets a test fire auth events.
+const fake = vi.hoisted(() => {
+  const state: { listener: ((e: string, s: unknown) => void) | null } = { listener: null }
+  const auth = {
+    onAuthStateChange: vi.fn((cb: (e: string, s: unknown) => void) => {
+      state.listener = cb
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    }),
+    signInWithPassword: vi.fn(),
+    setSession: vi.fn(),
+    signOut: vi.fn(async () => ({ error: null })),
+    refreshSession: vi.fn(),
+    signInWithOAuth: vi.fn(async () => ({ error: null })),
+    signUp: vi.fn(),
+    updateUser: vi.fn(),
+  }
+  return { state, auth }
+})
+vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: fake.auth }) }))
+
+const SUPA: AuthConfig = { provider: 'supabase', supabase_url: 'https://p.supabase.co', supabase_anon_key: 'anon', signup_open: false }
+const ME = { email: 'ada@example.com', username: 'ada', workspace_id: 'w1', provider: 'supabase' }
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+let routes: Record<string, (init?: RequestInit) => Response>
+const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`
+  const h = routes[key]
+  if (!h) throw new Error(`unexpected ${key}`)
+  return h(init)
+})
+
+const fire = (event: string, s: unknown) => fake.state.listener?.(event, s)
+const wrap = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthGate>
+        <p>the app</p>
+      </AuthGate>
+    </QueryClientProvider>,
+  )
+
+beforeEach(() => {
+  routes = {
+    'GET /api/auth/config': () => json(200, SUPA),
+    'POST /api/auth/session': () => json(200, ME),
+    'POST /api/auth/logout': () => new Response(null, { status: 204 }),
+  }
+  vi.stubGlobal('fetch', fetchMock)
+  setToken(null)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  useAccount.setState({ me: null, signOut: null })
+})
+
+describe('auth gate', () => {
+  it('local mode opens the app with no sign-in', async () => {
+    routes['GET /api/auth/config'] = () => json(200, { provider: 'local', supabase_url: '', supabase_anon_key: '', signup_open: false })
+    wrap()
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+    expect(fake.auth.onAuthStateChange).not.toHaveBeenCalled()
+  })
+
+  it('no session shows sign-in; a session starts the media cookie and opens the app', async () => {
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    expect(await screen.findByRole('heading', { name: 'Sign in to AnyDoc' })).toBeInTheDocument()
+    expect(screen.queryByText('the app')).toBeNull()
+
+    fire('SIGNED_IN', session())
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+    const call = fetchMock.mock.calls.find(([u]) => u === '/api/auth/session')!
+    expect(new Headers(call[1]!.headers).get('Authorization')).toBe('Bearer tok-1')
+    expect(useAccount.getState().me).toEqual(ME)
+  })
+
+  it('an uninvited account sees the invite-only notice, not the app', async () => {
+    routes['POST /api/auth/session'] = () => json(403, { error: { code: 'not_invited', message: 'no' } })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('SIGNED_IN', session())
+    expect(await screen.findByRole('heading', { name: 'You’re not on the list yet' })).toBeInTheDocument()
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Use another account' }))
+    expect(fake.auth.signOut).toHaveBeenCalled()
+  })
+
+  it('an email signs in with Supabase directly', async () => {
+    fake.auth.signInWithPassword.mockResolvedValue({ error: null })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    const who = await screen.findByLabelText('Email or username')
+    fireEvent.change(who, { target: { value: 'ada@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(fake.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'pw' }))
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/auth/login')).toBe(false)
+  })
+
+  it('a username signs in through the server, which never returns the email', async () => {
+    fake.auth.setSession.mockResolvedValue({ error: null })
+    routes['POST /api/auth/login'] = () => json(200, { access_token: 'a', refresh_token: 'b' })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    fireEvent.change(await screen.findByLabelText('Email or username'), { target: { value: 'ada' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(fake.auth.setSession).toHaveBeenCalledWith({ access_token: 'a', refresh_token: 'b' }))
+    const login = fetchMock.mock.calls.find(([u]) => u === '/api/auth/login')!
+    expect(JSON.parse(login[1]!.body as string)).toEqual({ identifier: 'ada', password: 'pw' })
+  })
+
+  it('a wrong username or password says so', async () => {
+    routes['POST /api/auth/login'] = () => json(401, { error: { code: 'bad_credentials', message: 'Wrong username or password.' } })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    fireEvent.change(await screen.findByLabelText('Email or username'), { target: { value: 'ada' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'nope' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password.')
+  })
+
+  it('forgot password always confirms, whether or not the account exists', async () => {
+    routes['POST /api/auth/recover'] = () => new Response(null, { status: 204 })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    fireEvent.click(await screen.findByRole('button', { name: 'Forgot password?' }))
+    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'ghost' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }))
+    expect(await screen.findByText(/If an account matches/)).toBeInTheDocument()
+  })
+
+  it('a reset link opens "choose a new password" even though Supabase also reports a session', async () => {
+    fake.auth.updateUser.mockResolvedValue({ error: null })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('PASSWORD_RECOVERY', session())
+    fire('INITIAL_SESSION', session())
+    expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8')
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long enough pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'long enough pw' }))
+    fire('USER_UPDATED', session())
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+  })
+
+  it('sign-up sends the username along and asks to confirm the email', async () => {
+    fake.auth.signUp.mockResolvedValue({ data: { session: null }, error: null })
+    routes['GET /api/auth/username-available'] = () => json(200, { available: true, reason: null })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    fireEvent.click(await screen.findByRole('button', { name: 'Create an account' }))
+    expect(screen.getByText(/invite-only/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'newbie' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    expect(await screen.findByText('Available')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    await waitFor(() =>
+      expect(fake.auth.signUp).toHaveBeenCalledWith({
+        email: 'new@example.com',
+        password: 'long enough pw',
+        options: { data: { username: 'newbie' }, emailRedirectTo: window.location.origin },
+      }),
+    )
+    expect(await screen.findByText('new@example.com')).toBeInTheDocument()
+  })
+})
+
+describe('authFetch', () => {
+  it('sends the bearer token, refreshes once on 401 and retries', async () => {
+    await supabaseClient(SUPA)
+    setToken('old')
+    fake.auth.refreshSession.mockResolvedValue({ data: { session: session('new') } })
+    let n = 0
+    routes['GET /api/documents'] = (init) => {
+      n += 1
+      const auth = new Headers(init?.headers).get('Authorization')
+      return auth === 'Bearer new' ? json(200, []) : json(401, {})
+    }
+    const res = await authFetch('/api/documents')
+    expect(res.status).toBe(200)
+    expect(n).toBe(2)
+  })
+})
+
+describe('links from emails', () => {
+  async function freshGate(hash: string) {
+    history.replaceState(null, '', `/${hash}`)
+    vi.resetModules()
+    const { AuthGate: Gate } = await import('./AuthGate')
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Gate>
+          <p>the app</p>
+        </Gate>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+  }
+  afterEach(() => history.replaceState(null, '', '/'))
+
+  it('an invite link asks for a username and password, then opens the app', async () => {
+    fake.auth.updateUser.mockResolvedValue({ error: null })
+    routes['POST /api/me/username'] = () => json(200, { ...ME, username: 'grace' })
+    await freshGate('#access_token=x&type=invite')
+    fire('SIGNED_IN', session())
+    expect(await screen.findByRole('heading', { name: 'Finish your account' })).toBeInTheDocument()
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('the app')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'grace' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and open AnyDoc' }))
+    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'long enough pw' }))
+    const set = fetchMock.mock.calls.find(([u]) => u === '/api/me/username')!
+    expect(JSON.parse(set[1]!.body as string)).toEqual({ username: 'grace' })
+    fire('USER_UPDATED', session())
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+  })
+
+  it('a taken username keeps the invitee on the finish step', async () => {
+    routes['POST /api/me/username'] = () => json(409, { error: { code: 'username_taken', message: 'That username is taken.' } })
+    await freshGate('#access_token=x&type=invite')
+    fire('SIGNED_IN', session())
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'taken' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and open AnyDoc' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken.')
+    expect(fake.auth.updateUser).not.toHaveBeenCalled()
+  })
+
+  it('an expired link says so on the sign-in screen', async () => {
+    await freshGate('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')
+    fire('INITIAL_SESSION', null)
+    expect(await screen.findByRole('alert')).toHaveTextContent('That link has expired or was already used')
+    expect(location.hash).toBe('')
+  })
+})
+
+describe('auth screen', () => {
+  it('has the light / dark switch', async () => {
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    const before = useUi.getState().theme
+    fireEvent.click(await screen.findByRole('button', { name: before === 'dark' ? 'Light theme' : 'Dark theme' }))
+    expect(useUi.getState().theme).not.toBe(before)
+  })
+
+  it('shows why a session could not start instead of a silent sign-in page', async () => {
+    routes['POST /api/auth/session'] = () => json(401, { error: { code: 'bad_token', message: 'Sign in again.' } })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('SIGNED_IN', session())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again.')
+  })
+})

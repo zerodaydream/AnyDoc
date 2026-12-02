@@ -1,0 +1,154 @@
+"""Sign-in endpoints. The browser signs in with Supabase directly (Google, email); these cover what it can't do alone:
+the media cookie, username sign-in, reset by username, and the account's own details."""
+
+import time
+
+import jwt
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.core.config import get_settings
+from backend.core.db import session_dep
+from backend.core.errors import AppError, Unauthorized
+from backend.core.models import User
+from backend.security import accounts, supabase
+from backend.security.auth import COOKIE, Principal, get_principal
+
+router = APIRouter(tags=["auth"])
+
+
+class NotSupabase(AppError):
+    status_code = 404
+
+    def __init__(self) -> None:
+        super().__init__("not_found", "Not found.")
+
+
+def _require_supabase() -> None:
+    if get_settings().auth_provider != "supabase":
+        raise NotSupabase()
+
+
+class AuthConfig(BaseModel):
+    provider: str
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
+    signup_open: bool = False
+
+
+class SignIn(BaseModel):
+    identifier: str = Field(min_length=1, max_length=320)  # username (an email goes to Supabase from the browser)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class Recover(BaseModel):
+    identifier: str = Field(min_length=1, max_length=320)
+
+
+class Me(BaseModel):
+    email: str | None
+    username: str | None
+    workspace_id: str
+    provider: str
+
+
+class UsernameIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+
+
+@router.get("/api/auth/config")
+async def auth_config() -> AuthConfig:
+    s = get_settings()
+    if s.auth_provider != "supabase":
+        return AuthConfig(provider="local")
+    return AuthConfig(
+        provider="supabase",
+        supabase_url=s.supabase_url,
+        supabase_anon_key=s.supabase_anon_key,
+        signup_open=s.auth_signup_open,
+    )
+
+
+@router.post("/api/auth/session", dependencies=[Depends(_require_supabase)])
+async def start_session(
+    request: Request, response: Response, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+) -> Me:
+    """Copy the bearer token into an httpOnly cookie (path /api) that expires with it, for media requests."""
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header[:7].lower() == "bearer " else ""
+    if not token:
+        raise Unauthorized()
+    # get_principal has just verified this same header token, so reading its expiry unverified is safe.
+    claims = jwt.decode(token, options={"verify_signature": False})
+    max_age = max(0, int(claims["exp"] - time.time()))
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=max_age,
+        path="/api",
+        httponly=True,
+        secure=get_settings().auth_cookie_secure,
+        samesite="lax",
+    )
+    return await _me(db, p)
+
+
+@router.post("/api/auth/logout", status_code=204)
+async def end_session(response: Response) -> Response:
+    response.delete_cookie(COOKIE, path="/api", httponly=True, secure=get_settings().auth_cookie_secure)
+    response.status_code = 204
+    return response
+
+
+@router.post("/api/auth/login", dependencies=[Depends(_require_supabase)])
+async def username_sign_in(body: SignIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+    """Username + password: look up the email here (never sent to the browser) and sign in with Supabase."""
+    email = await accounts.email_for(db, body.identifier)
+    if email is None:
+        raise Unauthorized("bad_credentials", "Wrong username or password.")
+    return await supabase.password_sign_in(email, body.password)
+
+
+@router.post("/api/auth/recover", status_code=204, dependencies=[Depends(_require_supabase)])
+async def recover(body: Recover, db: AsyncSession = Depends(session_dep)) -> Response:
+    """Send a reset email for a username or email. Always 204: the answer never says whether the account exists."""
+    ident = body.identifier.strip()
+    email = ident.lower() if "@" in ident else await accounts.email_for(db, ident)
+    if email:
+        await supabase.send_password_reset(email)
+    return Response(status_code=204)
+
+
+@router.get("/api/auth/username-available", dependencies=[Depends(_require_supabase)])
+async def username_available(name: str, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+    try:
+        norm = accounts.normalise_username(name)
+    except accounts.BadUsername as e:
+        return {"available": False, "reason": e.message}
+    free = await accounts.username_free(db, norm)
+    return {"available": free, "reason": None if free else "That username is taken."}
+
+
+@router.get("/api/me")
+async def me(p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)) -> Me:
+    return await _me(db, p)
+
+
+@router.post("/api/me/username", dependencies=[Depends(_require_supabase)])
+async def change_username(
+    body: UsernameIn, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+) -> Me:
+    await accounts.set_username(db, p.owner_id, body.username)
+    return await _me(db, p)
+
+
+async def _me(db: AsyncSession, p: Principal) -> Me:
+    provider = get_settings().auth_provider
+    user = await db.get(User, p.owner_id) if provider == "supabase" else None
+    return Me(
+        email=user.email if user else None,
+        username=user.username if user else None,
+        workspace_id=str(p.workspace_id),
+        provider=provider,
+    )

@@ -42,7 +42,24 @@ Read this first every session. Update it last.
   scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
-  (10) load + large-file tests. **Part 1 done, uncommitted, awaiting owner review.**
+  (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
+  review.**
+
+## M-Prod part 2 — Real auth: Supabase (2026-12-02, D23)
+- Backend: `security/auth.py` (`AUTH_PROVIDER` local | supabase; JWT via JWKS; bearer, or cookie on GET/HEAD only),
+  `security/accounts.py` (first sign-in makes `users` + personal `workspaces` row if invited; unique lower-case
+  usernames; 60 s principal cache), `security/supabase.py` (username sign-in, reset email), `api/auth.py`
+  (`/api/auth/config|session|logout|login|recover|username-available`, `/api/me`, `/api/me/username`), admin
+  `/api/admin/invites`. Migration `0008_accounts`. Config section `AUTH` (anon key is public; no new secret).
+- Frontend: `lib/auth.ts` (`authFetch` adds the bearer, refreshes once on 401), `features/auth/AuthGate.tsx` +
+  `SignIn.tsx` (sign in, Google, create account with live username check, forgot, new password, not invited),
+  account row with sign-out in the sidebar. `api.ts` / `sse.ts` use `authFetch`; viewers' GETs ride the cookie.
+- Tests: backend 18 new (token checks incl. HS256/none/unknown kid, invites, cookie refused on writes, username
+  sign-in and reset reveal no email, two users isolated); frontend 10 new. Backend 636 passed + 1 skipped, frontend 267.
+  Sign-in screens checked in Brave (dark, light, phone, error, taken username) with the config faked.
+- Owner created the Supabase project (key ES256 / P-256 confirmed from its JWKS). Follow-ups: admin invite sends the
+  Supabase invite email (`SUPABASE_SECRET_KEY`), invite link opens "Finish your account", link/session errors are
+  shown, light/dark switch on the auth pages. Tests now: backend 637 + 1 skipped, frontend 272.
 
 ## M-Prod part 1 — Linux readiness (2026-12-02, D22 results)
 - `pyproject.toml`: Linux takes CPU-only torch from the PyTorch index; lock relocked (no CUDA wheels).

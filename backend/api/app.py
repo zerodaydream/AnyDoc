@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from backend.api import admin, chat, documents, help_page, models
+from backend.api import admin, auth, chat, documents, help_page, models
 from backend.core.config import get_settings
 from backend.core.db import get_engine
 from backend.core.errors import AppError
@@ -48,7 +48,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Range"],
+    allow_headers=["Authorization", "Content-Type", "Range"],
     expose_headers=["Content-Range", "Accept-Ranges", "Content-Length"],
 )
 
@@ -83,3 +83,4 @@ app.include_router(chat.router)
 app.include_router(models.router)
 app.include_router(admin.router)
 app.include_router(help_page.router)
+app.include_router(auth.router)
