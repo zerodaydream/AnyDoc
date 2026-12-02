@@ -4,12 +4,17 @@ import io
 import math
 import random
 from dataclasses import dataclass
+from pathlib import Path
 
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageFont
 
-FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"  # macOS; tests that need it skip elsewhere
-BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+# (regular, bold): macOS Arial, else Noto Sans (installed in the backend image). Tests that need a font skip without.
+_FONTS = [
+    ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
+]
+FONT, BOLD = next((pair for pair in _FONTS if Path(pair[0]).is_file()), _FONTS[0])
 
 
 @dataclass

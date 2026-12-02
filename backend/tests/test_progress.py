@@ -56,7 +56,7 @@ def test_scanned_pdf_reports_each_scanned_page(tmp_path: Path, sink: list[tuple[
     from backend.tests.ocrgen import FONT, scanned_pdf, text_page
 
     if not Path(FONT).exists():
-        pytest.skip("needs the macOS Arial font")
+        pytest.skip("needs a test font")
     pages = [text_page([f"Scanned page number {n}"], size=(850, 1100))[0] for n in (1, 2)]
     path = tmp_path / "s.pdf"
     path.write_bytes(scanned_pdf(pages))

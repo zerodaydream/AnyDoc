@@ -23,6 +23,7 @@ READ_MIN = 0.6  # a line scored below this is not trusted as text; it goes to `u
 ORIENT_SAMPLE = 8  # largest lines recognised per candidate rotation
 BLANK_STD = 4.0  # grey-level spread below which a page is one flat colour
 FIGURE_SHARE = 0.04  # stray ink covering more of the page than this is a picture (described), not a mark (read)
+FIGURE_LINES = 3  # ...and at least this many lines tall: a signature is wide but short, a picture is not
 
 Array = NDArray[np.uint8]
 
@@ -54,7 +55,9 @@ def read_image(img: Image.Image) -> OcrPage:
     )
     blobs = _stray_ink(gray, boxes, line_h)
     area = arr.shape[0] * arr.shape[1]
-    page.figures = [b for b in blobs if (b[2] - b[0]) * (b[3] - b[1]) > FIGURE_SHARE * area]
+    page.figures = [
+        b for b in blobs if (b[2] - b[0]) * (b[3] - b[1]) > FIGURE_SHARE * area and b[3] - b[1] >= FIGURE_LINES * line_h
+    ]
     page.unread = _merge(unread + [b for b in blobs if b not in page.figures], line_h)
     if rotation:
         _unrotate(page, rotation, arr.shape[1], arr.shape[0])
@@ -199,7 +202,7 @@ def _stray_ink(gray: Array, text: list[Box], h: float) -> list[Box]:
                         stack.append((ny, nx))
         box = (min(xs) * cell, min(ys) * cell, (max(xs) + 1) * cell, (max(ys) + 1) * cell)
         bw, bh = box[2] - box[0], box[3] - box[1]
-        if min(bw, bh) >= 1.5 * h and len(ys) >= 6:  # big enough to be a mark, not a rule, underline or speck
+        if min(bw, bh) >= h and len(ys) >= 6:  # a mark at least a line tall and wide, not a rule, underline or speck
             out.append((float(box[0]), float(box[1]), float(box[2]), float(box[3])))
     return out
 

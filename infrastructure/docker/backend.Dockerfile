@@ -11,8 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-# shortcut: locked PyPI torch is CPU-only on linux/arm64 (Docker on Apple silicon) but bundles CUDA on
-# linux/amd64; pin a CPU index in the lock before building amd64 production images.
+# Linux resolves torch from the PyTorch CPU index (pyproject [tool.uv.sources]), so amd64 images carry no CUDA.
 RUN uv sync --frozen --no-dev --extra ml --no-install-project
 COPY alembic.ini ./
 COPY migrations ./migrations

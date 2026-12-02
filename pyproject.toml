@@ -36,6 +36,15 @@ ml = [
 [tool.uv]
 package = false
 
+# Linux images take CPU-only torch (PyPI's linux/amd64 wheel bundles CUDA, several GB). macOS keeps PyPI (MPS).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
 [tool.ruff]
 line-length = 120
 target-version = "py313"

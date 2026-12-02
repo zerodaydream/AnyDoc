@@ -1,6 +1,7 @@
 """Run untrusted-file parsing in a child process with a wall-clock timeout and memory cap."""
 
 import multiprocessing as mp
+import os
 import resource
 import sys
 import time
@@ -12,13 +13,28 @@ from backend.core.errors import InvalidFile, TransientError
 from backend.extraction import progress
 
 _ctx = mp.get_context("spawn")
+# The cap is on resident memory, checked by the parent. Address space is only a loose backstop: ONNX Runtime and
+# BLAS reserve far more than they touch (per CPU thread), so an address-space cap equal to the real need fails them.
+_AS_BACKSTOP = 8
+_WATCH_S = 0.2
+_PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+_TOO_BIG = ("too_complex", "This file needs more memory to read than allowed.")
+
+
+def _rss_mb(pid: int) -> float | None:
+    """Resident memory of a process from /proc (Linux); None where /proc is absent (macOS)."""
+    try:
+        with open(f"/proc/{pid}/statm") as f:
+            return int(f.read().split()[1]) * _PAGE / (1024 * 1024)
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def _child(conn: Connection, mem_mb: int, fn: Callable[..., Any], args: tuple[Any, ...]) -> None:
     try:
-        # shortcut: macOS ignores RLIMIT_AS; the timeout is the only hard guard there. Linux (Docker) enforces it.
+        # shortcut: macOS has neither RLIMIT_AS nor /proc; the timeout is the only hard guard there.
         if sys.platform != "darwin":
-            limit = mem_mb * 1024 * 1024
+            limit = mem_mb * _AS_BACKSTOP * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
         progress.attach(lambda fraction, label: conn.send(("progress", (fraction, label))))
         conn.send(("ok", fn(*args)))
@@ -27,7 +43,7 @@ def _child(conn: Connection, mem_mb: int, fn: Callable[..., Any], args: tuple[An
     except TransientError as e:  # infrastructure (e.g. a model download), not the file: the job is retried
         conn.send(("transient", str(e)))
     except MemoryError:
-        conn.send(("invalid", ("too_complex", "This file needs more memory to read than allowed.")))
+        conn.send(("invalid", _TOO_BIG))
     except Exception as e:  # noqa: BLE001 - any parser crash on untrusted input is a file problem
         conn.send(("invalid", ("parse_failed", f"The file couldn't be read ({type(e).__name__}).")))
     finally:
@@ -50,8 +66,16 @@ def run_sandboxed(
     deadline = time.monotonic() + timeout_s
     try:
         while True:
-            if not parent.poll(max(0.0, deadline - time.monotonic())):
+            left = deadline - time.monotonic()
+            if left <= 0:
                 raise InvalidFile("parse_timeout", f"Reading this file took longer than {int(timeout_s)} s.")
+            ready = parent.poll(min(left, _WATCH_S))
+            # shortcut: only the child itself is measured, not programs it starts (ffmpeg, LibreOffice).
+            rss = _rss_mb(proc.pid) if proc.pid else None
+            if rss is not None and rss > mem_mb:
+                raise InvalidFile(*_TOO_BIG)
+            if not ready:
+                continue
             try:
                 kind, payload = parent.recv()
             except EOFError:

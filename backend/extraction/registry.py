@@ -155,7 +155,7 @@ def budget(h: FormatHandler) -> tuple[int, int]:
     if getattr(h, "uses_asr", False):
         return s.asr_timeout_s, max(s.parse_memory_mb, s.asr_memory_mb)
     if getattr(h, "uses_ocr", False):  # OCR runs ~5 s a page on CPU
-        return s.ocr_timeout_s, s.parse_memory_mb
+        return s.ocr_timeout_s, max(s.parse_memory_mb, s.ocr_memory_mb)
     return s.parse_timeout_s, s.parse_memory_mb
 
 

@@ -107,6 +107,31 @@ def test_sandbox_timeout_and_crash() -> None:
     assert e.value.code == "parse_crashed"
 
 
+def _hog(mb: int) -> int:
+    import time
+
+    held = b"\x01" * (mb * 1024 * 1024)  # written, so every page is resident (calloc'd zeros may not be)
+    time.sleep(2)
+    return len(held)
+
+
+@pytest.mark.skipif(not Path("/proc/self/statm").exists(), reason="resident-memory cap needs Linux /proc")
+def test_sandbox_caps_resident_memory_not_address_space() -> None:
+    # 300 MB resident under a 200 MB cap is stopped by the watchdog; the address-space backstop (8x) is not hit.
+    with pytest.raises(InvalidFile) as e:
+        run_sandboxed(_hog, 300, timeout_s=20, mem_mb=200)
+    assert e.value.code == "too_complex"
+    assert run_sandboxed(_hog, 50, timeout_s=20, mem_mb=200) == 50 * 1024 * 1024
+
+
+def test_ocr_formats_get_the_ocr_memory_budget() -> None:
+    from backend.extraction.formats.image.handler import ImageHandler
+    from backend.extraction.formats.pdf.handler import PdfHandler
+    from backend.extraction.registry import budget
+
+    assert budget(PdfHandler())[1] >= 2048 and budget(ImageHandler())[1] >= 2048
+
+
 def test_sandbox_runs_extractor(tmp_path: Path) -> None:
     from backend.document_ir.models import ExtractLimits
     from backend.extraction.formats.pdf.handler import PdfHandler

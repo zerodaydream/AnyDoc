@@ -38,6 +38,24 @@ Read this first every session. Update it last.
   500 MB and 60 min for video, audio lowered to 60 min too; `.mp4 .mov .m4v .webm .mkv`; evals skipped; no MoviePy;
   "implement it elegantly".
 
+- **M-Prod — Production hardening: in progress (started 2026-12-02, ahead of M2; evals still skipped).** Owner
+  scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
+  tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
+  OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
+  (10) load + large-file tests. **Part 1 done, uncommitted, awaiting owner review.**
+
+## M-Prod part 1 — Linux readiness (2026-12-02, D22 results)
+- `pyproject.toml`: Linux takes CPU-only torch from the PyTorch index; lock relocked (no CUDA wheels).
+- Images built: `linux/amd64` 4.84 GB (emulated; memory limits not testable under Rosetta), `linux/arm64` 4.41 GB.
+- Fixed: sandbox capped address space, which broke all OCR on Linux. Now a resident-memory watchdog (`/proc`) is the
+  cap and `RLIMIT_AS` an 8x backstop; `OCR_MEMORY_MB` 2048. Measured peaks in D22.
+- Fixed font-dependent OCR rules (signature size, wide signature vs picture, slide heading); test font falls back to
+  Noto Sans on Linux so OCR/video tests run there (57 were skipped).
+- New `scripts/sandbox_check.py`: reads files through their sandbox budget, prints time, peak RSS, outcome.
+- Tests: macOS 618 passed + 1 skipped; Linux arm64 619 passed. ruff, mypy strict clean.
+- Noted for part 9: compose mounts the Hugging Face cache at `/root/.cache` but the image runs as `app`; speech
+  models (`/data/models`) have no volume in compose.
+
 ## Help page + composer note (2026-12-02, owner request)
 - Help icon beside Terms opens `#/help` (over the open conversation; Back returns to it). Text from its own config
   `backend/help.json` via `GET /api/help`: one entry per enabled format (title, summary, how it is read, example
@@ -765,15 +783,13 @@ Read this first every session. Update it last.
 - Figure labels in papers can be detected as headings (affects section_path only).
 - Reading order is PDFium content order + line grouping; complex multi-column/table layouts untested on real samples.
 - Scanned PDFs fail with `no_text_layer` (OCR is M10). Encrypted PDFs fail with a clear message (no test fixture).
-- macOS ignores RLIMIT_AS: parser memory cap is enforced only in Linux containers; timeout applies everywhere.
+- macOS has no /proc: the resident-memory cap applies only on Linux; the timeout applies everywhere.
 - No PDF thumbnails yet. No Playwright test runner — a playwright-core script using an installed browser.
-- Backend Docker image not built yet (torch layer ~1 GB download) — awaiting owner OK.
 - Hybrid retrieval exercised only in tests (live docs fit the full-context budget).
 
 ## Blocked / waiting on owner
 - Evaluation documents + questions (blocks M2).
 - `LANGSMITH_API_KEY` (tracing is a no-op until set).
-- OK to build the backend Docker image.
 
 ## Next
 - M12: owner review; try real videos (phone, screen recording, a 60-minute meeting); browser pass of Correct mode

@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     pptx_render_timeout_s: int = 60
     # Formats that may run OCR (images, scanned PDF pages, ADR-0013) get a longer sandbox budget: ~5 s per page on CPU.
     ocr_timeout_s: int = 1800
+    # OCR models peak ~1.2 GB resident on a 12 MP photo, ~1 GB on a 20-page scan (Linux, 2026-12-02); not per page.
+    ocr_memory_mb: int = 2048
     # Audio (ADR-0014): local speech recognition + speaker diarization, ~0.4 x real time on 2 CPU threads. The
     # recogniser needs ~1 GB beside the decoded recording (~230 MB an hour), so audio gets its own sandbox budget.
     # A 60-minute video: speech ~15 min, frames + OCR ~5 min, a transcode (non-H.264 originals) ~12 min (D21).

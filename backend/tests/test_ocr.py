@@ -25,7 +25,7 @@ from backend.ocr.types import OcrLine, OcrWord
 from backend.tests.ocrgen import FONT, save, scanned_pdf, scribble, text_page
 from backend.tests.pdfgen import Page, Text, make_pdf
 
-pytestmark = pytest.mark.skipif(not Path(FONT).exists(), reason="needs the macOS Arial font to draw test pages")
+pytestmark = pytest.mark.skipif(not Path(FONT).exists(), reason="needs a test font to draw test pages")
 LIMITS = ExtractLimits(max_pages=500, max_chars=2_000_000)
 BODY = [
     "Invoice No. 4471-B issued by Kittiwake Lettings Ltd",
@@ -403,3 +403,39 @@ def test_vision_citations_are_flagged_and_labelled_in_the_prompt() -> None:
             self.content, self.format_metadata = content, meta
 
     assert 'origin="ai_vision"' in build_prompt("who signed?", [("b0", B())], [])
+
+
+def _sized_line(text: str, y: float, h: float) -> OcrLine:
+    return OcrLine([OcrWord(t, 1.0, (70.0, y, 300.0, y + h)) for t in text.split()], (70.0, y, 300.0, y + h), 1.0)
+
+
+def test_slide_heading_is_measured_against_the_other_lines() -> None:
+    # Three lines (73, 48, 56 px, as Noto Sans draws a slide): the median of all three (56) would hide the heading.
+    paras = paragraphs(
+        [
+            _sized_line("Revenue", 60, 73),
+            _sized_line("Q3 revenue: 4.2 million", 200, 48),
+            _sized_line("Up 18% on Q2", 280, 56),
+        ]
+    )
+    assert [p.heading for p in paras] == [True, False]
+    assert not paragraphs([_sized_line("Alone", 60, 73)])[0].heading
+
+
+def test_stray_ink_one_line_tall_is_kept_but_a_rule_is_not() -> None:
+    import numpy as np
+
+    gray = np.full((400, 800), 255, dtype=np.uint8)
+    gray[100:146, 100:460] = 0  # a mark about one line (46 px) tall: a small signature
+    gray[300:304, 100:700] = 0  # a thin rule
+    blobs = engine._stray_ink(gray, [], 46.0)
+    assert len(blobs) == 1 and blobs[0][0] <= 100 and blobs[0][2] >= 460
+
+
+def test_wide_short_signature_on_a_small_image_is_a_mark_not_a_figure() -> None:
+    # 460 x 60 of ink on a 1200 x 600 image covers more than FIGURE_SHARE, but it is only ~2 lines tall.
+    img, _ = text_page(["Board minutes for 30 November 2026", "Signature:"], size=(1200, 600))
+    sig = scribble(img, 260, 190, width=460)
+    page = engine.read_image(img)
+    assert not page.figures
+    assert any(r[0] <= sig[0] + 20 and r[2] >= sig[2] - 20 for r in page.unread)

@@ -20,7 +20,11 @@ def paragraphs(lines: list[OcrLine]) -> list[OcrParagraph]:
         out += _group(sorted(leaf, key=lambda ln: (ln.box[1], ln.box[0])), h)
     for p in out:
         words = sum(len(ln.words) for ln in p.lines)
-        p.heading = len(p.lines) == 1 and words <= HEADING_WORDS and p.lines[0].height >= HEADING_SIZE * h
+        if len(p.lines) != 1 or words > HEADING_WORDS:
+            continue
+        # Body height from the other lines: on a short page (a slide) the heading itself would lift the median.
+        body = [ln.height for ln in lines if ln is not p.lines[0]]
+        p.heading = bool(body) and p.lines[0].height >= HEADING_SIZE * statistics.median(body)
     return out
 
 

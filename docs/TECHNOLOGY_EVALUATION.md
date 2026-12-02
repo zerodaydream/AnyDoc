@@ -785,3 +785,90 @@ threshold); video now describes only frames under 20 chars.
 **Not verified:** real recordings (phone video, screen recordings with scrolling, camera footage), a 60-minute video
 through the full app, Linux container memory with a transcode under `RLIMIT_AS`, Safari playback of the remuxed copy,
 the Debian ffmpeg's libx264 in a built image.
+
+## D22. Production hosting and Linux readiness (M-Prod) — added 2026-12-02
+
+**Question:** can AnyDoc run on Linux cloud hosts (development is on macOS), and which hosting fits? Recommendation
+only; nothing here is built, measured or adopted. Supabase, Vercel and Cloudflare R2 are not yet evaluated against the
+code.
+
+**Hosting recommendation (unverified: pricing and limits not checked).**
+- Frontend: static Vite build on Cloudflare Pages (the brief's choice). Vercel would work equally well.
+- Backend API and workers: a container host (Fly.io, Railway, Render or similar), not Vercel serverless. The backend
+  runs ffmpeg, local speech models, 500 MB video uploads, jobs lasting minutes and streamed chat. Serverless time,
+  body-size and process limits do not fit (from memory, not checked). Split API and ingestion worker so heavy video
+  jobs do not starve chat. Video peaked at 963 MB, so plan at least 1–2 GB per container.
+- Postgres: managed (Supabase or Neon). Supabase fits "managed Postgres" in the brief. Use the direct or session
+  connection: its transaction pooler can break asyncpg prepared statements (not tested here). Which extensions the
+  migrations need (for example `pgvector`) is not yet checked against Supabase.
+- File storage: Cloudflare R2 through the existing `Storage` interface (brief section 4: S3-compatible, signed URLs,
+  Range). Google Drive `drive.file` (D17) suits a single-owner demo, not a hosted multi-user service.
+- Auth: Supabase Auth could fill the "real auth" item; it needs its own evaluation before adoption.
+
+**Linux readiness (from the code, not from a Linux run).**
+- Ready: `infrastructure/docker/backend.Dockerfile` builds on `python:3.13-slim` with LibreOffice, fonts and ffmpeg;
+  `docker-compose.yml` already runs the stack in Linux containers. The only OS-specific code is
+  `backend/extraction/sandbox.py`, which skips `RLIMIT_AS` on macOS; Linux enforces it.
+- **Not verified:** extraction memory under `RLIMIT_AS` on Linux for OCR, audio and video (largest risk: a limit
+  macOS never applied could fail jobs); Docker build with ffmpeg and libx264; PPTX rendering and CJK fonts on
+  Linux; torch on `linux/amd64` (the lock bundles CUDA there; pin a CPU index before building amd64 images);
+  Safari playback of the remuxed video; H.264 licensing for hosted encoding.
+
+**Next step:** build the image for `linux/amd64`, run the test suite inside it, and run one real file per format
+with the limit active. Needs owner approval first (large download).
+
+**Results (M-Prod part 1, 2026-12-02; owner approved the download).**
+- torch: Linux now resolves `torch 2.15.0+cpu` from the PyTorch CPU index (`[tool.uv.sources]`, marker
+  `sys_platform == 'linux'`); the relock dropped every `nvidia-*` wheel and `triton`. macOS lock unchanged (MPS).
+- `linux/amd64` image (emulated on the M2): builds, 4.84 GB; ffmpeg has `libx264` and `aac`; LibreOffice 26.8.3;
+  30 CJK fonts. Suite: everything passed except tests needing a font or memory limits (below). Memory-limit results
+  under emulation are not valid: `RLIMIT_AS` breaks Rosetta itself (`rosetta error: mmap_anonymous_rw mmap failed`).
+- Native `linux/arm64` image: 4.41 GB. This is where the kernel limit was checked.
+- **Bug found and fixed:** with the 1024 MB `RLIMIT_AS`, every OCR read failed on Linux (image, HEIC, scanned PDF,
+  video frames) while using only 78–465 MB resident; it still failed at 2048 MB and passed at 4096 MB. ONNX Runtime
+  and BLAS reserve address space per CPU thread, so an address-space cap tracks core count, not need. The sandbox now
+  caps resident memory (parent reads `/proc/<pid>/statm` every 0.2 s and stops the child over the cap) and keeps
+  `RLIMIT_AS` only as an 8x backstop. Programs the child starts (ffmpeg, LibreOffice) are not measured.
+- Measured peaks (resident, Linux arm64, one process per file): text formats 62–156 MB; 12 MP photo 1.22 GB;
+  20-page 200 dpi scan 955 MB (does not grow with pages); 2-page scan 928 MB; audio 1.0 GB; short video 1.16 GB.
+  OCR got its own cap, `OCR_MEMORY_MB` 2048 (was the 1024 MB parse cap).
+- **Font-dependent OCR rules (found because Linux has Noto Sans, not Arial):** a signature about one line tall was
+  dropped (`_stray_ink` needed 1.5 lines; now 1); a wide, short signature on a small image was called a picture
+  (now a picture must also be 3+ lines tall); a slide heading was missed because the median line height included
+  the heading itself (now measured against the other lines). Regression tests added; the suite passes with both fonts.
+- PPTX CJK on Linux: a slide with Japanese, Chinese and Korean text rendered by LibreOffice and every word matched
+  (D18's macOS gap does not occur in the image).
+- Final: macOS 618 passed, 1 skipped (Linux-only watchdog test); Linux arm64 619 passed. 14 sample files (one per
+  format, plus HEIC) read within limits via `python -m scripts.sandbox_check`.
+- Still not verified: amd64 memory behaviour on a real (non-emulated) x86 host; Safari playback of remuxed video;
+  H.264 licensing for hosted encoding; a 60-minute video under the new cap.
+
+## D23. Authentication provider (M-Prod) — added 2026-12-02
+
+**Question:** which hosted login service should replace the local single-user stub at scale? Owner chose **Supabase
+Auth** (2026-12-02) after this comparison.
+
+**How it plugs in.** The backend gets a new `AuthProvider` that checks each request's bearer JWT against the
+provider's public keys (JWKS), cached in memory. No per-request call to the provider and no password storage in
+AnyDoc. Only this provider changes if the vendor changes. `LocalSingleUserAuth` stays for development and tests.
+
+| | Supabase Auth | Clerk | Auth0 |
+|---|---|---|---|
+| Free | 50,000 MAU | 50,000 retained users | 25,000 MAU |
+| Paid | Pro $25/mo incl. 100,000 MAU, then $0.00325/MAU | Pro $25/mo incl. 50,000, then $0.02/user | B2C Essentials $35/mo for 500 MAU, $700/mo at 10,000 |
+| Fit | Matches the brief's managed Postgres; UI is ours | Best prebuilt UI; ~6x cost per user above free | Strongest enterprise SSO; highest cost |
+
+**Verified (Supabase docs):** MAU quotas and overage rate; asymmetric signing keys (RS256 default, ES256 optional)
+with public keys at `https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`, so verification is local;
+the endpoint returns no keys while a project still uses the legacy HS256 secret, so asymmetric keys must be turned on.
+Free projects pause after a week idle, so launch needs Pro.
+
+**Not verified:** Clerk and Auth0 figures come from third-party summaries that disagree in places (Clerk's billing
+unit, Auth0 Professional price); neither vendor's own pricing page was read. Supabase CLI local ES256 support has an
+open issue (supabase/cli#4488); tests will use locally generated keys and a fake JWKS, not the CLI.
+
+**Not chosen:** self-hosted Keycloak / Ory (no per-user fee, but another service to run and secure).
+
+Sources: supabase.com/docs/guides/platform/manage-your-usage/monthly-active-users,
+supabase.com/docs/guides/auth/signing-keys, supabase.com/docs/guides/auth/jwts, casdoor.com/blog/auth0-pricing,
+isuptime.com/blog/clerk-pricing-2026, idsync.com/guides/clerk-pricing, idsync.com/guides/auth0-pricing.
