@@ -15,6 +15,7 @@ export function Tooltip({
   delay = 380,
   side = 'bottom',
   className = 'block',
+  compact = false,
 }: {
   content: ReactNode
   children: ReactNode
@@ -22,6 +23,7 @@ export function Tooltip({
   delay?: number
   side?: 'bottom' | 'right'
   className?: string // "contents" keeps the wrapper out of layout (buttons placed absolutely)
+  compact?: boolean // a one-line hint beside small text (a message's date): smaller and closer
 }) {
   const anchor = useRef<HTMLSpanElement>(null)
   const tip = useRef<HTMLDivElement>(null)
@@ -36,7 +38,7 @@ export function Tooltip({
       const el = anchor.current
       if (!el || !when()) return
       const r = rectOf(el)
-      setPos(side === 'right' ? { left: r.right + 10, top: r.top + r.height / 2 } : { left: r.left + r.width / 2, top: r.bottom + 8 })
+      setPos(side === 'right' ? { left: r.right + (compact ? 6 : 10), top: r.top + r.height / 2 } : { left: r.left + r.width / 2, top: r.bottom + 8 })
     }, delay)
   }
   const hide = () => {
@@ -91,7 +93,13 @@ export function Tooltip({
             className={`pointer-events-none fixed z-[90] ${side === 'right' ? '-translate-y-1/2' : '-translate-x-1/2'}`}
           >
             {side === 'right' ? (
-              <div className="ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]">
+              <div
+                className={
+                  compact
+                    ? 'ad-tip whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-[12px] leading-4 text-fg shadow-[0_4px_12px_rgb(0_0_0/0.18)]'
+                    : 'ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]'
+                }
+              >
                 {content}
               </div>
             ) : (

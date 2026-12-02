@@ -5,7 +5,12 @@ const DAY = 24 * HOUR
 
 const dayMonth = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const dayMonthYear = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', hour12: true })
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true }) // always 12-hour with AM/PM
+
+/** Formats with the day period upper-cased ("pm" in some locales becomes "PM"). */
+const upperPeriod = (f: Intl.DateTimeFormat, t: number) =>
+  f.formatToParts(t).map((p) => (p.type === 'dayPeriod' ? p.value.toUpperCase() : p.value)).join('')
 
 export function ago(iso: string, now = Date.now()): string {
   const t = new Date(iso).getTime()
@@ -18,4 +23,15 @@ export function ago(iso: string, now = Date.now()): string {
   return (new Date(t).getFullYear() === new Date(now).getFullYear() ? dayMonth : dayMonthYear).format(t)
 }
 
-export const stamp = (iso: string) => full.format(new Date(iso))
+export const stamp = (iso: string) => upperPeriod(full, new Date(iso).getTime())
+
+/** A chat message's time in the reader's timezone: "Today, 11:05 PM", "Yesterday, 11:05 PM", "Nov 12, 11:05 PM". */
+export function messageTime(iso: string, now = Date.now()): string {
+  const t = new Date(iso).getTime()
+  const midnight = new Date(now).setHours(0, 0, 0, 0)
+  const day =
+    t >= midnight ? 'Today'
+    : t >= new Date(midnight).setDate(new Date(midnight).getDate() - 1) ? 'Yesterday'
+    : (new Date(t).getFullYear() === new Date(now).getFullYear() ? dayMonth : dayMonthYear).format(t)
+  return `${day}, ${upperPeriod(clock, t)}`
+}

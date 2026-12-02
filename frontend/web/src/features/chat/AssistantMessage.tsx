@@ -14,6 +14,8 @@ import { answerText } from './answerText'
 import { ActionButton, CopyButton } from './MessageActions'
 import { RewriteMenu } from './RewriteMenu'
 import { WebAnswer } from './WebAnswer'
+import { messageTime, stamp } from '../../lib/time'
+import { Tooltip } from '../../components/ui/Tooltip'
 
 type Props = {
   id: string
@@ -35,6 +37,7 @@ type Props = {
   onFeedback?: (messageId: string, f: Feedback | null) => void
   onRewrite?: (style: RewriteStyle) => void // its question asked again (hidden while another answer streams)
   onShare?: () => void // opens the public-link dialog for this answer
+  createdAt?: string // when the answer was saved: shown under the actions, in the reader's timezone
 }
 
 const toCitation = (c: Closest): Citation => ({ ...c, match: 'exact', score: 0, flags: [] })
@@ -49,7 +52,7 @@ function abstainText(webSearching: string | null | undefined, web: WebResult | n
 const SHOWN = 3
 const HOLD_MS = 1500 // longest the answer waits for its reasoning to be shown
 
-export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite, onShare }: Props) {
+export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite, onShare, createdAt }: Props) {
   const [expanded, setExpanded] = useState(false)
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
@@ -173,6 +176,14 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
               <CopyButton text={answerText(segs)} label="Copy" />
             )}
           </div>
+        )}
+
+        {createdAt && hasText && !streaming && (
+          <Tooltip content={stamp(createdAt)} side="right" compact className="mt-1 block w-fit">
+            <time dateTime={createdAt} className="font-sans text-[12px] text-muted">
+              {messageTime(createdAt)}
+            </time>
+          </Tooltip>
         )}
 
         {abstained && closest.length > 0 && (

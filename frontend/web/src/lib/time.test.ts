@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago } from './time'
+import { ago, messageTime, stamp } from './time'
 
 describe('ago', () => {
   const now = new Date(2026, 10, 28, 15, 0, 0).getTime()
@@ -12,5 +12,21 @@ describe('ago', () => {
     expect(ago(at(2026, 10, 27, 23, 0), now)).toBe('Yesterday')
     expect(ago(at(2026, 10, 12, 10, 0), now)).toMatch(/12/)
     expect(ago(at(2025, 10, 12, 10, 0), now)).toMatch(/2025/)
+  })
+})
+
+describe('messageTime', () => {
+  const now = new Date(2026, 10, 28, 15, 0, 0).getTime()
+  const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m, d, h, min).toISOString()
+
+  it('names the day, then the local clock time', () => {
+    expect(messageTime(at(2026, 10, 28, 9, 30), now)).toMatch(/^Today, 9:30\s?AM$/)
+    expect(messageTime(at(2026, 10, 27, 23, 5), now)).toMatch(/^Yesterday, 11:05\s?PM$/)
+    expect(messageTime(at(2026, 10, 12, 10, 0), now)).toMatch(/12.*, .*10:00/)
+    expect(messageTime(at(2025, 10, 12, 10, 0), now)).toMatch(/2025/)
+  })
+
+  it('keeps the full stamp on a 12-hour clock with upper-case AM/PM', () => {
+    expect(stamp(new Date(2026, 10, 27, 23, 5).toISOString())).toMatch(/11:05\s?PM$/)
   })
 })

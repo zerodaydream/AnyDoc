@@ -253,7 +253,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               )
             ) : (
               <Fragment key={m.id}>
-                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} />
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} createdAt={m.created_at} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
                   <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>

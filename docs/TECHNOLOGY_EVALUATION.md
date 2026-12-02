@@ -940,3 +940,41 @@ jurisdiction endpoint, missing settings. Backend suite 678 passed, 1 skipped. **
 live R2 bucket (no bucket or token yet); that R2 checks `x-amz-content-sha256` (standard SigV4, not stated on R2's
 page); path-style addressing (not stated); `206`/`Content-Range` from R2 (Range is listed, status not stated);
 throughput and latency.
+
+## D25. Managed Postgres host (M-Prod part 9) — added 2026-12-03, recommendation only
+
+**What the code needs (from the repo).** Postgres 17 (compose image `pgvector/pgvector:0.8.7-pg17`); `pgvector` with
+an HNSW index on 640-dim embeddings (`0001_initial_schema`); generated `tsvector` columns; procrastinate on the same
+database, whose worker keeps one `LISTEN` connection (procrastinate docs: "Procrastinate will use one connection to
+listen to server-side NOTIFY calls"; `--no-listen-notify` falls back to polling) and claims jobs with
+`SELECT FOR UPDATE`; SQLAlchemy `pool_size=10` per process (`backend/core/db.py`, hard-coded). So: a direct or
+session-mode connection (transaction poolers drop LISTEN/NOTIFY on Supabase, Neon and Railway per their docs), and
+roughly 25 connections per API + worker pair.
+
+**Hosts (official docs and pricing, read 2026-12-03).**
+- **Supabase.** Free: 500 MB DB, Nano 0.5 GB RAM, 60 connections, paused after 1 week idle, no automatic backups.
+  Pro from $25/month incl. $10 compute credit (Micro: 1 GB RAM, 60 direct / 200 pooler connections; Small: $15,
+  2 GB, 90 / 400), 8 GB disk then $0.125/GB, 7 daily backups, PITR $100/month per 7 days, spend cap on by default, no
+  idle pause. Direct connection is IPv6 unless the IPv4 add-on (Pro, price not read); the shared pooler's session
+  mode (port 5432) is IPv4 on all plans and keeps LISTEN/NOTIFY. pgvector available; its version, HNSW support
+  statement, default Postgres version and region list were not found on the pages read.
+- **Neon.** Postgres 14–19 (18 default); pgvector with HNSW on every plan. Pooler is PgBouncer transaction mode (no
+  LISTEN/NOTIFY); direct 0.25 CU = 112 connections. Free: 1 GB/project, 100 CU-hours, scale to zero after 5 min
+  (cannot be disabled; session state such as listeners is lost on suspend). Launch: $0.106/CU-hour, $0.35/GB-month,
+  restore window up to 7 days, scale to zero can be disabled. No India region (closest Singapore).
+- **DigitalOcean.** Postgres 15–18; pgvector. Cheapest 1 GiB / 1 vCPU $15.15/month + $0.215/GiB (10 GiB min), only 22
+  backend connections; PITR 7 days; has Bangalore (BLR1).
+- **Render.** Postgres 13–18; pgvector. $6 plan is 256 MB RAM, 100 connections; PITR 3 days (Hobby) / 7 (Pro); no
+  India region listed. Larger tiers not read.
+- **Railway.** pgvector only as a marketplace template; metered RAM $10/GB-month; versions and regions not stated.
+
+**Recommendation: Supabase Pro, Small compute (~$30/month: $25 plan + $5 above the Micro credit).** Reasons: Supabase
+already holds Auth (one vendor, one project); 90 direct connections fit two API + worker pairs; daily backups and a
+spend cap are included; no idle pause. Connect the API and worker through the session pooler (IPv4) or direct with
+IPv6. Staging: Neon Free or Supabase Free (both lack the backups production needs). DigitalOcean is the pick if India
+data residency is required (Bangalore) and pool sizes are lowered to fit 22 connections.
+
+**Code changes needed for any host (not built):** pool size from config instead of the hard-coded 10; TLS in
+`DATABASE_URL` (`sslmode=require`); run migrations on the direct/session connection.
+**Not verified:** Supabase's pgvector version (HNSW needs 0.5+), Postgres version, Mumbai region and IPv4 add-on price;
+procrastinate behind any pooler; latency between the chosen container host and the database region.
