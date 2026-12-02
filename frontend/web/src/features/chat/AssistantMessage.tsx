@@ -1,4 +1,4 @@
-import { CircleAlert, ChevronDown, Lightbulb, Square } from 'lucide-react'
+import { CircleAlert, ChevronDown, Lightbulb, Share, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Feedback, RewriteStyle, Segment, WebResult } from '../../lib/api'
@@ -11,7 +11,7 @@ import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
 import { AnswerFeedback } from './AnswerFeedback'
 import { answerText } from './answerText'
-import { CopyButton } from './MessageActions'
+import { ActionButton, CopyButton } from './MessageActions'
 import { RewriteMenu } from './RewriteMenu'
 import { WebAnswer } from './WebAnswer'
 
@@ -34,6 +34,7 @@ type Props = {
   feedback?: Feedback | null
   onFeedback?: (messageId: string, f: Feedback | null) => void
   onRewrite?: (style: RewriteStyle) => void // its question asked again (hidden while another answer streams)
+  onShare?: () => void // opens the public-link dialog for this answer
 }
 
 const toCitation = (c: Closest): Citation => ({ ...c, match: 'exact', score: 0, flags: [] })
@@ -48,7 +49,7 @@ function abstainText(webSearching: string | null | undefined, web: WebResult | n
 const SHOWN = 3
 const HOLD_MS = 1500 // longest the answer waits for its reasoning to be shown
 
-export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite }: Props) {
+export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite, onShare }: Props) {
   const [expanded, setExpanded] = useState(false)
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
@@ -149,7 +150,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
 
         {hasText && !streaming && (
           <div className="-ml-1.5 mt-2 flex flex-wrap items-center gap-0.5 font-sans">
-            {/* Order: thumbs up, thumbs down, copy, rewrite. Without a saved answer id only Copy shows. */}
+            {/* Order: thumbs up, thumbs down, copy, share, rewrite. Without a saved answer id only Copy shows. */}
             {sessionId ? (
               <AnswerFeedback
                 sessionId={sessionId}
@@ -159,6 +160,11 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
                 after={
                   <>
                     <CopyButton text={answerText(segs)} label="Copy answer" />
+                    {onShare && (
+                      <ActionButton label="Share" onClick={onShare}>
+                        <Share size={14} aria-hidden />
+                      </ActionButton>
+                    )}
                     {onRewrite && !abstained && <RewriteMenu onPick={onRewrite} />}
                   </>
                 }

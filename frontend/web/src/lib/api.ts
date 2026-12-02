@@ -186,6 +186,29 @@ export type MessageOut = {
   created_at: string
 }
 
+/** A public link the owner made: one answer ("message") or the whole conversation ("thread"). */
+/** "sources": the chat and cited passages only. "document" (Pro): also the whole file, viewer and download. */
+export type ShareAccess = 'sources' | 'document'
+export type ShareOut = { id: string; token: string; kind: 'message' | 'thread'; access: ShareAccess; title: string; created_at: string; expires_at: string }
+/** A cited quote as a share viewer gets it: the passage around the quote, never the document. */
+export type SharedCitation = Citation & { passage: { before: string; quote: string; after: string } | null }
+export type SharedMessage =
+  | { id: string; role: 'user'; content: string; rewrite?: { style: RewriteStyle } | null }
+  | { id: string; role: 'assistant'; status: string; segments: (Segment & { citations: SharedCitation[] })[]; web?: WebResult | null }
+export type PublicShare = {
+  kind: 'message' | 'thread'
+  access: ShareAccess // what this visit gets (a document link whose owner left Pro shows sources only)
+  document: DocumentOut | null // with public file URLs, on document links
+  title: string
+  document_title: string
+  document_format: string | null
+  created_at: string
+  expires_at: string
+  messages: SharedMessage[]
+}
+/** The public address of a share link (hash route, so any static host serves it). */
+export const shareUrl = (token: string) => `${location.origin}/#/s/${token}`
+
 export type RewriteStyle = 'detail' | 'shorter' | 'simpler'
 export type FeedbackReason = 'not_in_document' | 'wrong_source' | 'incomplete' | 'unclear' | 'other'
 /** The reader's rating of an answer; reasons and note only ever come with a thumbs down. */
@@ -270,6 +293,20 @@ export const api = {
     return res.json() as Promise<{ document_deleted: boolean }>
   },
   messages: (sessionId: string) => authFetch(`/api/sessions/${sessionId}/messages`).then(json<MessageOut[]>),
+  /** Shares an answer (with its question) or, without `messageId`, the whole conversation. Same target = same link. */
+  createShare: (sessionId: string, messageId?: string, access: ShareAccess = 'sources') =>
+    authFetch('/api/shares', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ session_id: sessionId, message_id: messageId ?? null, access }),
+    }).then(
+      json<ShareOut>,
+    ),
+  shares: () => authFetch('/api/shares').then(json<ShareOut[]>),
+  deleteShare: (id: string) => authFetch(`/api/shares/${id}`, { method: 'DELETE' }).then(json<{ deleted: number }>),
+  deleteAllShares: () => authFetch('/api/shares', { method: 'DELETE' }).then(json<{ deleted: number }>),
+  /** No sign-in: anyone with the token reads the snapshot. */
+  publicShare: (token: string) => fetch(`/api/public/shares/${encodeURIComponent(token)}`).then(json<PublicShare>),
   /** Saves a thumbs up/down on an answer; `{ rating: null }` clears it. */
   rateAnswer: (sessionId: string, messageId: string, f: Feedback | { rating: null }) =>
     authFetch(`/api/sessions/${sessionId}/messages/${messageId}/feedback`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(f) }).then(

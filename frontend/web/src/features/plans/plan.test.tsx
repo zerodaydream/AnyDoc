@@ -122,6 +122,8 @@ describe('the plans page', () => {
     expect(pro[0]).toEqual({ strong: '10 h', text: 'of audio and video a month' })
     expect(pro.map((p) => p.text)).toContain('Unlimited conversations')
     expect(planPoints(plansBody.free)[0].text).toBe('Try audio or video once, up to 10 minutes')
+    expect(planPoints({ ...plansBody.pro, share_document: true }).map((p) => p.text)).toContain('Share links with the whole document, to view and download')
+    expect(planPoints({ ...plansBody.free, share_document: false }).map((p) => p.text)).toContain('Share links with the cited sources')
   })
 })
 

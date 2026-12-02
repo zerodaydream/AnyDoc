@@ -64,6 +64,9 @@ async def client(database: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterato
     async def fake_cancel(job_id: int) -> bool:
         return True
 
+    from backend.security import ratelimit
+
+    ratelimit.reset()  # every test starts with fresh public-route counts
     monkeypatch.setattr(queue, "enqueue_ingest", fake_enqueue)
     monkeypatch.setattr(queue, "cancel", fake_cancel)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:

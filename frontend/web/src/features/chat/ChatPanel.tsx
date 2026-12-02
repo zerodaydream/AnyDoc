@@ -6,6 +6,7 @@ import { api, type DocumentOut, type Feedback, type MessageOut, type RewriteStyl
 import { postSse } from '../../lib/sse'
 import { useUi } from '../../stores/ui'
 import { applyEvent, numbered, startAnswer, stopAnswer, type LiveAnswer } from './answerReducer'
+import { ShareDialog } from '../share/ShareDialog'
 import { AssistantMessage } from './AssistantMessage'
 import { ModelControls } from './ModelControls'
 import { useModelChoice } from './modelChoice'
@@ -23,6 +24,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const history = useQuery({ queryKey: ['messages', session.id], queryFn: () => api.messages(session.id), enabled: ready })
   const outline = useQuery({ queryKey: ['outline', doc.id], queryFn: () => api.outline(doc.id), enabled: ready, staleTime: Infinity })
   const [live, setLive] = useState<LiveAnswer | null>(null)
+  const [sharing, setSharing] = useState<string | null>(null) // the answer whose share dialog is open
   // A saved rating goes into the cached history, so a re-render (or the live answer turning saved) keeps it.
   const rated = (id: string, feedback: Feedback | null) =>
     qc.setQueryData<MessageOut[]>(['messages', session.id], (old) => old?.map((m) => (m.id === id ? { ...m, feedback } : m)))
@@ -251,7 +253,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               )
             ) : (
               <Fragment key={m.id}>
-                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} />
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
                   <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
@@ -344,6 +346,22 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
           AnyDoc may make mistakes. Verify important information.
         </p>
       </form>
+      {sharing &&
+        (() => {
+          const i = messages.findIndex((m) => m.id === sharing)
+          const answer = messages[i]
+          if (!answer) return null
+          return (
+            <ShareDialog
+              sessionId={session.id}
+              messageId={answer.id}
+              title={session.title ?? doc.title}
+              question={messages[i - 1]?.role === 'user' ? messages[i - 1].content : ''}
+              segments={answer.segments}
+              onClose={() => setSharing(null)}
+            />
+          )
+        })()}
     </section>
   )
 }

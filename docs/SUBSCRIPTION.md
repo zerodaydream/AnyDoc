@@ -40,6 +40,7 @@ Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Bi
 | Models | Fast model only (flash-lite, or the Groq default) | Every model; large models (Pro or Gemini 4 class) capped at 150 questions per month |
 | Thinking level | minimal and low | All levels, including `high` and `xhigh` |
 | Web search in answers | 5 per day | 200 per day |
+| Share links | Sources only (chat + cited passages), 30 days | Sources links, or **with the whole document** (viewer + download), 7 days |
 | Speaker labels (diarization) | none | Yes |
 | Video AI frame descriptions | none | Yes |
 | Export answers with citations (Markdown or PDF) | none | Yes |

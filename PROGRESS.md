@@ -76,6 +76,26 @@ Read this first every session. Update it last.
 - The style is saved on the question (`messages.rewrite`, migration `0012_question_rewrite`) and returned by history.
 - Not verified: answer quality per style against a real model (tests use the fake provider).
 
+**Share links (owner decisions 2026-12-02: 30-day expiry, snapshots, no document access).**
+- Under an answer, Share (after Copy) opens a dialog: the question and answer preview, "Share a public link to this message", and Create link. Create link shows a spinner beside its label, copies the link, then says Copied (then Copy link). Shares that one Q&A.
+- Sidebar rows: rename and delete moved into a `…` menu (`components/ui/PopMenu.tsx`, portal, flips up near the bottom) with Share first. Share shows a spinner in place of its icon, copies the link, closes the menu and shows a green toast "Public link copied" with Manage links.
+- Manage links (toast action or the link icon in the sidebar footer) lists the owner's live links: name (opens it), type (Message / Conversation), date shared, expires, delete; "Delete all shared links" asks once.
+- Public page `/#/s/<token>` (hash route, no sign-in, outside AuthGate; adds `html.ad-page` so the page itself scrolls, since the app shell locks page scroll): title, the uploaded file name with its extension (long names shorten the stem, never the extension), shared date, read-only notice, the messages. Every source is open from the start: its number, location and the passage around the quote with the quote marked; selecting its [n] scrolls to it and rings it. The document file, viewer, offsets/regions, reasoning, suggestions and feedback are never sent.
+- Backend `backend/api/shares.py`: `POST/GET/DELETE /api/shares`, `DELETE /api/shares/{id}`, public `GET /api/public/shares/{token}` (`Cache-Control: no-store`, `X-Robots-Tag: noindex`). Table `shared_links` (migration `0013_shared_links`): owner/workspace scoped, cascades with its conversation, snapshot JSONB, `expires_at` = now + `SHARE_TTL_DAYS` (config.json LIMITS, default 30). Sharing the same answer/conversation again refreshes the snapshot and expiry and keeps the URL. Expired links are removed when the owner lists them. Token: `secrets.token_urlsafe(24)`.
+- Toasts: `stores/toast.ts` + `components/ui/Toaster.tsx` (new `--success` token in DESIGN.md). Clipboard after a network call uses a pending ClipboardItem on Safari (`lib/clipboard.ts`).
+- Not done: rate limiting on the public endpoint (none exists app-wide); not checked in a signed-in browser session; CORS allows only GET/POST (PATCH/DELETE/PUT already rely on same-origin hosting).
+
+**Share with the document (Pro; owner decisions 2026-12-03).**
+- Two kinds of link: Sources (default, every plan: chat + cited passages, never the file) and Document (Pro and Pro trial: also the full viewer with highlights and Download). One link of each kind per answer or conversation.
+- Share dialog: Pro sees two option cards (Sources only / With the document); the document choice shows a "Note:" line (view and download, 7 days, delete any time) and the button reads "Create link with document". Free sees no choice.
+- Sidebar menu: one Share item. Pro: it opens "Sources only" / "With document" inside the same menu (`PopMenu` item `children`); "With document" asks once (`ShareDocumentConfirm`). Free: Share makes a sources link at once.
+- Shared links: an Access column (Sources / Document badge).
+- Public page, document links: chat beside the real viewer (tabs on phones), Download in the header and the viewer toolbar; sources and [n] jump the viewer. The viewer reads its outline/corrections from `viewers/core/source.ts` (public routes, read-only: no Correct mode).
+- Owner app: a Download button in the viewer toolbar for every plan (`/api/documents/{id}/file?download=1`, attachment).
+- Backend: `shared_links.access` + `version_id` (migration `0014_share_access`, pinned to the version shared). `share_document` plan allowance (Free off). Document links expire after `SHARE_DOCUMENT_TTL_DAYS` = 7. Public routes `/api/public/shares/{token}/file|renditions/{name}|outline|corrections` reuse `serve_file` / `serve_rendition` / `outline_items` from `api/documents.py`, `Cache-Control: no-store`. A document link whose owner is no longer on a plan that allows it falls back to sources at the next view (locations hidden, file 404).
+- Rate limits (`security/ratelimit.py`, per process, per visitor IP): pages 60/min, file/rendition reads 600/min, downloads 20/hour per link. Behind a proxy the client IP needs uvicorn `--proxy-headers`; multi-instance needs a shared store.
+- Not checked in a signed-in browser session against real storage (Drive/R2); preview used a generated PDF.
+
 **Stop on switch.**
 - Leaving a conversation while its answer streams opens "Stop this answer?", with Keep waiting (the default) and Stop and leave.
 - Closing the tab mid-answer gets the browser's own leave warning.

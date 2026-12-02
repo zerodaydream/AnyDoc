@@ -33,6 +33,7 @@ class Limits:
     taste_minutes: int = 0
     vision: bool = True
     free_models_only: bool = False
+    share_document: bool = True  # share links that include the whole document (viewer + download)
 
 
 DEFAULTS: dict[str, Limits] = {
@@ -52,6 +53,7 @@ DEFAULTS: dict[str, Limits] = {
         taste_minutes=10,
         vision=False,
         free_models_only=True,
+        share_document=False,
     ),
     "pro": Limits(
         max_file_mb=100,

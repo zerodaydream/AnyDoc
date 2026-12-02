@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ListTree, Maximize2, Minus, Plus, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ListTree, Maximize2, Minus, Plus, Search } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { api, type DocumentOut } from '../../lib/api'
+import type { DocumentOut } from '../../lib/api'
+import { Tooltip } from '../../components/ui/Tooltip'
 import { useUi } from '../../stores/ui'
 import type { ViewerHandle, ViewerState } from './contract'
 import { adapters, usesRenditions } from './registry'
+import { useViewerSource } from './source'
 import { ViewerPreparing } from './ViewerPreparing'
 
 const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-40'
@@ -21,9 +23,10 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
   const active = useUi((s) => s.active)
   const [step, setStep] = useState({ seq: -1, idx: 0 })
   const region = step.seq === active?.seq ? step.idx : 0
+  const source = useViewerSource(doc.id)
   const outline = useQuery({
-    queryKey: ['outline', doc.id],
-    queryFn: () => api.outline(doc.id),
+    queryKey: ['outline', source.key],
+    queryFn: source.outline,
     enabled: doc.status === 'ready',
     staleTime: Infinity,
   })
@@ -178,6 +181,11 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
           <button className={`${btn} max-sm:hidden`} onClick={() => handle.current?.zoom('fit-width')} disabled={idle} aria-label="Fit to width" title="Fit to width">
             <Maximize2 size={14} />
           </button>
+          <Tooltip content={`Download ${doc.filename}`}>
+            <a className={btn} href={`${doc.file_url}?download=1`} download={doc.filename} aria-label={`Download ${doc.filename}`}>
+              <Download size={15} aria-hidden />
+            </a>
+          </Tooltip>
           {state.modes && (
             <div role="radiogroup" aria-label="View" className="ml-2 flex h-8 shrink-0 items-center gap-0.5 rounded-lg p-0.5 text-[13px]">
               {state.modes.map((m) => (

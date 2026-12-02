@@ -32,6 +32,15 @@ class Conflict(AppError):
     status_code = 409
 
 
+class RateLimited(AppError):
+    """Too many requests from one visitor in a short time."""
+
+    status_code = 429
+
+    def __init__(self) -> None:
+        super().__init__("rate_limited", "Too many requests. Wait a moment and try again.")
+
+
 class InvalidFile(AppError):
     """Deterministic file problem: never retried."""
 

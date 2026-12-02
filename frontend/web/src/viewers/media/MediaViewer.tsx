@@ -1,8 +1,9 @@
 import { QueryClientContext } from '@tanstack/react-query'
 import { Pause, Play, RotateCcw, RotateCw, Undo2 } from 'lucide-react'
 import { memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { api, ApiError, type Corrections, type CorrectionsChange, type SourceLocation } from '../../lib/api'
+import { ApiError, type Corrections, type CorrectionsChange, type SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
+import { useViewerSource } from '../core/source'
 import { CorrectBar } from '../audio/CorrectBar'
 import {
   audioRegions,
@@ -54,6 +55,10 @@ const SCENE_LEAD_MS = 400 // a cited scene is shown this far past its start, cle
  * recogniser's transcript (which never changes), so word indices, times and citations keep working. */
 export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps & { kind: 'audio' | 'video' }) {
   const id = src.split('/').at(-2) ?? '' // src is /api/documents/{id}/file
+  const source = useViewerSource(id)
+  const canCorrect = !!source.correct
+  // Read-only on share pages: no Correct mode.
+  const modes = useMemo(() => (canCorrect ? MODES[kind] : MODES[kind].filter((m) => m.id !== 'correct')), [canCorrect, kind])
   const qc = useContext(QueryClientContext)
   const [doc, setDoc] = useState<Doc | null>(null)
   const [corrections, setCorrections] = useState<Corrections | null>(null)
@@ -92,12 +97,12 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
         if (!ctl.signal.aborted) setError(e.message || 'The video could not be displayed.')
       })
     // Without corrections (none saved, or they can't be read) the recogniser's transcript shows as it is.
-    api.corrections(id).then(
+    source.corrections().then(
       (c) => !ctl.signal.aborted && setCorrections(c),
       () => !ctl.signal.aborted && setCorrections(NO_CORRECTIONS),
     )
     return () => ctl.abort()
-  }, [renditions, id, kind])
+  }, [renditions, source, kind])
 
   const loaded = useMemo(() => (doc && corrections ? overlay(doc, corrections.edits) : null), [doc, corrections])
   const view = kind === 'video' && !frames ? null : loaded
@@ -106,29 +111,29 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
   useEffect(() => {
     if (error) onStateRef.current({ status: 'error', message: error })
     else if (!view) onStateRef.current({ status: 'loading' })
-    else onStateRef.current({ status: 'ready', scale: zoom, modes: MODES[kind], mode })
-  }, [view, error, zoom, mode, kind])
+    else onStateRef.current({ status: 'ready', scale: zoom, modes, mode })
+  }, [view, error, zoom, mode, modes])
 
   /** Save a change on top of the revision shown; a change made elsewhere meanwhile reloads instead. */
   const save = useCallback(
     async (change: Omit<CorrectionsChange, 'revision'>) => {
-      if (!corrections) return
+      if (!corrections || !source.correct) return
       setEditing(null) // the view changes under any open editor
       setBusy(true)
       setNotice(null)
       try {
-        setCorrections(await api.correct(id, { ...change, revision: corrections.revision }))
+        setCorrections(await source.correct({ ...change, revision: corrections.revision }))
         void qc?.invalidateQueries({ queryKey: ['document', id] }) // its corrected_at dates earlier answers
       } catch (e) {
         if (e instanceof ApiError && e.code === 'stale') {
-          setCorrections(await api.corrections(id).catch(() => corrections))
+          setCorrections(await source.corrections().catch(() => corrections))
           setNotice('The transcript was changed elsewhere, so it was reloaded. Make your change again.')
         } else setNotice(e instanceof Error ? e.message : 'The correction could not be saved.')
       } finally {
         setBusy(false)
       }
     },
-    [corrections, id, qc],
+    [corrections, id, qc, source],
   )
 
   // Follow playback: mark the spoken word straight in the DOM (no re-render of thousands of words), keep it in view

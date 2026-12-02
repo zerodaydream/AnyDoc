@@ -34,6 +34,12 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+/** Delete sits in the conversation's "…" menu. */
+async function askDelete(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Options for Version totals' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Delete' }))
+}
+
 describe('terms and deleting', () => {
   it('opens the terms from the sidebar and lists every point', async () => {
     const user = userEvent.setup()
@@ -49,7 +55,7 @@ describe('terms and deleting', () => {
     const user = userEvent.setup()
     const del = vi.spyOn(api, 'deleteSession').mockResolvedValue({ document_deleted: true })
     mount()
-    await user.click(await screen.findByRole('button', { name: 'Delete Version totals' }))
+    await askDelete(user)
     const notice = screen.getByRole('dialog', { name: 'Delete this conversation for good?' })
     expect(notice).toHaveTextContent('can’t be undone')
     await user.click(within(notice).getByRole('button', { name: 'terms on deleting your information' }))
@@ -65,12 +71,12 @@ describe('terms and deleting', () => {
     const user = userEvent.setup()
     const del = vi.spyOn(api, 'deleteSession').mockResolvedValue({ document_deleted: false })
     mount()
-    await user.click(await screen.findByRole('button', { name: 'Delete Version totals' }))
+    await askDelete(user)
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     expect(del).not.toHaveBeenCalled()
 
     localStorage.setItem('anydoc.deleteNoticeSeen', '1')
-    await user.click(screen.getByRole('button', { name: 'Delete Version totals' }))
+    await askDelete(user)
     expect(screen.queryByRole('dialog')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Confirm delete Version totals' }))
     await waitFor(() => expect(del).toHaveBeenCalledWith('s1'))
@@ -81,7 +87,7 @@ describe('terms and deleting', () => {
     localStorage.setItem('anydoc.deleteNoticeSeen', '1')
     vi.spyOn(api, 'deleteSession').mockRejectedValue(new Error('Its document is still being processed. Try again when it’s ready.'))
     mount()
-    await user.click(await screen.findByRole('button', { name: 'Delete Version totals' }))
+    await askDelete(user)
     await user.click(screen.getByRole('button', { name: 'Confirm delete Version totals' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('still being processed')
   })

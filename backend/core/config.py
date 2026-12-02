@@ -164,6 +164,12 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)
     history_turns: int = 6
+    share_ttl_days: int = Field(30, ge=1, le=365)  # a public share link works this long (api/shares.py)
+    share_document_ttl_days: int = Field(7, ge=1, le=365)  # ...and one that includes the whole document
+    # Per visitor (IP), per process: share pages, file/rendition reads and downloads (security/ratelimit.py).
+    share_rate_pages_per_min: int = 60
+    share_rate_files_per_min: int = 600  # video playback and pdf.js read in many Range requests
+    share_rate_downloads_per_hour: int = 20
     intent_timeout_s: float = 5.0  # routing a message (answering/intent.py); on timeout it is a document question
     # Web lookup when the document can't answer: the answer model asks for it with `web_query`, a search engine runs
     # it (backend/websearch/), and a second call answers only from the hits, quoting them. Sends the search query

@@ -155,6 +155,24 @@ class Message(Owned, Base):
     created_at: Mapped[datetime] = _now()
 
 
+class SharedLink(Owned, Base):
+    """A public, read-only snapshot of one answer or a whole conversation, opened by its token until it expires."""
+
+    __tablename__ = "shared_links"
+    __table_args__ = (Index("ix_shared_links_owner_created", "owner_id", "created_at"),)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the answer, for kind "message"
+    kind: Mapped[str] = mapped_column(String(16))  # message | thread
+    access: Mapped[str] = mapped_column(String(16), default="sources")  # sources | document (Pro)
+    version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the document version shared
+    title: Mapped[str] = mapped_column(String(200))
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)  # what viewers see; never the document file
+    created_at: Mapped[datetime] = _now()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class AuditLog(Owned, Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleHelp, LogOut, Moon, PanelLeftClose, Pencil, Plus, ScrollText, Sun, Trash2 } from 'lucide-react'
+import { CircleHelp, Ellipsis, FileText, Link2, LogOut, Moon, PanelLeftClose, Pencil, Plus, Quote, ScrollText, Share, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FileIcon } from '../../components/FileIcon'
+import { PopMenu } from '../../components/ui/PopMenu'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { api, type SessionOut } from '../../lib/api'
 import { useAccount } from '../../stores/account'
@@ -13,10 +14,15 @@ import { deleteNoticeSeen, markDeleteNoticeSeen } from '../legal/notice'
 import { TermsDialog } from '../legal/TermsDialog'
 import { usePlan } from '../plans/plan'
 import { UsageMeter } from '../plans/UsageMeter'
+import { useSharedLinks } from '../share/store'
+import { useShareThread } from '../share/useShareThread'
+import { canShareDocument } from '../share/canShare'
+import { ShareDocumentConfirm } from '../share/ShareDocumentConfirm'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
   const { sessionId, openSession, toggleSidebar, theme, toggleTheme, help, openHelp } = useUi()
+  const showLinks = useSharedLinks((s) => s.show)
   const [terms, setTerms] = useState(false)
 
   const groups: [string, SessionOut[]][] = []
@@ -98,6 +104,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         >
           <CircleHelp size={15} aria-hidden />
         </button>
+        <Tooltip content="Shared links">
+          <button
+            onClick={showLinks}
+            aria-label="Shared links"
+            className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
+          >
+            <Link2 size={15} aria-hidden />
+          </button>
+        </Tooltip>
         <button
           onClick={() => setTerms(true)}
           title="Terms and conditions"
@@ -121,6 +136,9 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
   const [notice, setNotice] = useState(false) // first delete in this browser: explain, point to the terms
   const [terms, setTerms] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const thread = useShareThread(s.id)
+  const pro = canShareDocument(usePlan())
+  const [confirmDoc, setConfirmDoc] = useState(false) // "Share with document…" asks once
   const rename = useMutation({
     mutationFn: (title: string) => api.renameSession(s.id, title),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['sessions'] }),
@@ -189,7 +207,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
           onClick={onOpen}
           onDoubleClick={() => setEditing(true)}
           aria-current={active ? 'page' : undefined}
-          className={`flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-2 pr-16 text-left ${
+          className={`flex w-full items-center gap-2.5 rounded-lg py-1.5 pl-2 pr-10 text-left ${
             active ? 'bg-surface text-fg' : 'text-fg/85 hover:bg-surface/60'
           }`}
         >
@@ -202,7 +220,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
       </Tooltip>
       <div
         className={`absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 ${
-          confirming ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+          confirming || thread.busy || confirmDoc ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100'
         }`}
       >
         {confirming ? (
@@ -214,22 +232,30 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
             Delete
           </button>
         ) : (
-          <>
-            <button
-              onClick={() => setEditing(true)}
-              className="grid size-7 place-items-center rounded-md text-muted hover:bg-line hover:text-fg"
-              aria-label={`Rename ${title}`}
-            >
-              <Pencil size={13} />
-            </button>
-            <button
-              onClick={() => (deleteNoticeSeen() ? setConfirming(true) : setNotice(true))}
-              className="grid size-7 place-items-center rounded-md text-muted hover:bg-line hover:text-danger"
-              aria-label={`Delete ${title}`}
-            >
-              <Trash2 size={13} />
-            </button>
-          </>
+          <PopMenu
+            label={`Options for ${title}`}
+            trigger={<Ellipsis size={15} aria-hidden />}
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-line hover:text-fg aria-expanded:bg-line aria-expanded:text-fg"
+            items={[
+              pro
+                ? {
+                    label: 'Share',
+                    icon: <Share size={14} />,
+                    children: [
+                      { label: 'Sources only', icon: <Quote size={14} />, onSelect: () => void thread.share('sources'), busy: thread.busy === 'sources', keepOpen: true },
+                      { label: 'With document', icon: <FileText size={14} />, onSelect: () => setConfirmDoc(true) },
+                    ],
+                  }
+                : { label: 'Share', icon: <Share size={14} />, onSelect: () => void thread.share('sources'), busy: thread.busy === 'sources', keepOpen: true },
+              { label: 'Rename', icon: <Pencil size={14} />, onSelect: () => setEditing(true) },
+              {
+                label: 'Delete',
+                icon: <Trash2 size={14} />,
+                danger: true,
+                onSelect: () => (deleteNoticeSeen() ? setConfirming(true) : setNotice(true)),
+              },
+            ]}
+          />
         )}
       </div>
       {remove.error && (
@@ -250,6 +276,14 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
         />
       )}
       {terms && <TermsDialog layer={1} onClose={() => setTerms(false)} />}
+      {confirmDoc && (
+        <ShareDocumentConfirm
+          title={title}
+          busy={thread.busy === 'document'}
+          onCancel={() => setConfirmDoc(false)}
+          onConfirm={() => void thread.share('document').finally(() => setConfirmDoc(false))}
+        />
+      )}
     </li>
   )
 }

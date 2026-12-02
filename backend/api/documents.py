@@ -49,7 +49,9 @@ class DocumentOut(BaseModel):
     corrected_at: datetime | None  # when the owner last corrected it: answers before this saw the older text
 
 
-def _out(d: Document, v: DocumentVersion) -> DocumentOut:
+def _out(d: Document, v: DocumentVersion, base: str | None = None) -> DocumentOut:
+    """`base` is where its file and renditions are served (a share link's public routes); default the owner's."""
+    base = base or f"/api/documents/{d.id}"
     handler = handler_for(v.detected_format) if v.detected_format else None
     return DocumentOut(
         id=d.id,
@@ -64,13 +66,18 @@ def _out(d: Document, v: DocumentVersion) -> DocumentOut:
         progress=v.progress,
         stage_detail=v.stage_detail,
         error={"code": v.error_code, "message": v.error_detail or ""} if v.error_code else None,
-        file_url=f"/api/documents/{d.id}/file",
-        renditions_url=f"/api/documents/{d.id}/renditions" if (v.meta or {}).get("renditions") else None,
+        file_url=f"{base}/file",
+        renditions_url=f"{base}/renditions" if (v.meta or {}).get("renditions") else None,
         created_at=d.created_at,
         ingested_at=v.updated_at if v.status == "ready" else None,  # "ready" is final: its last update
         correctable=hasattr(handler, "correctable"),
         corrected_at=(v.meta or {}).get("corrected_at"),
     )
+
+
+def document_out(d: Document, v: DocumentVersion, base: str) -> DocumentOut:
+    """The document as the viewer needs it, with its files served from `base` (a share link's public routes)."""
+    return _out(d, v, base)
 
 
 async def _load(db: AsyncSession, p: Principal, document_id: uuid.UUID) -> tuple[Document, DocumentVersion]:
@@ -206,32 +213,44 @@ async def get_document(
     return _out(*await _load(db, p, document_id))
 
 
-def _disposition(filename: str) -> str:
+def _disposition(filename: str, download: bool = False) -> str:
+    kind = "attachment" if download else "inline"
     quoted = quote(filename)
-    return f"inline; filename*=utf-8''{quoted}" if quoted != filename else f'inline; filename="{filename}"'
+    return f"{kind}; filename*=utf-8''{quoted}" if quoted != filename else f'{kind}; filename="{filename}"'
 
 
-@router.get("/{document_id}/file")
-async def get_file(
-    document_id: uuid.UUID,
-    request: Request,
-    p: Principal = Depends(get_principal),
-    db: AsyncSession = Depends(session_dep),
+_CACHED = "private, max-age=31536000, immutable"
+
+
+async def serve_file(
+    v: DocumentVersion, range_header: str | None, download: bool = False, cache: str = _CACHED
 ) -> StreamingResponse:
-    _, v = await _load(db, p, document_id)
+    """The original upload, streamed from storage with Range; `download` asks the browser to save it."""
     # The Range header goes through to Drive, so pdf.js loads large files progressively.
-    r = await get_storage().open_range(v.storage_key, request.headers.get("range"))
+    r = await get_storage().open_range(v.storage_key, None if download else range_header)
     return StreamingResponse(
         r.body,
         status_code=r.status,
         media_type=handler_for(v.detected_format or "").media_type,
         headers={
             **r.headers,
-            "Content-Disposition": _disposition(v.filename),
-            "Cache-Control": "private, max-age=31536000, immutable",
+            "Content-Disposition": _disposition(v.filename, download),
+            "Cache-Control": cache,
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get("/{document_id}/file")
+async def get_file(
+    document_id: uuid.UUID,
+    request: Request,
+    download: bool = Query(False),
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> StreamingResponse:
+    _, v = await _load(db, p, document_id)
+    return await serve_file(v, request.headers.get("range"), download)
 
 
 # Rendition extension -> (media type, served with Range). Anything else is gzipped JSON.
@@ -254,11 +273,18 @@ async def get_rendition(
     """A file derived from the original for the viewer, by the name extraction gave it: gzipped JSON, a WebP page
     image, a PDF (rendered slides), an M4A or MP4 (playback); PDF and media are served with Range like the original."""
     _, v = await _load(db, p, document_id)
+    return await serve_rendition(v, name, request.headers.get("range"))
+
+
+async def serve_rendition(
+    v: DocumentVersion, name: str, range_header: str | None, cache: str = _CACHED
+) -> StreamingResponse:
+    """One of the version's renditions by name; 404 for a name extraction didn't make."""
     key = ((v.meta or {}).get("renditions") or {}).get(name)
     if not isinstance(key, str):
         raise NotFound()
     media_type, ranged = _RENDITION_TYPES.get(Path(name).suffix, ("application/json", False))
-    r = await get_storage().open_range(key, request.headers.get("range") if ranged else None)
+    r = await get_storage().open_range(key, range_header if ranged else None)
     return StreamingResponse(
         r.body,
         status_code=r.status,
@@ -266,7 +292,7 @@ async def get_rendition(
         headers={
             **r.headers,
             **({"Content-Encoding": "gzip"} if media_type == "application/json" else {}),
-            "Cache-Control": "private, max-age=31536000, immutable",
+            "Cache-Control": cache,
             "X-Content-Type-Options": "nosniff",
         },
     )
@@ -341,9 +367,14 @@ async def outline(
 ) -> list[OutlineItem]:
     """Headings in reading order: section navigation and grounded starter questions."""
     _, v = await _load(db, p, document_id)
+    return await outline_items(db, p.owner_id, v)
+
+
+async def outline_items(db: AsyncSession, owner_id: uuid.UUID, v: DocumentVersion) -> list[OutlineItem]:
+    """The version's headings, for section navigation."""
     rows = await db.scalars(
         select(Block)
-        .where(Block.version_id == v.id, Block.owner_id == p.owner_id, Block.type == "heading")
+        .where(Block.version_id == v.id, Block.owner_id == owner_id, Block.type == "heading")
         .order_by(Block.ordinal)
         .limit(200)
     )

@@ -68,6 +68,7 @@ export function planPoints(l: Limits): { strong?: string; text: string }[] {
   if (!l.free_models_only && large) out.push({ strong: num(large), text: 'large-model questions a month' })
   out.push(Array.isArray(l.thinking) ? { text: 'Light thinking' } : { text: 'Deep thinking, up to the highest level' })
   if (l.vision) out.push({ text: 'Reads pictures, scans and handwriting' })
+  out.push(l.share_document ? { text: 'Share links with the whole document, to view and download' } : { text: 'Share links with the cited sources' })
   const uploads = n('uploads_per_month')
   if (uploads != null) out.push({ strong: num(uploads), text: 'uploads a month' })
   const mb = n('max_file_mb')

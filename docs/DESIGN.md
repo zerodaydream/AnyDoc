@@ -26,6 +26,7 @@ Dark (default):
 | `--evidence` | `rgba(217,119,87,0.22)` | Highlight wash in the viewer |
 | `--warn` | `#D4A54A` | Low-confidence (OCR/ASR) evidence |
 | `--danger` | `#E06C5B` | Errors |
+| `--success` | `#2F8A4C` (light `#2B7A45`) | Success toasts (white text on it) |
 
 Light:
 
