@@ -16,6 +16,7 @@ from backend.core.errors import AppError
 from backend.core.logging import request_id, setup_logging
 from backend.extraction.registry import enabled_handlers, unknown_features
 from backend.llm.factory import get_llm
+from backend.observability.otel import http_middleware, setup_otel, shutdown_otel
 from backend.observability.tracing import flush_tracing
 from backend.workers.queue import app as queue_app
 
@@ -31,6 +32,7 @@ def _hardware() -> dict[str, object]:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     setup_logging()
     s = get_settings()
+    setup_otel(s, "api")  # after logging: it adds trace ids to the log handlers
     log.info("startup", extra={"env": s.app_env, **_hardware(), "embed": s.embed_model, "llm": get_llm().model_id})
     log.info("formats", extra={"enabled": [h.name for h in enabled_handlers()]})
     if unknown := unknown_features():
@@ -40,6 +42,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with queue_app.open_async():
         yield
     flush_tracing()
+    shutdown_otel()
     await get_engine().dispose()
 
 
@@ -51,6 +54,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Range"],
     expose_headers=["Content-Range", "Accept-Ranges", "Content-Length"],
 )
+
+
+# Registered before with_request_id, so it runs inside it and the span can carry the request id.
+app.middleware("http")(http_middleware)
 
 
 @app.middleware("http")

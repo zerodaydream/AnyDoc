@@ -1,5 +1,7 @@
 """Tracing boundary. Business code uses @traced / trace_metadata / Content only; LangSmith stays in here.
 
+@traced also opens an OpenTelemetry span (observability/otel.py) when OTel is on, so both backends see the same steps.
+
 Each traced step declares its own inputs and outputs (ids, models, counts, statuses). Text from documents or users is
 wrapped in Content and sent only when TRACE_CONTENT=true; a step that declares nothing sends nothing. Every top-level
 trace is named run_<n> from the `trace_runs` sequence, with its operation ("answer", "ingest") in metadata and tags.
@@ -14,6 +16,7 @@ from functools import lru_cache, wraps
 from typing import Any, TypeVar, cast
 
 from backend.core.config import Settings
+from backend.observability.otel import set_attributes, wrap_traced
 
 log = logging.getLogger(__name__)
 F = TypeVar("F", bound=Callable[..., Any])
@@ -136,6 +139,8 @@ def traced(
     (for a generator: the list of yielded items); both return what LangSmith shows, with Content for text."""
 
     def deco(fn: F) -> F:
+        # OTel span innermost: it gets the declared inputs (minus Content) and works with or without LangSmith.
+        fn = wrap_traced(fn, name, inputs)
         client = _client()
         if client is None:
             return fn
@@ -187,7 +192,8 @@ def traced(
 
 
 def trace_metadata(**kv: Any) -> None:
-    """Attach metadata to the current run. Never pass document text here."""
+    """Attach metadata to the current run (and the current OTel span). Never pass document text here."""
+    set_attributes(kv)
     if _client() is None:
         return
     try:

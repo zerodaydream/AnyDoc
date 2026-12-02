@@ -201,6 +201,13 @@ class Settings(BaseSettings):
     langsmith_project: str = "anydoc-local"
     trace_content: bool = False
 
+    # OpenTelemetry traces (observability/otel.py). Off unless enabled AND an endpoint is set.
+    otel_enabled: bool = False
+    otel_service_name: str = "anydoc"  # each process appends its role: anydoc-api, anydoc-worker
+    otel_exporter_otlp_endpoint: str = ""  # OTLP/HTTP base URL, e.g. http://localhost:4318 (/v1/traces is added)
+    otel_exporter_otlp_headers: str = ""  # secret: "key=value,key2=value2" (backend auth header), from .env only
+    otel_traces_sampler_ratio: float = Field(default=1.0, ge=0.0, le=1.0)  # share of new traces kept
+
     @model_validator(mode="after")
     def _fill_app_env(self) -> "Settings":
         """`{APP_ENV}` in any text setting becomes the final APP_ENV"""

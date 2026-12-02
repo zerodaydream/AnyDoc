@@ -45,6 +45,22 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## M-Prod part 8a — OpenTelemetry traces (2026-12-03, D26, uncommitted, branch `feature/open-telemetry-setup`)
+- `backend/observability/otel.py`: `setup_otel(settings, role)` / `shutdown_otel()` in the API lifespan and the
+  worker. Exports OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT` (base URL; `/v1/traces` added) with
+  `OTEL_EXPORTER_OTLP_HEADERS` (secret, `.env`). Off unless `OTEL_ENABLED` and an endpoint are set (OTEL section of
+  `config.json`); `OTEL_TRACES_SAMPLER_RATIO` (default 1.0, parent-based). Services `anydoc-api`, `anydoc-worker`.
+- Spans: one per API request (`GET /api/…/{template}`, method, route, status, request id; `/api/health` skipped;
+  incoming `traceparent` continued) and one per `@traced` step (ingest, retrieval, answer, …), nested. Attributes =
+  the step's declared scalar inputs + `trace_metadata`, prefixed `anydoc.`. Never `Content`, raw paths, query strings
+  or exception messages (type only). JSON log lines inside a span carry `trace_id` / `span_id`.
+- No auto-instrumentation packages (beta, and they record raw URL paths holding share tokens). Streamed answers: the
+  request span ends at the headers; the answer's own span covers the stream.
+- Tests: `test_otel.py` 12. Smoke: one real export to a local fake OTLP receiver (protobuf decoded). Backend 690
+  passed + 1 skipped; ruff, mypy --strict clean.
+- Not done: Sentry (part 8b), LangSmith redaction policy doc (8c), OTel metrics (upload success, job duration, queue
+  depth, LLM latency), DB/HTTP client spans, a real tracing backend.
+
 ## M-Prod part 4a — Cloudflare R2 storage (2026-12-03, D24, uncommitted)
 - `backend/storage/r2.py`: `R2Storage` (S3 API over httpx, own SigV4 `sign_v4`), same `Storage` protocol and SHA-256
   keys as Drive. Uploads: one streamed PutObject signed with the content hash, `If-None-Match: *` (412 = already

@@ -5,6 +5,7 @@ import logging
 
 from backend.core.config import get_settings
 from backend.core.logging import setup_logging
+from backend.observability.otel import setup_otel, shutdown_otel
 from backend.workers.queue import app
 
 log = logging.getLogger("backend.worker")
@@ -13,13 +14,17 @@ log = logging.getLogger("backend.worker")
 async def main() -> None:
     setup_logging()
     s = get_settings()
+    setup_otel(s, "worker")  # ingest jobs are @traced, so each job becomes a trace with its stages as spans
     if s.embed_provider == "local":
         from backend.indexing.embeddings import get_embedder
 
         await get_embedder().embed_documents(["warmup"])  # load the model before taking jobs
-    async with app.open_async():
-        log.info("worker_started", extra={"concurrency": s.worker_concurrency})
-        await app.run_worker_async(queues=["ingest"], concurrency=s.worker_concurrency)
+    try:
+        async with app.open_async():
+            log.info("worker_started", extra={"concurrency": s.worker_concurrency})
+            await app.run_worker_async(queues=["ingest"], concurrency=s.worker_concurrency)
+    finally:
+        shutdown_otel()  # flush the last jobs' spans on stop
 
 
 if __name__ == "__main__":

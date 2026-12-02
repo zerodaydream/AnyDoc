@@ -978,3 +978,35 @@ data residency is required (Bangalore) and pool sizes are lowered to fit 22 conn
 `DATABASE_URL` (`sslmode=require`); run migrations on the direct/session connection.
 **Not verified:** Supabase's pgvector version (HNSW needs 0.5+), Postgres version, Mumbai region and IPv4 add-on price;
 procrastinate behind any pooler; latency between the chosen container host and the database region.
+
+---
+
+## D26. OpenTelemetry traces (M-Prod part 8) — added 2026-12-03
+
+**Need.** Brief §9: tracing behind `backend/observability/` so it "can be swapped or supplemented (OpenTelemetry)
+later without touching business logic"; M-Prod lists Sentry/OpenTelemetry. LangSmith covers LLM quality; OTel gives
+vendor-neutral request/job traces any backend can read (Grafana Tempo, Honeycomb, Jaeger, Sentry's OTLP intake).
+
+**Packages (PyPI JSON, read 2026-12-03; all Apache-2.0).** `opentelemetry-sdk` 1.45.3 (pins `opentelemetry-api`
+1.45.3, already installed transitively at 1.45.2, and `opentelemetry-semantic-conventions` 0.66b3);
+`opentelemetry-exporter-otlp-proto-http` 1.45.3 (adds `opentelemetry-proto`, `googleapis-common-protos`,
+`requests`). Chosen over the gRPC exporter: no `grpcio` wheel, and OTLP/HTTP is what hosted backends accept.
+Verified in installed source: `OTLPSpanExporter(endpoint=...)` takes the full signal URL (the `/v1/traces` suffix is
+only added when the endpoint comes from `OTEL_EXPORTER_OTLP_ENDPOINT`), so our code adds it;
+`opentelemetry.util.re.parse_env_headers` parses the standard header string.
+
+**Not used: `opentelemetry-instrumentation-fastapi` / `-httpx` / `-sqlalchemy`.** They are 0.x beta releases, and
+the ASGI one records the raw URL path and query; share tokens and document ids live in our paths. Our own ~30-line
+middleware records only the route template, method, status and request id. HTTP client and DB spans are not built.
+
+**Selection.** `backend/observability/otel.py`: `setup_otel` per process (`anydoc-api`, `anydoc-worker`), batch span
+processor (export in a background thread; failures are logged by the SDK and never reach a request), parent-based
+ratio sampler, W3C `traceparent` continued from incoming requests. `@traced` opens a span for every step it already
+wraps; attributes are the step's declared scalar inputs and `trace_metadata`, never `Content` (regardless of
+`TRACE_CONTENT`), and failures record the exception type only. Log lines inside a span get `trace_id`/`span_id`.
+Verified: unit tests with the SDK's in-memory exporter (`backend/tests/test_otel.py`) and one export to a local fake
+OTLP/HTTP receiver that decoded the protobuf (path, auth header, resource, attributes, no content).
+**Not verified:** any real tracing backend; overhead under load (part 10); OTel metrics (not built).
+
+Sources: installed package source (`.venv`), <https://pypi.org/pypi/opentelemetry-sdk/json>,
+<https://pypi.org/pypi/opentelemetry-exporter-otlp-proto-http/json>. Official OTel docs pages were not read this session.
