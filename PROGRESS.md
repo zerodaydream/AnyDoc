@@ -59,7 +59,10 @@ Read this first every session. Update it last.
   Sign-in screens checked in Brave (dark, light, phone, error, taken username) with the config faked.
 - Owner created the Supabase project (key ES256 / P-256 confirmed from its JWKS). Follow-ups: admin invite sends the
   Supabase invite email (`SUPABASE_SECRET_KEY`), invite link opens "Finish your account", link/session errors are
-  shown, light/dark switch on the auth pages. Tests now: backend 637 + 1 skipped, frontend 272.
+  shown, light/dark switch on the auth pages, stable owner id + `auth_sub` re-link (0009), password eye (closed by
+  default, open pupil follows the pointer), plain message for Supabase's email limit. Google sign-in verified live.
+  Built-in Supabase mailer hit its hourly email limit during testing: custom SMTP needed before launch.
+  Tests now: backend 638 + 1 skipped, frontend 274.
 
 ## M-Prod part 1 — Linux readiness (2026-12-02, D22 results)
 - `pyproject.toml`: Linux takes CPU-only torch from the PyTorch index; lock relocked (no CUDA wheels).

@@ -279,3 +279,26 @@ describe('auth screen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign in again.')
   })
 })
+
+describe('password field', () => {
+  it('starts hidden with a closed eye; clicking opens the eye and shows the password', async () => {
+    const { PasswordInput } = await import('./PasswordInput')
+    render(<PasswordInput aria-label="Secret" defaultValue="hunter22" />)
+    const field = screen.getByLabelText('Secret')
+    expect(field).toHaveAttribute('type', 'password')
+    const eye = screen.getByRole('button', { name: 'Show password' })
+    expect(eye).toHaveAttribute('aria-pressed', 'false')
+    expect(eye.querySelector('[data-eye="closed"]')).not.toBeNull()
+    fireEvent.click(eye)
+    expect(field).toHaveAttribute('type', 'text')
+    const open = screen.getByRole('button', { name: 'Hide password' })
+    expect(open.querySelector('[data-eye="open"] circle')).not.toBeNull()
+    fireEvent.click(open)
+    expect(field).toHaveAttribute('type', 'password')
+  })
+
+  it('names the email limit plainly', async () => {
+    const { friendly } = await import('../../lib/auth')
+    expect(friendly('email rate limit exceeded')).toMatch(/too many emails this hour/)
+  })
+})

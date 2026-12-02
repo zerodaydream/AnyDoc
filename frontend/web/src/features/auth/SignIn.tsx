@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'reac
 import { Wordmark } from '../../components/Logo'
 import { AuthError, authApi, friendly, type AuthConfig } from '../../lib/auth'
 import { useUi } from '../../stores/ui'
+import { PasswordInput } from './PasswordInput'
 
 export type Screen = 'sign_in' | 'sign_up' | 'forgot' | 'recovery' | 'finish' | 'not_invited' | 'check_email' | 'reset_sent'
 
@@ -207,7 +208,7 @@ function SignInForm({ client, onScreen, message }: { client: SupabaseClient; onS
             </div>
           }
         >
-          {(id) => <input id={id} type="password" className={input} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
+          {(id) => <PasswordInput id={id} className={input} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
         <button className={primary} disabled={busy || !identifier.trim() || !password}>
@@ -278,7 +279,7 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
         <Field label="Password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <input id={id} type="password" className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
+          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
         <button className={primary} disabled={busy || !email.trim() || !username.trim() || !password}>
@@ -351,7 +352,7 @@ function NewPasswordForm({ client }: { client: SupabaseClient }) {
       <Heading>Choose a new password</Heading>
       <form className="space-y-4" onSubmit={submit} noValidate>
         <Field label="New password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <input id={id} type="password" className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
+          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
         <button className={primary} disabled={busy || !password}>
@@ -393,7 +394,7 @@ function FinishForm({ client, email }: { client: SupabaseClient; email?: string 
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
         <Field label="Password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <input id={id} type="password" className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
+          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
         <button className={primary} disabled={busy || !username.trim() || !password}>
