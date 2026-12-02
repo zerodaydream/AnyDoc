@@ -4,7 +4,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
@@ -63,6 +63,17 @@ class AskIn(BaseModel):
         return self
 
 
+FeedbackReason = Literal["not_in_document", "wrong_source", "incomplete", "unclear", "other"]
+
+
+class FeedbackIn(BaseModel):
+    """A thumbs up or down on an answer; a down may say what went wrong. `rating=None` clears it."""
+
+    rating: Literal["up", "down"] | None
+    reasons: list[FeedbackReason] = Field(default_factory=list, max_length=5)
+    note: str = Field(default="", max_length=2000)
+
+
 class MessageOut(BaseModel):
     id: uuid.UUID
     role: str
@@ -76,6 +87,7 @@ class MessageOut(BaseModel):
     thinking_level: str | None
     thinking_ms: int | None
     error: str | None = None  # why an answer failed, in the reader's words
+    feedback: FeedbackIn | None = None
     created_at: datetime
 
 
@@ -222,10 +234,41 @@ async def history(
             thinking_ms=m.usage.get("thinking_ms"),
             error=(m.usage.get("error") or {}).get("message")
             or ("Something went wrong while answering. Try asking again." if m.status == "error" else None),
+            feedback=FeedbackIn.model_validate(m.feedback) if m.feedback else None,
             created_at=m.created_at,
         )
         for m in rows
     ]
+
+
+@router.put("/{session_id}/messages/{message_id}/feedback")
+async def rate_answer(
+    session_id: uuid.UUID,
+    message_id: uuid.UUID,
+    body: FeedbackIn,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(session_dep),
+) -> FeedbackIn:
+    """Saves (or clears) the reader's rating of one of their answers. The note is stored, never logged."""
+    await _get(db, p, session_id)
+    m = await db.scalar(
+        select(Message).where(
+            Message.id == message_id,
+            Message.session_id == session_id,
+            Message.owner_id == p.owner_id,
+            Message.role == "assistant",
+        )
+    )
+    if m is None:
+        raise NotFound("Answer")
+    if body.rating is None:
+        m.feedback = None
+    else:
+        if body.rating == "up":
+            body = FeedbackIn(rating="up")  # reasons and notes describe a problem
+        m.feedback = body.model_dump() | {"note": body.note.strip()}
+    await db.commit()
+    return FeedbackIn.model_validate(m.feedback) if m.feedback else body
 
 
 async def _truncate(db: AsyncSession, p: Principal, session_id: uuid.UUID, question_id: uuid.UUID) -> None:

@@ -181,8 +181,13 @@ export type MessageOut = {
   thinking_level: string | null
   thinking_ms: number | null
   error?: string | null
+  feedback?: Feedback | null
   created_at: string
 }
+
+export type FeedbackReason = 'not_in_document' | 'wrong_source' | 'incomplete' | 'unclear' | 'other'
+/** The reader's rating of an answer; reasons and note only ever come with a thumbs down. */
+export type Feedback = { rating: 'up' | 'down'; reasons: FeedbackReason[]; note: string }
 
 export type ModelInfo = {
   id: string
@@ -263,6 +268,11 @@ export const api = {
     return res.json() as Promise<{ document_deleted: boolean }>
   },
   messages: (sessionId: string) => authFetch(`/api/sessions/${sessionId}/messages`).then(json<MessageOut[]>),
+  /** Saves a thumbs up/down on an answer; `{ rating: null }` clears it. */
+  rateAnswer: (sessionId: string, messageId: string, f: Feedback | { rating: null }) =>
+    authFetch(`/api/sessions/${sessionId}/messages/${messageId}/feedback`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(f) }).then(
+      json<Feedback | { rating: null }>,
+    ),
   upload: (file: File) =>
     authFetch(`/api/documents?filename=${encodeURIComponent(file.name)}`, {
       method: 'POST',

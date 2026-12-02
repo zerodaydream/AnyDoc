@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, Square } from 'lucide-react'
 import { FileIcon } from '../../components/FileIcon'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, type DocumentOut, type MessageOut, type SessionOut } from '../../lib/api'
+import { api, type DocumentOut, type Feedback, type MessageOut, type SessionOut } from '../../lib/api'
 import { postSse } from '../../lib/sse'
 import { useUi } from '../../stores/ui'
 import { applyEvent, numbered, startAnswer, stopAnswer, type LiveAnswer } from './answerReducer'
@@ -23,6 +23,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const history = useQuery({ queryKey: ['messages', session.id], queryFn: () => api.messages(session.id), enabled: ready })
   const outline = useQuery({ queryKey: ['outline', doc.id], queryFn: () => api.outline(doc.id), enabled: ready, staleTime: Infinity })
   const [live, setLive] = useState<LiveAnswer | null>(null)
+  // A saved rating goes into the cached history, so a re-render (or the live answer turning saved) keeps it.
+  const rated = (id: string, feedback: Feedback | null) =>
+    qc.setQueryData<MessageOut[]>(['messages', session.id], (old) => old?.map((m) => (m.id === id ? { ...m, feedback } : m)))
   const [draft, setDraft] = useState('')
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -240,7 +243,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               )
             ) : (
               <Fragment key={m.id}>
-                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} />
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
                   <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
@@ -264,6 +267,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               webSearching={live.webSearching}
               thinkingStartedAt={live.thinkingStartedAt}
               thinkingMs={live.thinkingMs}
+              sessionId={live.id && live.status !== 'streaming' ? session.id : undefined}
+              onFeedback={rated}
               live
             />
           )}

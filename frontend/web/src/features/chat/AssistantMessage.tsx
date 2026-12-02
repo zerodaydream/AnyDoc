@@ -1,7 +1,7 @@
 import { CircleAlert, ChevronDown, Lightbulb, Square } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { LogoMark, type MarkState } from '../../components/Logo'
-import type { AnswerStatus, Citation, Closest, Segment, WebResult } from '../../lib/api'
+import type { AnswerStatus, Citation, Closest, Feedback, Segment, WebResult } from '../../lib/api'
 import { SourceQuote } from '../citations/Citations'
 import { numbered, type LiveAnswer } from './answerReducer'
 import { revealSegments, useRevealed } from './smoothReveal'
@@ -9,6 +9,7 @@ import { AnswerMarkdown } from './AnswerMarkdown'
 import { joinSegments } from './markdown'
 import { ThinkingBlock } from './ThinkingBlock'
 import { WaitingLine } from './WaitingLine'
+import { AnswerFeedback } from './AnswerFeedback'
 import { answerText } from './answerText'
 import { CopyButton } from './MessageActions'
 import { WebAnswer } from './WebAnswer'
@@ -28,6 +29,9 @@ type Props = {
   thinkingStartedAt?: number | null
   thinkingMs?: number | null
   live?: boolean // the answer to a question just asked: the mark draws itself in
+  sessionId?: string // with a saved answer id: thumbs up/down are offered
+  feedback?: Feedback | null
+  onFeedback?: (messageId: string, f: Feedback | null) => void
 }
 
 const toCitation = (c: Closest): Citation => ({ ...c, match: 'exact', score: 0, flags: [] })
@@ -42,7 +46,7 @@ function abstainText(webSearching: string | null | undefined, web: WebResult | n
 const SHOWN = 3
 const HOLD_MS = 1500 // longest the answer waits for its reasoning to be shown
 
-export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false }: Props) {
+export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback }: Props) {
   const [expanded, setExpanded] = useState(false)
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
@@ -142,8 +146,11 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         <WebAnswer web={web} searching={webSearching} />
 
         {hasText && !streaming && (
-          <div className="-ml-1.5 mt-2 flex font-sans">
+          <div className="-ml-1.5 mt-2 flex flex-wrap items-center gap-0.5 font-sans">
             <CopyButton text={answerText(segs)} label="Copy answer" />
+            {sessionId && (
+              <AnswerFeedback sessionId={sessionId} messageId={id} initial={feedback} onSaved={(f) => onFeedback?.(id, f)} />
+            )}
           </div>
         )}
 

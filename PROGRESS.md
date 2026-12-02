@@ -58,6 +58,15 @@ Read this first every session. Update it last.
 - A Copy button sits under each finished answer.
 - It copies the verified sentences with [n] markers, then a "Sources" list with each location and quote. Struck-through text is left out.
 
+**Rate an answer (thumbs up / down).**
+- Two buttons sit next to Copy. Thumbs up lifts and tilts, throws accent sparks, and shows "Thanks for your feedback" with a drawn check that fades after ~2.8 s.
+- Thumbs down tilts and opens a "What went wrong? Optional" card. It has reason chips (Not in the document, Wrong source, Incomplete, Hard to follow, Something else), a note box, and Skip / Send feedback. Esc skips; Enter sends.
+- The rating saves on the press; the card's details follow on Send. Pressing the chosen thumb again clears it. A failed save puts the old rating back and says so.
+- `PUT /api/sessions/{id}/messages/{message_id}/feedback` takes `{rating: up|down|null, reasons, note}`. It works on assistant messages only, is owner- and session-scoped, and drops reasons/note on a thumbs up. The note is stored and never logged.
+- Stored in `messages.feedback` (JSONB, migration `0011_answer_feedback`). History returns it, so ratings survive reloads.
+- Motion respects `prefers-reduced-motion`. Tooltips now close on click until the pointer leaves, so they don't cover the thanks text.
+- Not built yet: an admin view or export of the feedback.
+
 **Stop on switch.**
 - Leaving a conversation while its answer streams opens "Stop this answer?", with Keep waiting (the default) and Stop and leave.
 - Closing the tab mid-answer gets the browser's own leave warning.

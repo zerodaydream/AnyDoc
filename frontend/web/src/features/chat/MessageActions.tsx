@@ -2,14 +2,15 @@ import { Check, Copy, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Tooltip } from '../../components/ui/Tooltip'
 
-/** Small icon button for message actions, with a tooltip. */
-function ActionButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+/** Small icon button for message actions, with a tooltip. `pressed` marks a toggle (thumbs up/down). */
+export function ActionButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: ReactNode }) {
   return (
     <Tooltip content={label}>
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
+        aria-pressed={pressed}
         className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
       >
         {children}

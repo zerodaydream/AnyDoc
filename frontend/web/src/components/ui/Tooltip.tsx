@@ -20,7 +20,9 @@ export function Tooltip({
   const timer = useRef<number | undefined>(undefined)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
+  const clicked = useRef(false) // a click closes the tip until the pointer leaves: it would cover what the click shows
   const show = () => {
+    if (clicked.current) return
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       const el = anchor.current
@@ -42,7 +44,21 @@ export function Tooltip({
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   return (
-    <span ref={anchor} className="block" onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide}>
+    <span
+      ref={anchor}
+      className="block"
+      onMouseEnter={show}
+      onMouseLeave={() => {
+        clicked.current = false
+        hide()
+      }}
+      onPointerDown={() => {
+        clicked.current = true
+        hide()
+      }}
+      onFocus={show}
+      onBlur={hide}
+    >
       {children}
       {pos &&
         createPortal(

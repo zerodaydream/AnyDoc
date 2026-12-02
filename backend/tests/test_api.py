@@ -1321,3 +1321,38 @@ async def test_a_question_from_another_conversation_cannot_be_edited_here(client
     r = await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "x", "replace_from": foreign})
     assert r.status_code == 404
     assert len((await client.get(f"/api/sessions/{other}/messages")).json()) == 2  # untouched
+
+
+async def test_rating_an_answer_is_saved_shown_in_history_and_clearable(client: Any) -> None:
+    doc = await _ready_doc(client)
+    ask = f"/api/sessions/{doc['sid']}/messages"
+    await client.post(ask, json={"question": "What was third quarter revenue?"})
+    q, a = (await client.get(ask)).json()
+    rate = f"{ask}/{a['id']}/feedback"
+
+    up = await client.put(rate, json={"rating": "up", "reasons": ["incomplete"], "note": "x"})
+    assert up.json() == {
+        "rating": "up",
+        "reasons": [],
+        "note": "",
+    }  # reasons describe a problem: not kept on a thumbs up
+    down = await client.put(rate, json={"rating": "down", "reasons": ["wrong_source"], "note": "  Page 4, not 3. "})
+    assert down.status_code == 200
+    saved = (await client.get(ask)).json()[1]["feedback"]
+    assert saved == {"rating": "down", "reasons": ["wrong_source"], "note": "Page 4, not 3."}
+
+    assert (await client.put(rate, json={"rating": None})).status_code == 200
+    assert (await client.get(ask)).json()[1]["feedback"] is None
+    assert (await client.put(rate, json={"rating": "meh"})).status_code == 422
+    assert (
+        await client.put(f"{ask}/{q['id']}/feedback", json={"rating": "up"})
+    ).status_code == 404  # questions aren't rated
+
+
+async def test_an_answer_from_another_conversation_cannot_be_rated_here(client: Any) -> None:
+    doc = await _ready_doc(client)
+    other = await _session(client, doc["id"])
+    await client.post(f"/api/sessions/{other}/messages", json={"question": "Revenue?"})
+    foreign = (await client.get(f"/api/sessions/{other}/messages")).json()[1]["id"]
+    r = await client.put(f"/api/sessions/{doc['sid']}/messages/{foreign}/feedback", json={"rating": "down"})
+    assert r.status_code == 404
