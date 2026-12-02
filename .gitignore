@@ -29,3 +29,4 @@ scripts/*.sh
 # graphify knowledge graph (rebuilt locally)
 graphify-out/
 .claude/settings.local.json
+.wrangler/

@@ -45,6 +45,16 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Web app on a Cloudflare Worker (2026-12-03, D26, uncommitted)
+- `frontend/web/wrangler.jsonc` + `worker/index.ts`: SPA from `dist` (SPA fallback), `/api/*` streamed to `API_ORIGIN`
+  (dashboard variable, `keep_vars`). `wrangler` 4.170.0 dev dependency. Runbook `docs/DEPLOY_CLOUDFLARE_WORKER.md`.
+- Tested: 4 worker unit tests, web suite 315 passed, lint + `tsc -b` clean, `wrangler deploy --dry-run` OK.
+- Not done: live deploy, backend host, uploads > 100 MB (Cloudflare Free/Pro body cap) need a direct path.
+
+## Answer timestamp (2026-12-03, owner request)
+- Under each saved answer's actions: "Today/Yesterday/Nov 12, 11:05 PM", 12-hour, upper-case AM/PM, reader's
+  timezone (`messageTime` in `lib/time.ts`); compact right-side tooltip with the full date (`Tooltip compact`).
+
 ## M-Prod part 4a — Cloudflare R2 storage (2026-12-03, D24, uncommitted)
 - `backend/storage/r2.py`: `R2Storage` (S3 API over httpx, own SigV4 `sign_v4`), same `Storage` protocol and SHA-256
   keys as Drive. Uploads: one streamed PutObject signed with the content hash, `If-None-Match: *` (412 = already

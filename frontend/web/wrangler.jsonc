@@ -1,0 +1,16 @@
+// Cloudflare Worker for the web app: serves the built SPA from ./dist and passes /api/* to the backend (worker/index.ts).
+// API_ORIGIN (e.g. https://api.example.com) is set in the dashboard: Worker > Settings > Variables. keep_vars stops a
+// deploy from overriding it. Runbook: docs/DEPLOY_CLOUDFLARE_WORKER.md.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "anydoc",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-02",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+}

@@ -978,3 +978,27 @@ data residency is required (Bangalore) and pool sizes are lowered to fit 22 conn
 `DATABASE_URL` (`sslmode=require`); run migrations on the direct/session connection.
 **Not verified:** Supabase's pgvector version (HNSW needs 0.5+), Postgres version, Mumbai region and IPv4 add-on price;
 procrastinate behind any pooler; latency between the chosen container host and the database region.
+
+## D26. Web app on a Cloudflare Worker (M-Prod part 9) — added 2026-12-03
+
+**Problem.** The owner wants to deploy from GitHub with Cloudflare Workers Builds. The React SPA can run there; the
+Python backend cannot (native ffmpeg, OCR, speech, ClamAV; Postgres; long jobs), so it stays on a container host.
+
+**Choice: Worker with static assets + a small `/api/*` pass-through (`frontend/web/worker/index.ts`), `wrangler`
+4.170.0 as a dev dependency (MIT OR Apache-2.0).** The SPA keeps calling relative `/api/...`: no CORS, no code change.
+Not chosen: Cloudflare Pages (the owner chose the Workers Builds flow); calling the backend's own domain from the browser (needs CORS and a build-time API URL).
+
+**Facts used (Cloudflare docs, read 2026-12-03).** `assets.directory`, `assets.binding`,
+`not_found_handling: "single-page-application"` serves `/index.html` with 200 for unmatched paths;
+`run_worker_first` takes route patterns such as `["/api/*"]` (Wrangler 4.20.0+); `env.ASSETS.fetch(request)`
+(workers/static-assets/binding, routing/single-page-application). `keep_vars` keeps dashboard variables on deploy
+(wrangler/configuration). Workers Builds has Root directory and build variables; build variables are not visible to
+the Worker at runtime (ci-cd/builds/configuration). Limits: 128 MB memory per isolate; request body max 100 MB on
+Free/Pro, 200 MB Business, up to 5 GB Enterprise, set by the domain's plan (workers/platform/limits).
+
+**Measured / verified.** 4 unit tests (`worker/index.test.ts`): SPA paths go to assets; `/api/*` keeps path, query,
+method, body, auth and adds `X-Forwarded-Host/Proto/For`; GET has no body; missing `API_ORIGIN` is a 503.
+`npm run build` then `wrangler deploy --dry-run`: config valid, 43 asset files, `env.ASSETS` bound.
+**Not verified:** a live deploy; streaming of large uploads and SSE answers through a real Worker; behaviour above the
+100 MB body limit (uploads up to 500 MB need a direct-to-R2 or direct-to-backend path on Free/Pro).
+`npm audit`: `ws` (high, DoS) via `miniflare`, wrangler's local dev server only, not in the deployed Worker.
