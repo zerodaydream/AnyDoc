@@ -28,6 +28,20 @@ describe('Sidebar hide button', () => {
     expect(useUi.getState().sidebarOpen).toBe(true)
   })
 
+  it('the logo opens a new conversation', async () => {
+    useUi.setState({ sessionId: 's1', profile: true })
+    const onNavigate = vi.fn()
+    vi.spyOn(api, 'sessions').mockResolvedValue([])
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Sidebar onNavigate={onNavigate} />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'EveryDoc AI: new conversation' }))
+    expect(useUi.getState()).toMatchObject({ sessionId: null, profile: false })
+    expect(onNavigate).toHaveBeenCalledOnce()
+  })
+
   it('collapses the desktop sidebar when there is no drawer', async () => {
     useUi.setState({ sidebarOpen: true })
     show()

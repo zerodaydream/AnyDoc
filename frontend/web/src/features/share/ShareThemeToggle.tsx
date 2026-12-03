@@ -19,7 +19,7 @@ const saved = (token: string): Theme | null => {
 export function ShareThemeToggle({ token, linkTheme }: { token: string; linkTheme?: Theme }) {
   const [chosen, setChosen] = useState(() => saved(token))
   const [painted] = useState<Theme>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'))
-  const inAddress = /[?&]theme=(dark|light)/.test(location.hash)
+  const inAddress = /[?&]theme=(dark|light)/.test(location.search)
   const theme = chosen ?? (inAddress ? painted : (linkTheme ?? painted)) // an address without it: the link's, once loaded
   useEffect(() => {
     document.documentElement.dataset.theme = theme

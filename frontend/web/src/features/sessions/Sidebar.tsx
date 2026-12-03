@@ -39,7 +39,18 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
   return (
     <nav aria-label="Conversations" className="flex h-full w-full flex-col bg-sunken">
       <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-        <Wordmark height={32} halo="var(--sunken)" />
+        <button
+          type="button"
+          onClick={() => {
+            openSession(null)
+            onNavigate?.()
+          }}
+          aria-label="EveryDoc AI: new conversation"
+          title="New conversation"
+          className="-ml-1 rounded-lg px-1 py-0.5 hover:bg-surface/60"
+        >
+          <Wordmark height={32} halo="var(--sunken)" />
+        </button>
         <button
           onClick={() => (onClose ? onClose() : toggleSidebar(false))}
           className="grid size-10 touch-manipulation place-items-center rounded-md text-muted hover:bg-surface hover:text-fg md:size-8"

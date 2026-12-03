@@ -46,6 +46,13 @@ Read this first every session. Update it last.
   review.**
 
 ## Profile page v1 (2026-12-04, owner: "we will be constructing this slowly")
+- Logo (sidebar and phone header) opens a new conversation, like "New conversation".
+- Pointer cursor on buttons, menu items, tabs, radios, selects and labels (Tailwind v4 removed it); disabled buttons
+  show not-allowed. Base-layer rule in index.css, so `cursor-*` utilities still win.
+- Clean URLs: /, /c/<id>, /help, /profile, share links /s/<token>?theme=… (were #/…). index.html rewrites old #/ links
+  (sent share links, bookmarks) before anything reads the address; Supabase #access_token returns are untouched.
+  nginx and Vite already fall back to index.html. Checked live: paths load, old #/ chat and share links redirect,
+  share theme kept.
 - Sidebar account row (picture, name, usage) opens `#/profile` (`features/profile/ProfilePage.tsx`, `ui.profile`);
   sign-out icon stays beside it. Page: account card (picture, email, plan + usage, Plans/Upgrade), Contact us form
   (Feedback | Support, 4000 chars), Sign out.

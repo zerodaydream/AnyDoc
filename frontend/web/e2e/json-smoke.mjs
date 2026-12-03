@@ -22,7 +22,7 @@ const browser = await chromium.launch({ executablePath: process.env.BROWSER, hea
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
-await page.goto(`${BASE}/#/`)
+await page.goto(`${BASE}/`)
 await page.getByRole('heading', { level: 1 }).waitFor()
 await page.locator('input[type=file]').setInputFiles(file)
 

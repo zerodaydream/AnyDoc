@@ -208,9 +208,9 @@ export type PublicShare = {
   expires_at: string
   messages: SharedMessage[]
 }
-/** The public address of a share link (hash route, so any static host serves it). It carries the sharer's theme so
- * the page opens in it before anything loads, for every viewer. */
-export const shareUrl = (link: { token: string; theme: Theme }) => `${location.origin}/#/s/${link.token}?theme=${link.theme}`
+/** The public address of a share link. It carries the sharer's theme so the page opens in it before anything loads,
+ * for every viewer. */
+export const shareUrl = (link: { token: string; theme: Theme }) => `${location.origin}/s/${link.token}?theme=${link.theme}`
 
 export type RewriteStyle = 'detail' | 'shorter' | 'simpler'
 export type FeedbackReason = 'not_in_document' | 'wrong_source' | 'incomplete' | 'unclear' | 'other'

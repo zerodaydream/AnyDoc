@@ -9,9 +9,12 @@
     <meta name="description" content="Ask questions about PDFs, Word, Excel, slides, images, audio and video. Every answer links to the exact line, cell, slide or moment it came from." />
     <script>
       try {
+        // Old hash links (#/c/<id>, #/help, #/s/<token>) move to clean paths. Sign-in tokens (#access_token=…) stay.
+        if (location.hash.indexOf('#/') === 0) history.replaceState(null, '', location.hash.slice(1) || '/')
         // Share page: the viewer's choice in this tab, else the theme it was shared in, else the system's.
-        var share = location.hash.match(/^#\/s\/([A-Za-z0-9_-]+)(?:\?theme=(dark|light))?$/)
-        var t = share ? sessionStorage.getItem('everydoc.shareTheme:' + share[1]) || share[2] : localStorage.getItem('everydoc.theme')
+        var share = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)$/)
+        var linkTheme = (location.search.match(/[?&]theme=(dark|light)/) || [])[1]
+        var t = share ? sessionStorage.getItem('everydoc.shareTheme:' + share[1]) || linkTheme : localStorage.getItem('everydoc.theme')
         if (share && !t) t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         if (t === 'light') document.documentElement.dataset.theme = 'light'
       } catch {}

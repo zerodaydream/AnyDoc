@@ -117,6 +117,26 @@ body {
 /* In the base layer so `outline-none` on text fields (composer, find, page box) can opt out;
    their container border shows focus instead. Buttons and links keep the clay ring. */
 @layer base {
+  /* Tailwind v4 dropped the pointer cursor on buttons; clickable things show it again. Disabled ones keep the arrow.
+     In the base layer, so a `cursor-*` utility still wins. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='radio'],
+  [role='tab'],
+  select,
+  summary,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;

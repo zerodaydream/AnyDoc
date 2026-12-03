@@ -50,7 +50,7 @@ describe('sharing one answer', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Creating link')
     await act(async () => resolve(link()))
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
-    expect(copied).toEqual([`${location.origin}/#/s/tok_abcdefghijklmnop?theme=dark`]) // opens in the sharer's theme
+    expect(copied).toEqual([`${location.origin}/s/tok_abcdefghijklmnop?theme=dark`]) // opens in the sharer's theme
     expect(screen.getByText(/until January 1, 2027/)).toBeInTheDocument()
   })
 })
@@ -90,7 +90,7 @@ describe('managing shared links', () => {
     const all = vi.spyOn(api, 'deleteAllShares').mockResolvedValue({ deleted: 1 })
     useSharedLinks.setState({ open: true })
     wrap(<ManageLinksDialog />)
-    expect(await screen.findByRole('link', { name: 'Whole chat' })).toHaveAttribute('href', `${location.origin}/#/s/tok_qrstuvwxyz123456?theme=dark`)
+    expect(await screen.findByRole('link', { name: 'Whole chat' })).toHaveAttribute('href', `${location.origin}/s/tok_qrstuvwxyz123456?theme=dark`)
     expect(screen.getByText('Conversation')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Delete link Q3 revenue' }))
     expect(one).toHaveBeenCalledWith('l1')

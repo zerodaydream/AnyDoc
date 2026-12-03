@@ -23,7 +23,7 @@ const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 
 async function open(file) {
-  await page.goto(`${BASE}/#/`)
+  await page.goto(`${BASE}/`)
   await page.getByRole('heading', { level: 1 }).waitFor()
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByRole('textbox', { name: 'Ask about this document' }).waitFor()

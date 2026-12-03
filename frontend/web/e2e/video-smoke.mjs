@@ -32,7 +32,7 @@ async function ask(question) {
   return label ?? ''
 }
 
-await page.goto(`${BASE}/#/`)
+await page.goto(`${BASE}/`)
 await page.getByRole('heading', { level: 1 }).waitFor()
 await page.locator('input[type=file]').setInputFiles(clip)
 await page.getByRole('textbox', { name: 'Ask about this document' }).waitFor({ timeout: 300_000 })

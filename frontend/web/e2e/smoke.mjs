@@ -12,7 +12,7 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 const browser = await chromium.launch({ executablePath: process.env.BROWSER, headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
 page.on('pageerror', (e) => console.error('pageerror:', e.message))
-await page.goto(`${BASE}/#/`)
+await page.goto(`${BASE}/`)
 await page.getByRole('heading', { level: 1 }).waitFor()
 await shot(page, '0-home')
 

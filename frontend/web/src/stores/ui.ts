@@ -21,9 +21,10 @@ const write = (k: string, v: string) => {
 }
 
 // The open conversation lives in the URL hash, so reload and back/forward keep it.
-const sessionFromHash = () => (location.hash.match(/^#\/c\/([0-9a-f-]{36})$/)?.[1] ?? null)
-const helpFromHash = () => location.hash === '#/help'
-const profileFromHash = () => location.hash === '#/profile'
+// Clean paths: / (home), /c/<id>, /help, /profile. Old #/ links are rewritten to these by index.html.
+const sessionFromPath = () => (location.pathname.match(/^\/c\/([0-9a-f-]{36})$/)?.[1] ?? null)
+const helpFromPath = () => location.pathname === '/help'
+const profileFromPath = () => location.pathname === '/profile'
 
 type UiState = {
   theme: Theme
@@ -51,9 +52,9 @@ let seq = 0
 
 export const useUi = create<UiState>((set, get) => ({
   theme: read('everydoc.theme') === 'light' ? 'light' : 'dark',
-  sessionId: sessionFromHash(),
-  help: helpFromHash(),
-  profile: profileFromHash(),
+  sessionId: sessionFromPath(),
+  help: helpFromPath(),
+  profile: profileFromPath(),
   sidebarOpen: read('everydoc.sidebar') !== 'closed',
   active: null,
   mobileTab: 'chat',
@@ -76,19 +77,19 @@ export const useUi = create<UiState>((set, get) => ({
   openSession: (sessionId, opts) => {
     const leaving = sessionId !== get().sessionId
     if (leaving && !opts?.force && useAnswering.getState().guard(() => get().openSession(sessionId, { force: true }))) return
-    if (leaving || get().help || get().profile) history.pushState(null, '', sessionId ? `#/c/${sessionId}` : '#/')
+    if (leaving || get().help || get().profile) history.pushState(null, '', sessionId ? `/c/${sessionId}` : '/')
     set({ sessionId, help: false, profile: false, active: null, mobileTab: 'chat' })
   },
   openHelp: (help) => {
     if (help === get().help) return
     const id = get().sessionId
-    history.pushState(null, '', help ? '#/help' : id ? `#/c/${id}` : '#/')
+    history.pushState(null, '', help ? '/help' : id ? `/c/${id}` : '/')
     set({ help, profile: false })
   },
   openProfile: (profile) => {
     if (profile === get().profile) return
     const id = get().sessionId
-    history.pushState(null, '', profile ? '#/profile' : id ? `#/c/${id}` : '#/')
+    history.pushState(null, '', profile ? '/profile' : id ? `/c/${id}` : '/')
     set({ profile, help: false })
   },
   toggleSidebar: (open) => {
@@ -102,9 +103,9 @@ export const useUi = create<UiState>((set, get) => ({
 }))
 
 window.addEventListener('popstate', () => {
-  const help = helpFromHash()
-  const profile = profileFromHash()
+  const help = helpFromPath()
+  const profile = profileFromPath()
   const page = help || profile
   // Back from a conversation to the help or profile page keeps the conversation underneath it.
-  useUi.setState((s) => ({ help, profile, sessionId: page ? s.sessionId : sessionFromHash(), active: page ? s.active : null }))
+  useUi.setState((s) => ({ help, profile, sessionId: page ? s.sessionId : sessionFromPath(), active: page ? s.active : null }))
 })

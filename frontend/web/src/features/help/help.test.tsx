@@ -27,7 +27,7 @@ const formats: FormatInfo[] = [
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>)
 
 beforeEach(() => {
-  history.replaceState(null, '', '#/c/11111111-1111-1111-1111-111111111111')
+  history.replaceState(null, '', '/c/11111111-1111-1111-1111-111111111111')
   useUi.setState({ sessionId: '11111111-1111-1111-1111-111111111111', help: false })
   vi.spyOn(api, 'help').mockResolvedValue(help)
 })
@@ -63,19 +63,19 @@ describe('help page', () => {
     wrap(<Sidebar />)
     fireEvent.click(screen.getByRole('button', { name: 'Help' }))
     expect(useUi.getState().help).toBe(true)
-    expect(location.hash).toBe('#/help')
+    expect(location.pathname).toBe('/help')
     document.body.replaceChildren()
     wrap(<HelpPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(useUi.getState()).toMatchObject({ help: false, sessionId: '11111111-1111-1111-1111-111111111111' })
-    expect(location.hash).toBe('#/c/11111111-1111-1111-1111-111111111111')
+    expect(location.pathname).toBe('/c/11111111-1111-1111-1111-111111111111')
   })
 
   it('closes when a conversation is opened', () => {
     useUi.getState().openHelp(true)
     useUi.getState().openSession(null)
     expect(useUi.getState().help).toBe(false)
-    expect(location.hash).toBe('#/')
+    expect(location.pathname).toBe('/')
   })
 })
 

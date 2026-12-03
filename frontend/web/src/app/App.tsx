@@ -29,7 +29,7 @@ const iconBtn = 'grid size-8 place-items-center rounded-md text-muted hover:bg-s
 
 export function App() {
   const wide = useWide()
-  const { sessionId, help, profile, sidebarOpen, toggleSidebar } = useUi()
+  const { sessionId, help, profile, sidebarOpen, toggleSidebar, openSession } = useUi()
   const [drawer, setDrawer] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [resizing, setResizing] = useState(false)
@@ -55,7 +55,9 @@ export function App() {
           <button className={iconBtn} onClick={() => setDrawer(true)} aria-label="Show conversations">
             <Menu size={18} />
           </button>
-          <Wordmark height={26} />
+          <button type="button" onClick={() => openSession(null)} aria-label="EveryDoc AI: new conversation" className="rounded-lg px-1 py-0.5">
+            <Wordmark height={26} />
+          </button>
         </header>
         <main className="min-h-0 flex-1">{main}</main>
         {/* Always mounted so it can slide both ways; inert and see-through while closed. */}
