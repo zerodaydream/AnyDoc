@@ -37,7 +37,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Conversations" className="flex h-full w-full flex-col bg-sunken">
       <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-        <Wordmark />
+        <Wordmark height={28} halo="var(--sunken)" />
         <button
           onClick={() => toggleSidebar(false)}
           className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"

@@ -222,15 +222,17 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - While processing: the shared preparing sheet, "Preparing your transcript", with the live stage ("Telling the voices
   apart", "Transcribing: 12:00 of 61:00").
 
-## Brand mark (2026-11-27, owner artwork)
-- Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
-  "EveryDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.
-- Colours are `--logo-ink / --logo-line / --logo-spark`. Light uses the owner's originals (#29231F, #CDB394, #C97850).
-  Dark lifts them for contrast on charcoal (#EDE7DD, #BFA586, #E08A62).
-- Claude-style answer row: `LogoMark` sits left of every answer, and the answer streams beside it. A new answer draws the
-  page in, then pops the sparkle. While thinking, the sparkle shrinks, swells and turns, and the lines are read in turn.
-  While text streams, it twinkles softly. Once done, it is still. All of this motion answers the user's question.
-  Reduced motion: no animation.
+## Brand mark (2026-12-03, owner artwork `docs/brand/everydoc-ai.svg`)
+- `frontend/web/src/components/Logo.tsx`: `LogoMark` (clay page with a fold, and a lens holding a check: the answer,
+  verified against the file) and `Wordmark` (mark + "EveryDoc" in Outfit Light 300 + a small clay "AI" in Outfit Medium 500 beside it;
+  sidebar, mobile bar, sign-in, shared pages). The words are SVG outlines of Outfit (SIL OFL 1.1), so no font is loaded. Favicon `public/favicon.svg` is the owner's cream app tile.
+- The page keeps the artwork's clay gradients on both themes. Tokens: `--logo-lens` (lens + handle: #292725 light,
+  #EDE7DD dark) and `--logo-ai` (#C97850 light, #E08A62 dark). The ring around the lens is cut out in the
+  background colour (`halo` prop: `var(--bg)` by default, `var(--sunken)` in the sidebar).
+- Claude-style answer row: `LogoMark` (32 px) sits left of every answer. A new answer assembles the mark: the page
+  rises, the fold flips down, the lens drops in, the check is drawn. Thinking: the lens glides over the page as if
+  reading it, with no check yet. Streaming: the check is drawn, the lens rests, and a soft light sweeps the page.
+  Done: the check is stamped once, then the mark is still. Saved answers never replay. Reduced motion: no animation.
 - Smooth streaming (2026-11-29, owner request): models send text in bursts, so the screen never paints a burst at once.
   Revised the same day (owner: "too fast to follow with the eyes"): text is revealed at reading pace, a whole word at a
   time, each word fading in from a slight blur over 420 ms (`.ad-word`, `features/chat/Words.tsx`). Pace

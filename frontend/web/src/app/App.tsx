@@ -54,7 +54,7 @@ export function App() {
           <button className={iconBtn} onClick={() => setDrawer(true)} aria-label="Show conversations">
             <Menu size={18} />
           </button>
-          <Wordmark />
+          <Wordmark height={26} />
         </header>
         <main className="min-h-0 flex-1">{main}</main>
         {drawer && (

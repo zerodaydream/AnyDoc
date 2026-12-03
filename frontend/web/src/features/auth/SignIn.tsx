@@ -31,7 +31,7 @@ export function AuthScreen({ screen, cfg, client, email, message, onScreen }: Pr
       <ThemeToggle />
       <main className="m-auto w-full max-w-[360px]">
         <div className="mb-8 flex justify-center">
-          <Wordmark />
+          <Wordmark height={40} />
         </div>
         {screen === 'sign_in' && <SignInForm client={client} onScreen={onScreen} message={message} />}
         {screen === 'sign_up' && <SignUpForm cfg={cfg} client={client} onScreen={onScreen} />}
