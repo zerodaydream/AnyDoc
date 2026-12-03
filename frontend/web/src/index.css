@@ -184,6 +184,44 @@ body {
   background: var(--warn);
 }
 .ad-hl[data-low='true']:not(.ad-pin) {
+
+/* Displayed equations in answers (features/chat/TeX.tsx): a quiet bordered box, citation pills at its right. */
+.ad-eq {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+.ad-eq-body {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.ad-eq-body .katex-display {
+  margin: 0.4em 0;
+}
+.ad-eq-wait {
+  display: block;
+  min-height: 2.6em;
+}
+.ad-eq-pills {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+/* Links inside PDFs (pdf.js annotation layer): clickable, with a quiet hover. */
+.ad-viewer .annotationLayer .linkAnnotation > a:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 2px;
   border-left-color: var(--warn);
   background: rgb(212 165 74 / 0.22);
 }

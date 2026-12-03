@@ -1,3 +1,4 @@
+import { QuoteText } from '../chat/TeX'
 import { whereLabel, type Citation } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 
@@ -57,7 +58,9 @@ export function SourceQuote({ id, n, citation }: { id: string; n: number; citati
         {n}
       </span>
       <span className={`min-w-0 flex-1 border-l-2 pl-3 ${low ? 'border-warn/60' : 'border-accent/50'} ${ai ? 'border-dashed' : ''}`}>
-        <span className="line-clamp-2 font-serif text-[0.875rem] italic leading-[1.375rem] text-fg/90">{citation.quote}</span>
+        <span className="line-clamp-2 font-serif text-[0.875rem] italic leading-[1.375rem] text-fg/90">
+          <QuoteText quote={citation.quote} />
+        </span>
         <span className="mt-0.5 block font-sans text-[0.75rem] text-muted">
           {whereLabel(citation, true)}
           {citation.location.regions.length > 1 && `, ${citation.location.regions.length} places`}

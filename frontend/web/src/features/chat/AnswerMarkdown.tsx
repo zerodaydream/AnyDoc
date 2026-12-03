@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { Citation } from '../../lib/api'
 import { CitationMark } from '../citations/Citations'
 import { joinSegments, parse, stableCut, type Block, type ListItem, type Run } from './markdown'
+import { hasMath, loadKatex } from './katexRender'
+import { TeX } from './TeX'
 import { Words } from './Words'
 
 /** Renders an answer's segments as Markdown, with each segment's citation pills after its text (or its table row). */
@@ -36,6 +38,10 @@ function bestRow(quote: string, rows: { text: string; last: Piece }[]): Piece | 
 export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Props) {
   const { source, starts } = joinSegments(segs.map((s) => s.text))
   const blocks = parse(partial ? stableCut(source) : source, partial)
+  const math = hasMath(source)
+  useEffect(() => {
+    if (math) void loadKatex() // fetched while the equation is still streaming, so it never shows as source
+  }, [math])
 
   // Split runs where segments meet, so each piece belongs to one segment.
   const segOf = (at: number) => {
@@ -48,6 +54,10 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
   const split = (runs: Run[]): Piece[] => {
     const out: Piece[] = []
     for (const r of runs) {
+      if (r.math) {
+        out.push({ ...r, seg: segOf(r.start) }) // an equation is never cut where segments meet
+        continue
+      }
       let from = 0
       while (from < r.text.length) {
         const seg = segOf(r.start + from)
@@ -76,6 +86,8 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
         return { ...b, items: b.items.map((it) => ({ ...it, runs: split(it.runs) })) }
       case 'hr':
         return b
+      case 'math':
+        return { ...b, runs: split(b.runs) }
       default:
         return { ...b, runs: split(b.runs) }
     }
@@ -99,6 +111,14 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
       return (
         <span key={p.start} className="text-muted line-through decoration-muted/60" title="Removed: couldn’t be verified against the document">
           {p.text}
+        </span>
+      )
+    }
+    if (p.math) {
+      return (
+        <span key={p.start}>
+          {p.math === 'display' ? <TeX tex={p.text} display after={pills} open={p.open} /> : <TeX tex={p.text} display={false} open={p.open} />}
+          {p.math !== 'display' && pills}
         </span>
       )
     }
@@ -198,6 +218,8 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
             )
           case 'hr':
             return <hr key={k} className="border-line" />
+          case 'math':
+            return <div key={k}>{line(b.runs as Piece[])}</div>
           case 'list':
             return <div key={k}>{list(b.items as (ListItem & { runs: Piece[] })[])}</div>
           case 'table': {

@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 
 from backend.answering.computed import computed_blocks
 from backend.answering.intent import Intent, route_intent
+from backend.answering.tex import repair_escapes
 from backend.answering.web import web_lookup
 from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
@@ -87,6 +88,9 @@ def _evidence_block(b: Block) -> EvidenceBlock:
     return EvidenceBlock(b.block_id, b.source_location["kind"], b.content, b.page, b.format_metadata, b.confidence)
 
 
+_UNSETTLED = re.compile(r"\n[A-Za-z]{0,12}$")  # a trailing newline + letters: maybe a LaTeX command
+
+
 @dataclass(slots=True)
 class _State:
     streamed: list[int] = field(default_factory=list)  # chars of text emitted per segment
@@ -101,8 +105,12 @@ class AnswerSession:
         self.blocks, self.fuzzy_min, self.s = blocks, fuzzy_min, _State()
 
     def _close(self, idx: int, seg: dict[str, Any]) -> list[Event]:
-        text = str(seg.get("text", ""))
-        verdict = validate_segment(text, list(seg.get("evidence") or []), self.blocks, self.fuzzy_min)
+        text = repair_escapes(str(seg.get("text", "")))
+        evidence = [
+            {**ev, "quote": repair_escapes(str(ev.get("quote", "")))} if isinstance(ev, dict) else ev
+            for ev in seg.get("evidence") or []
+        ]
+        verdict = validate_segment(text, evidence, self.blocks, self.fuzzy_min)
         self.s.rejected += len(verdict.rejected)
         if not verdict.ok:
             self.s.verdicts[idx] = {"retracted": verdict.reason}
@@ -126,7 +134,9 @@ class AnswerSession:
                 continue
             while len(self.s.streamed) <= i:
                 self.s.streamed.append(0)
-            text = str(seg.get("text", ""))
+            text = repair_escapes(str(seg.get("text", "")))
+            if i == len(segs) - 1 and (held := _UNSETTLED.search(text)):
+                text = text[: held.start()]  # "\nab…" may still become a repaired "\\nabla": wait for it
             if len(text) > self.s.streamed[i]:
                 out.append(_ev("text_delta", segment=i, text=text[self.s.streamed[i] :]))
                 self.s.streamed[i] = len(text)
@@ -139,7 +149,7 @@ class AnswerSession:
         answer = AnswerOut.model_validate_json(buf)  # strict: malformed output raises
         out: list[Event] = []
         for i, seg in enumerate(answer.segments):
-            text = seg.text
+            text = repair_escapes(seg.text)
             if len(self.s.streamed) <= i:
                 self.s.streamed.append(0)
             if len(text) > self.s.streamed[i]:

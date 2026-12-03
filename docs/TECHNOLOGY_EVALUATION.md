@@ -1053,3 +1053,30 @@ Sources: <https://huggingface.co/Falconsai/nsfw_image_detection>,
 <https://huggingface.co/onnx-community/nsfw_image_detection-ONNX>, the repos' `config.json` /
 `preprocessor_config.json`, <https://dev.to/aiengine/nsfw-detection-api-vs-nudenet-for-content-moderation-3n82>,
 <https://norma.ncirl.ie/7961/1/rohitprasannakumar.pdf>.
+
+---
+
+## D29. LaTeX in answers: KaTeX — added 2026-12-04
+
+**Need.** Answers about papers must show equations as typeset math. Model output is untrusted, so the renderer must
+not run links or HTML from it, and the page must not slow down for answers without math.
+
+**Chosen.** KaTeX 0.19.1 (npm, MIT, published 2026-10-23; its only runtime dependency, `commander`, is for the CLI).
+`renderToString` with `trust: false`, `throwOnError: false`, `strict: 'ignore'`. The JS and CSS load lazily on the
+first answer with math: Vite emits a separate `katex` chunk of 262 KB plus 30 KB CSS and fonts, and the main bundle
+does not grow beyond the call site. A test confirmed that `\href{javascript:…}` renders as an error, never as a link.
+The live site serves the KaTeX fonts as `font/woff2` and the CSS as `text/css` (checked 2026-12-04).
+
+**Rejected.** MathJax 3: Apache-2.0 and broader TeX coverage, but larger and slower for many small inline spans.
+markdown-it plugins: the answer view uses its own offset-keeping parser (citations, retractions, word reveal), so
+math is parsed there.
+
+**Model side (measured with live Gemini, 2026-12-04, `main.pdf`).** Answer text was correctly double-escaped, but
+quotes held single-escaped `\begin` and `\text`, which JSON decodes to backspace and tab. Those quotes would fail to
+match the block. `answering/tex.py` restores control characters, and `\n` before known command names, before
+streaming and validation. The model sometimes omits `\[ \]` around `\begin{aligned}`, so a bare environment is also
+displayed.
+
+**Limits.** Exact equations depend on the PDF: this arXiv file carries LaTeX source in its text layer, so the model
+copies it. Most PDFs give flattened glyphs, and there the model rebuilds the math from only the symbols present. That
+rebuild is not guaranteed to be exact. Quotes in citation cards stay raw text. A `|` inside math breaks a table cell.

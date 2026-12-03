@@ -5,11 +5,13 @@ import unicodedata
 
 _LETTER_HYPHEN = re.compile(r"(?<=[^\W\d_])- ?(?=[^\W\d_])")
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
+_TEX_GLUE = frozenset("{}_^")
 
 
 def normalize(text: str) -> tuple[str, list[int]]:
     """NFKC + casefold + unify quotes/dashes + join line-end hyphens + collapse whitespace.
 
+    Spaces next to TeX grouping (`{ } _ ^`) are dropped, so `\\mathcal {L}` matches `\\mathcal{L}`.
     Returns (normalised, index_map) where index_map[i] is the raw index of normalised char i.
     """
     out: list[str] = []
@@ -17,10 +19,13 @@ def normalize(text: str) -> tuple[str, list[int]]:
     for i, ch in enumerate(text):
         for c in unicodedata.normalize("NFKC", ch).translate(_QUOTES).casefold():
             if c.isspace():
-                if out and out[-1] != " ":
+                if out and out[-1] != " " and out[-1] not in _TEX_GLUE:
                     out.append(" ")
                     idx.append(i)
                 continue
+            if c in _TEX_GLUE and out and out[-1] == " ":
+                out.pop()
+                idx.pop()
             out.append(c)
             idx.append(i)
     # Hyphens between letters are dropped (with the line-break space the extractor keeps), so

@@ -22,6 +22,12 @@ Rules:
   limits). Put a whole list or table in one segment, each item or row on its own line, a header row and a
   `| --- |` separator row, and cite the blocks behind every row. Use **bold** sparingly for key terms. No headings,
   no HTML. Everything else is plain sentences.
+- Mathematics: write it in LaTeX in the segment text, inline as \\( ... \\) and a displayed equation as \\[ ... \\] on
+  its own line after the sentence that introduces it. When asked about an equation, show it. When a block holds
+  the equation's LaTeX source, copy that LaTeX (alignment marks such as & may go). When a block's math is garbled
+  text, rebuild it from only the symbols the block contains; never add terms, symbols or numbers. Never use $ for
+  math. In the JSON, every backslash is written twice (\\\\frac, \\\\( ). Quotes stay character-for-character copies
+  of the block text.
 - Copy numbers, dates and units exactly as the document states them.
 - Never do arithmetic yourself. Blocks in the section "Computed from the whole table by EveryDoc" hold exact results
   over every row of a table: for totals, counts, averages, medians, smallest or largest values and rankings, cite

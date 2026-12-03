@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { LogoMark, type MarkState } from '../../components/Logo'
 import type { AnswerStatus, Citation, Closest, Feedback, RewriteStyle, Segment, WebResult } from '../../lib/api'
 import { SourceQuote } from '../citations/Citations'
+import { MathText } from './TeX'
 import { numbered, type LiveAnswer } from './answerReducer'
 import { revealSegments, useRevealed } from './smoothReveal'
 import { AnswerMarkdown } from './AnswerMarkdown'
@@ -144,7 +145,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
             <Lightbulb size={15} className="mt-[3px] shrink-0 text-accent" aria-hidden />
             <span>
               <span className="sr-only">Suggestion: </span>
-              {suggestion}
+              <MathText text={suggestion} />
             </span>
           </p>
         )}

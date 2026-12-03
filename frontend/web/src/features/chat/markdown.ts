@@ -1,7 +1,8 @@
 /**
  * A small Markdown parser for answers that keeps the source offset of every text run, so segment citations,
  * retractions and the word reveal still map onto the rendered text. It covers what answers use: paragraphs,
- * headings, lists, GFM tables, code, quotes, rules and inline bold, italic, code, strikethrough and links.
+ * headings, lists, GFM tables, code, quotes, rules, inline bold, italic, code, strikethrough and links, and LaTeX
+ * math: \( \) and $ inline, \[ \], $$ and \begin{env} displayed.
  */
 
 export type Run = {
@@ -12,6 +13,8 @@ export type Run = {
   code?: boolean
   del?: boolean
   href?: string
+  math?: 'inline' | 'display' // text is TeX source, without its delimiters (a \begin{env} keeps them)
+  open?: boolean // math whose closer hasn't streamed in yet
 }
 export type Align = 'left' | 'center' | 'right' | null
 export type ListItem = { depth: number; ordered: boolean; num: number; runs: Run[] }
@@ -23,6 +26,7 @@ export type Block =
   | { type: 'code'; runs: Run[] }
   | { type: 'quote'; runs: Run[] }
   | { type: 'hr' }
+  | { type: 'math'; runs: Run[] }
 
 type Line = { text: string; start: number }
 
@@ -31,6 +35,8 @@ const HEADING = /^\s{0,3}(#{1,6})\s+/
 const LIST = /^(\s*)([-*+]|(\d{1,9})[.)])\s+/
 const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/
 const QUOTE = /^\s{0,3}>\s?/
+// A displayed equation on its own lines: \[ or $$ or \begin{env} opening the line.
+const MATH_OPEN = /^\s{0,3}(\\\[|\$\$|\\begin\{([a-zA-Z*]+)\})/
 const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 
 const isTableStart = (lines: Line[], i: number) =>
@@ -39,7 +45,7 @@ const isTableStart = (lines: Line[], i: number) =>
 /** Does this line start a block that ends a running paragraph? */
 const startsBlock = (lines: Line[], i: number) => {
   const t = lines[i].text
-  return FENCE.test(t) || HEADING.test(t) || HR.test(t) || QUOTE.test(t) || LIST.test(t) || isTableStart(lines, i)
+  return FENCE.test(t) || HEADING.test(t) || HR.test(t) || QUOTE.test(t) || LIST.test(t) || MATH_OPEN.test(t) || isTableStart(lines, i)
 }
 
 /** Table cells of one row: [text, offset] pairs, outer pipes dropped, `\|` kept as a literal pipe. */
@@ -63,6 +69,12 @@ function cells(line: Line): Line[] {
 
 /** Join lines of one paragraph or item into runs; a line break inside reads as a space (CommonMark soft break). */
 function inlineLines(lines: Line[], partial: boolean): Run[] {
+  // Math may run across lines: read the lines as one text, each break a space (offsets stay the same).
+  if (lines.length > 1 && /\\[([]|\$|\\begin\{/.test(lines.map((l) => l.text).join('\n'))) {
+    const joined = lines.map((l) => l.text).join(' ')
+    const lead = joined.length - joined.trimStart().length
+    return inline(joined.trim(), lines[0].start + lead, partial)
+  }
   const runs: Run[] = []
   lines.forEach((l, k) => {
     const lead = l.text.length - l.text.trimStart().length
@@ -71,6 +83,45 @@ function inlineLines(lines: Line[], partial: boolean): Run[] {
     runs.push(...inline(text, l.start + lead, partial))
   })
   return runs
+}
+
+type MathSpan = { display: boolean; tex: string; texAt: number; end: number; open?: boolean }
+
+/**
+ * A math span starting at `i`, or null. While streaming, an opener whose closer hasn't arrived yet takes the rest
+ * of the text (`open`), so the equation builds up as it streams.
+ * Single `$` follows Pandoc: a non-space after the opener, a non-space before the closer and no digit after it,
+ * so prices ("$5 and $10") stay text.
+ */
+function mathAt(text: string, i: number, partial: boolean): MathSpan | null {
+  const pairs: [string, string, boolean][] = [
+    ['\\(', '\\)', false],
+    ['\\[', '\\]', true],
+    ['$$', '$$', true],
+  ]
+  for (const [open, close, display] of pairs) {
+    if (!text.startsWith(open, i)) continue
+    const end = text.indexOf(close, i + open.length)
+    if (end < 0) return partial ? { display, tex: text.slice(i + open.length), texAt: i + open.length, end: text.length, open: true } : null
+    const tex = text.slice(i + open.length, end)
+    if (!tex.trim()) return null
+    return { display, tex, texAt: i + open.length, end: end + close.length }
+  }
+  const env = /^\\begin\{([a-zA-Z*]+)\}/.exec(text.slice(i))
+  if (env) {
+    const closer = `\\end{${env[1]}}`
+    const end = text.indexOf(closer, i + env[0].length)
+    if (end < 0) return partial ? { display: true, tex: text.slice(i), texAt: i, end: text.length, open: true } : null
+    return { display: true, tex: text.slice(i, end + closer.length), texAt: i, end: end + closer.length }
+  }
+  if (text[i] === '$' && /\S/.test(text[i + 1] ?? '') && text[i - 1] !== '\\') {
+    for (let j = text.indexOf('$', i + 1); j > 0; j = text.indexOf('$', j + 1)) {
+      if (/\s/.test(text[j - 1]) || text[j - 1] === '\\') continue
+      if (/\d/.test(text[j + 1] ?? '')) return null
+      return { display: false, tex: text.slice(i + 1, j), texAt: i + 1, end: j + 1 }
+    }
+  }
+  return null
 }
 
 const SAFE_HREF = /^(https?:|mailto:)/i
@@ -92,7 +143,21 @@ export function inline(text: string, start: number, partial = false, style: Omit
   while (i < text.length) {
     const c = text[i]
     const at = start + i
-    if (c === '\\' && /[\\`*_~[\]()#|>!-]/.test(text[i + 1] ?? '')) {
+    // While streaming, a half-typed command ("\be", "\begin{ali") or a "$\..." with no closer yet is held back:
+    // it is about to become math, and showing it would flash its source for a moment.
+    if (partial && !style.code && (/^\\[a-zA-Z]*(\{[a-zA-Z*]*)?$/.test(text.slice(i)) || (/^\$\\/.test(text.slice(i)) && text.indexOf('$', i + 1) < 0))) {
+      flush(at)
+      return runs
+    }
+    const m = !style.code && mathAt(text, i, partial)
+    if (m) {
+      flush(at)
+      runs.push({ ...style, math: m.display ? 'display' : 'inline', text: m.tex, start: start + m.texAt, ...(m.open && { open: true }) })
+      i = m.end
+      bufStart = start + i
+      continue
+    }
+    if (c === '\\' && /[\\`*_~[\]()#|>!$-]/.test(text[i + 1] ?? '')) {
       flush(at + 1)
       buf = text[i + 1]
       i += 2
@@ -169,6 +234,21 @@ export function parse(source: string, partial = false): Block[] {
       blocks.push({ type: 'code', runs: text ? [{ text, start: body[0].start, code: true }] : [] })
       continue
     }
+    const mo = MATH_OPEN.exec(t)
+    if (mo) {
+      // A displayed equation: from its opener to the line holding its closer, read as one inline text.
+      const closer = mo[1] === '\\[' ? '\\]' : mo[1] === '$$' ? '$$' : `\\end{${mo[2]}}`
+      const from = i
+      const body = t.slice(t.indexOf(mo[1]) + mo[1].length)
+      let j = i
+      if (!body.includes(closer)) for (j = i + 1; j < lines.length && !lines[j].text.includes(closer); j++);
+      if (j < lines.length || partial) {
+        const group = lines.slice(from, Math.min(j, lines.length - 1) + 1)
+        blocks.push({ type: 'math', runs: inlineLines(group.length > 1 ? group : [lines[from]], partial) })
+        i = Math.min(j, lines.length - 1) + 1
+        continue
+      }
+    }
     const h = HEADING.exec(t)
     if (h) {
       blocks.push({ type: 'h', level: h[1].length, runs: inline(t.slice(h[0].length).replace(/\s#+\s*$/, '').trimEnd(), lines[i].start + h[0].length, partial) })
@@ -223,7 +303,7 @@ export function parse(source: string, partial = false): Block[] {
 
 type Kind = 'prose' | 'table' | 'list' | 'other'
 const kindOf = (line: string): Kind =>
-  /^\s*\|/.test(line) ? 'table' : LIST.test(line) && !HR.test(line) ? 'list' : HEADING.test(line) || FENCE.test(line) || QUOTE.test(line) ? 'other' : 'prose'
+  /^\s*\|/.test(line) ? 'table' : LIST.test(line) && !HR.test(line) ? 'list' : HEADING.test(line) || FENCE.test(line) || QUOTE.test(line) || MATH_OPEN.test(line) ? 'other' : 'prose'
 
 /**
  * Join answer segments into one Markdown source. Prose segments run on with a space; consecutive rows or items

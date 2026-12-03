@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { FileSearch, Link2Off, Lock } from 'lucide-react'
 import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { QuoteText } from '../chat/TeX'
 import { FileIcon } from '../../components/FileIcon'
 import { LogoMark, Wordmark } from '../../components/Logo'
 import { Spinner } from '../../components/ui/Spinner'
@@ -221,7 +222,7 @@ function Source({ id, n, c }: { id: string; n: number; c: SharedCitation }) {
         <p className="mb-1 text-[0.75rem] font-medium text-muted">{whereLabel(c, true)}</p>
         <p className={`font-serif text-[0.9062rem] leading-[1.5625rem] text-fg/85 ${c.passage ? '' : 'italic'}`}>
           {c.passage?.before}
-          <mark className="rounded-[3px] bg-[var(--evidence)] px-0.5 text-fg">{c.passage?.quote ?? c.quote}</mark>
+          <mark className="rounded-[3px] bg-[var(--evidence)] px-0.5 text-fg"><QuoteText quote={c.passage?.quote ?? c.quote} /></mark>
           {c.passage?.after}
         </p>
       </div>

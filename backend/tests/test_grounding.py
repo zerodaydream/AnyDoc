@@ -33,6 +33,13 @@ def test_normalize_maps_back_to_raw() -> None:
     assert raw[idx[norm.index("works")]] == "w"
 
 
+def test_tex_quote_matches_text_layer_spacing_whole() -> None:
+    content = r"is defined as \mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \sum _{i=1}^K y_{i,j} here"
+    m = match_quote(r"\mathcal{L}_{\text{CE}}^{H} &= -\frac{1}{K} \sum_{i=1}^K y_{i,j}", content, 90)
+    assert m is not None and m[2] == "normalized"
+    assert content[m[0] : m[1]] == r"\mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \sum _{i=1}^K y_{i,j}"
+
+
 @pytest.mark.parametrize(
     ("quote", "method"),
     [
