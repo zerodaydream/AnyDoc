@@ -16,6 +16,7 @@ import pypdfium2.raw as raw
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractResult, IRBlock, PdfLocation, PdfRegion, VisionTask
 from backend.extraction.formats.pdf.ocr import is_scan, ocr_page
+from backend.extraction.pdfium_text import char_at
 from backend.extraction.progress import report
 
 _LINE_BREAKS = {"\r", "\n"}
@@ -99,7 +100,10 @@ def _page_lines(page: pdfium.PdfPage) -> list[Line]:
 
         for i in range(n):
             cp = raw.FPDFText_GetUnicode(tp.raw, i)
-            ch = chr(cp) if cp else " "
+            got = char_at(tp.raw, i, n)
+            if got is None:  # second half of a surrogate pair, joined into the previous character
+                continue
+            ch = got or " "
             if ch in _LINE_BREAKS:
                 end_line()
                 continue

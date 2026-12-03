@@ -10,7 +10,8 @@ import unicodedata
 from dataclasses import dataclass, field
 
 import pypdfium2 as pdfium
-import pypdfium2.raw as raw
+
+from backend.extraction.pdfium_text import char_at
 
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1 slide points, origin top-left
 
@@ -40,9 +41,9 @@ def read_pages(pdf: bytes, width: float, height: float) -> list[PageGlyphs]:
                 text: list[str] = []
                 owner: list[int] = []
                 boxes: list[Box] = []
-                for k in range(tp.count_chars()):
-                    cp = raw.FPDFText_GetUnicode(tp.raw, k)
-                    ch = unicodedata.normalize("NFKC", chr(cp)) if cp else ""
+                count = tp.count_chars()
+                for k in range(count):
+                    ch = unicodedata.normalize("NFKC", char_at(tp.raw, k, count) or "")
                     if not ch or ch.isspace():
                         continue
                     l, b, r, t = tp.get_charbox(k)
