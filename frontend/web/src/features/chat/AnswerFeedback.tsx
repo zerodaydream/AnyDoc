@@ -119,7 +119,7 @@ export function AnswerFeedback({
 
       <span role="status" aria-live="polite" className="ml-1.5 flex min-w-0 items-center">
         {note === 'thanks' && (
-          <span className="ad-thanks inline-flex items-center gap-1.5 text-[13px] text-muted">
+          <span className="ad-thanks inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
             <svg viewBox="0 0 16 16" className="size-3.5 text-accent" aria-hidden>
               <circle cx="8" cy="8" r="7" fill="currentColor" fillOpacity="0.14" />
               <path className="ad-thanks-tick" d="M5 8.3l2 2 4-4.3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -127,7 +127,7 @@ export function AnswerFeedback({
             Thanks for your feedback
           </span>
         )}
-        {note === 'failed' && <span className="ad-thanks text-[13px] text-muted">Couldn’t save your feedback. Try again.</span>}
+        {note === 'failed' && <span className="ad-thanks text-[0.8125rem] text-muted">Couldn’t save your feedback. Try again.</span>}
       </span>
 
       {/* The card spans the row below the buttons (the parent wraps). Grid rows animate its height open and shut. */}
@@ -147,7 +147,7 @@ export function AnswerFeedback({
             }}
             className="ml-1.5 mt-2 max-w-[34rem] rounded-xl border border-line bg-surface p-3.5"
           >
-            <p className="text-[14px] font-medium leading-5 text-fg">
+            <p className="text-[0.875rem] font-medium leading-5 text-fg">
               What went wrong? <span className="font-normal text-muted">Optional</span>
             </p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -159,7 +159,7 @@ export function AnswerFeedback({
                     type="button"
                     aria-pressed={on}
                     onClick={() => setReasons((rs) => (on ? rs.filter((x) => x !== r.id) : [...rs, r.id]))}
-                    className={`h-7 rounded-full border px-2.5 text-[12.5px] transition-[background-color,border-color,color,transform] duration-150 active:scale-95 ${
+                    className={`h-7 rounded-full border px-2.5 text-[0.7812rem] transition-[background-color,border-color,color,transform] duration-150 active:scale-95 ${
                       on ? 'border-accent/60 bg-accent/12 text-fg' : 'border-line text-muted hover:border-muted/60 hover:text-fg'
                     }`}
                   >
@@ -182,13 +182,13 @@ export function AnswerFeedback({
               rows={2}
               aria-label="Tell us more"
               placeholder="Tell us more (optional)"
-              className="mt-2.5 block max-h-40 min-h-14 w-full resize-none rounded-lg border border-line bg-bg px-2.5 py-2 text-[14px] leading-5 text-fg outline-none transition-colors placeholder:text-muted focus:border-accent/50 [field-sizing:content]"
+              className="mt-2.5 block max-h-40 min-h-14 w-full resize-none rounded-lg border border-line bg-bg px-2.5 py-2 text-[0.875rem] leading-5 text-fg outline-none transition-colors placeholder:text-muted focus:border-accent/50 [field-sizing:content]"
             />
             <div className="mt-2.5 flex justify-end gap-1.5">
-              <button type="button" onClick={skip} className="h-8 rounded-lg px-3 text-[13px] font-medium text-fg hover:bg-line/50">
+              <button type="button" onClick={skip} className="h-8 rounded-lg px-3 text-[0.8125rem] font-medium text-fg hover:bg-line/50">
                 Skip
               </button>
-              <button type="submit" className="h-8 rounded-lg bg-accent px-3 text-[13px] font-medium text-on-accent hover:opacity-90">
+              <button type="submit" className="h-8 rounded-lg bg-accent px-3 text-[0.8125rem] font-medium text-on-accent hover:opacity-90">
                 Send feedback
               </button>
             </div>

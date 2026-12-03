@@ -22,7 +22,7 @@ export function WaitingLine() {
     return () => clearTimeout(t)
   }, [i])
   return (
-    <p className="font-sans text-[14px] text-muted" aria-live="polite">
+    <p className="font-sans text-[0.875rem] text-muted" aria-live="polite">
       <span key={i} className="ad-wait-line">
         <span className="ad-shimmer">{WAIT_LINES[i]}</span>
       </span>

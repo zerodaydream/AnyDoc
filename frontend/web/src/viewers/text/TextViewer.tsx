@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, use
 import type { SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerMode, ViewerProps } from '../core/contract'
 import { blockAtLine, blocksForLines, findRanges, paintRanges, rangeForQuote, renderMarkdown, washTargets } from './preview'
+import { useUiScale } from '../core/useUiScale'
 import {
   codePointIndex,
   decodeText,
@@ -45,7 +46,8 @@ export default function TextViewer({ src, format, ref, onState }: ViewerProps) {
   const [hl, setHl] = useState<Highlight[]>([])
   const [previewFind, setPreviewFind] = useState<{ query: string; step: number } | null>(null)
   const [find, setFind] = useState<{ query: string; hits: number[]; i: number } | null>(null)
-  const [scale, setScale] = useState(1)
+  const [zoom, setScale] = useState(1) // the reader's zoom; drawn at zoom x the fluid UI scale
+  const scale = zoom * useUiScale()
   const [target, setTarget] = useState<{ line: number; seq: number } | null>(null)
   const [seen, setSeen] = useState<Set<number>>(() => new Set())
   const onStateRef = useRef(onState)
@@ -77,8 +79,8 @@ export default function TextViewer({ src, format, ref, onState }: ViewerProps) {
   }, [src, markdown])
 
   useEffect(() => {
-    if (doc) onStateRef.current({ status: 'ready', scale, ...(markdown ? { modes: MODES, mode } : {}) })
-  }, [doc, scale, markdown, mode])
+    if (doc) onStateRef.current({ status: 'ready', scale: zoom, ...(markdown ? { modes: MODES, mode } : {}) })
+  }, [doc, zoom, markdown, mode])
 
   const scrollToLine = (line: number) => setTarget((t) => ({ line, seq: (t?.seq ?? 0) + 1 }))
 

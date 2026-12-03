@@ -5,6 +5,7 @@ import type { SourceLocation, TextLocation } from '../../lib/api'
 import type { Highlight, ViewerHandle, ViewerMode, ViewerProps, ViewerState } from '../core/contract'
 import { decodeText } from '../text/text'
 import TextViewer from '../text/TextViewer'
+import { useUiScale } from '../core/useUiScale'
 import {
   ancestors,
   attrsOf,
@@ -81,7 +82,8 @@ export default function XmlViewer({ src, ref, onState }: ViewerProps) {
     hits: number[]
     i: number
   } | null>(null)
-  const [scale, setScale] = useState(1)
+  const [zoom, setScale] = useState(1) // the reader's zoom; drawn at zoom x the fluid UI scale
+  const scale = zoom * useUiScale()
   const [view, setView] = useState({ top: 0, height: 600 })
   const [target, setTarget] = useState<{
     node: number
@@ -124,8 +126,8 @@ export default function XmlViewer({ src, ref, onState }: ViewerProps) {
   }, [src])
 
   useEffect(() => {
-    if (structured) onStateRef.current({ status: 'ready', scale, modes: MODES, mode })
-  }, [structured, scale, mode])
+    if (structured) onStateRef.current({ status: 'ready', scale: zoom, modes: MODES, mode })
+  }, [structured, zoom, mode])
 
   useEffect(() => {
     const el = box.current

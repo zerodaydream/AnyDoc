@@ -22,10 +22,10 @@ export function ProcessingState({ doc }: { doc: DocumentOut }) {
   if (doc.status === 'failed' || doc.status === 'cancelled') {
     return (
       <div className="mx-auto max-w-[68ch] px-5 pt-[16vh]">
-        <p className="font-serif text-[24px] leading-8 text-fg">
+        <p className="font-serif text-[1.5rem] leading-8 text-fg">
           {doc.status === 'cancelled' ? 'Processing was cancelled.' : 'This document couldn’t be processed.'}
         </p>
-        {doc.error && <p className="mt-2 text-[15px] text-muted">{doc.error.message}</p>}
+        {doc.error && <p className="mt-2 text-[0.9375rem] text-muted">{doc.error.message}</p>}
         <div className="mt-5 flex gap-2">
           <button onClick={() => retry.mutate()} className="h-9 rounded-lg bg-accent px-3 text-on-accent hover:bg-accent-strong">
             Try again
@@ -42,7 +42,7 @@ export function ProcessingState({ doc }: { doc: DocumentOut }) {
   return (
     <div className="mx-auto max-w-[68ch] px-5 pt-[16vh]" aria-live="polite">
       <FileIcon format={doc.format} filename={doc.filename} size={48} className="mb-4" />
-      <p className="font-serif text-[24px] leading-8 text-fg">Preparing {doc.title}</p>
+      <p className="font-serif text-[1.5rem] leading-8 text-fg">Preparing {doc.title}</p>
       <ol className="mt-5 flex flex-col gap-2.5">
         {STEPS.map((s, i) => (
           <li key={s.label} className={`flex items-center gap-2.5 ${i <= current ? 'text-fg' : 'text-muted'}`}>

@@ -27,6 +27,7 @@ import {
 } from '../audio/audio'
 import { fetchFrames, type FrameMark, type FramesDoc } from '../video/video'
 import { SceneStrip, VideoStage } from '../video/VideoStage'
+import { useUiScale } from '../core/useUiScale'
 
 type Mark = { n: number; label?: string; low: boolean; start: number; end: number; startMs: number; endMs: number }
 type Band = { startMs: number; endMs: number; low: boolean }
@@ -72,6 +73,7 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
   const [focus, setFocus] = useState<{ index: number; seq: number } | null>(null) // a scene brought into view
   const error = renditions ? loadError : 'This recording has no viewer files. Upload it again to view it.'
   const [zoom, setZoom] = useState(1)
+  const ui = useUiScale() // 100% zoom draws at the fluid UI scale
   const [highlights, setHighlights] = useState<Highlight[]>([])
   const [find, setFind] = useState<{ query: string; matches: [number, number][]; i: number } | null>(null)
   const [target, setTarget] = useState<{ word: number; seq: number } | null>(null)
@@ -368,7 +370,7 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
           busy={busy}
           marks={marks}
           found={found}
-          zoom={zoom}
+          zoom={zoom * ui}
           seek={seek}
           setEditing={setEditing}
           onWords={onWords}
@@ -449,7 +451,7 @@ function Player({ doc, audioRef, marks, seek }: { doc: Doc; audioRef: RefObject<
             <RotateCw size={15} />
           </button>
         </Tooltip>
-        <span className="ml-1 text-[13px] tabular-nums text-muted">
+        <span className="ml-1 text-[0.8125rem] tabular-nums text-muted">
           <span className="text-fg">{clock(now)}</span> / {clock(doc.duration)}
         </span>
         <Tooltip content="Playback speed" className="ml-auto block">
@@ -505,7 +507,7 @@ function Player({ doc, audioRef, marks, seek }: { doc: Doc; audioRef: RefObject<
           <Bars bars={bars} className="ad-aud-bars" style={{ width }} />
         </div>
       </div>
-      {failed && <p className="mt-1 text-[13px] text-danger">The recording can’t be played here. The transcript is still available.</p>}
+      {failed && <p className="mt-1 text-[0.8125rem] text-danger">The recording can’t be played here. The transcript is still available.</p>}
     </div>
   )
 }

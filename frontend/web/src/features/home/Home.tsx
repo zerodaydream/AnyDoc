@@ -40,13 +40,13 @@ export function Home() {
     // scrolls instead, so nothing is ever cut off.
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex h-full min-h-[520px] max-w-[640px] flex-col px-6 pb-8 pt-[14vh]">
-        <h1 className="font-serif text-[34px] leading-[42px] tracking-[-0.015em] text-fg">
+        <h1 className="font-serif text-[2.125rem] leading-[2.625rem] tracking-[-0.015em] text-fg">
           <span className="block">
             Ask your <FormatWord />.
           </span>{' '}
           See where every answer comes from.
         </h1>
-        <p className="mt-3 max-w-[52ch] text-[16px] leading-[26px] text-muted">
+        <p className="mt-3 max-w-[52ch] text-[1rem] leading-[1.625rem] text-muted">
           Each answer is checked against the file and pinned to the exact line it quotes. If the document doesn’t say,
           EveryDoc tells you.
         </p>
@@ -58,7 +58,7 @@ export function Home() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-fg">{uploading ? 'Uploading…' : 'Drag and drop a file'}</p>
-            <p className="text-[13px] text-muted">
+            <p className="text-[0.8125rem] text-muted">
               {kinds}, {sizes}
             </p>
           </div>
@@ -82,7 +82,7 @@ export function Home() {
           />
         </div>
         {error && (
-          <p role="alert" className="mt-3 flex gap-2.5 rounded-xl border border-danger/30 bg-danger/8 px-4 py-3 text-[14px] leading-[22px] text-fg">
+          <p role="alert" className="mt-3 flex gap-2.5 rounded-xl border border-danger/30 bg-danger/8 px-4 py-3 text-[0.875rem] leading-[1.375rem] text-fg">
             <CircleAlert size={16} className="mt-[3px] shrink-0 text-danger" aria-hidden />
             <span>{error}</span>
           </p>
@@ -90,7 +90,7 @@ export function Home() {
 
         {recent.length > 0 && (
           <section className="mt-12 flex min-h-0 flex-1 flex-col">
-            <h2 className="text-[13px] font-medium text-muted">Click to converse with your old document uploads</h2>
+            <h2 className="text-[0.8125rem] font-medium text-muted">Click to converse with your old document uploads</h2>
             <ul
               aria-label="Your documents"
               className="mt-2 min-h-0 divide-y divide-line overflow-y-auto overscroll-contain border-y border-line [scrollbar-gutter:stable] [scrollbar-width:thin]"
@@ -109,7 +109,7 @@ export function Home() {
                       <span className="truncate text-fg">{d.title}</span>
                       {extOf(d) && <span className="shrink-0 text-muted">{extOf(d)}</span>}
                     </span>
-                    <span className="shrink-0 text-[13px] tabular-nums text-muted">
+                    <span className="shrink-0 text-[0.8125rem] tabular-nums text-muted">
                       {d.extent}
                       <span aria-hidden> · </span>
                       <time dateTime={d.created_at} aria-label={when(d)}>

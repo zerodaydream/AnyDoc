@@ -19,7 +19,7 @@ export function CitationMark({ id, n, citation }: { id: string; n: number; citat
       aria-label={`Citation ${n}, ${whereLabel(citation)}${ai ? ', read by AI vision' : ''}`}
       aria-pressed={active}
       title={ai ? AI_TITLE : low ? 'Low-confidence text: check the original' : whereLabel(citation, true)}
-      className={`mx-[3px] inline-flex h-[18px] min-w-[18px] -translate-y-[2px] items-center justify-center rounded-[5px] px-1 align-middle font-sans text-[11px] font-semibold leading-none tabular-nums transition-colors ${
+      className={`mx-[3px] inline-flex h-[18px] min-w-[18px] -translate-y-[2px] items-center justify-center rounded-[5px] px-1 align-middle font-sans text-[0.6875rem] font-semibold leading-none tabular-nums transition-colors ${
         active
           ? low
             ? 'bg-warn text-on-accent'
@@ -50,15 +50,15 @@ export function SourceQuote({ id, n, citation }: { id: string; n: number; citati
       }`}
     >
       <span
-        className={`mt-[3px] inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] font-sans text-[11px] font-semibold tabular-nums ${
+        className={`mt-[3px] inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] font-sans text-[0.6875rem] font-semibold tabular-nums ${
           active ? 'bg-accent text-on-accent' : low ? 'bg-warn/15 text-warn' : 'bg-accent/15 text-accent'
         }`}
       >
         {n}
       </span>
       <span className={`min-w-0 flex-1 border-l-2 pl-3 ${low ? 'border-warn/60' : 'border-accent/50'} ${ai ? 'border-dashed' : ''}`}>
-        <span className="line-clamp-2 font-serif text-[14px] italic leading-[22px] text-fg/90">{citation.quote}</span>
-        <span className="mt-0.5 block font-sans text-[12px] text-muted">
+        <span className="line-clamp-2 font-serif text-[0.875rem] italic leading-[1.375rem] text-fg/90">{citation.quote}</span>
+        <span className="mt-0.5 block font-sans text-[0.75rem] text-muted">
           {whereLabel(citation, true)}
           {citation.location.regions.length > 1 && `, ${citation.location.regions.length} places`}
           {citation.match === 'fuzzy' && ', close match'}

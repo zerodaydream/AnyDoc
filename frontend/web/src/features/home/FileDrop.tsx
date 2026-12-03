@@ -75,8 +75,8 @@ export function FileDrop({ children }: { children: ReactNode }) {
                 <Files size={26} aria-hidden />
               </span>
               <div>
-                <p className="font-serif text-[22px] leading-8 text-fg">One file at a time</p>
-                <p className="mt-1 text-[13px] text-muted">Each conversation is about a single document.</p>
+                <p className="font-serif text-[1.375rem] leading-8 text-fg">One file at a time</p>
+                <p className="mt-1 text-[0.8125rem] text-muted">Each conversation is about a single document.</p>
               </div>
             </div>
           ) : (
@@ -85,8 +85,8 @@ export function FileDrop({ children }: { children: ReactNode }) {
                 <Plus size={28} strokeWidth={2.25} aria-hidden />
               </span>
               <div>
-                <p className="font-serif text-[22px] leading-8 text-fg">Drop to start a new conversation</p>
-                <p className="mt-1 text-[13px] text-muted">
+                <p className="font-serif text-[1.375rem] leading-8 text-fg">Drop to start a new conversation</p>
+                <p className="mt-1 text-[0.8125rem] text-muted">
                   {upload.kinds}, {upload.sizes}
                 </p>
               </div>

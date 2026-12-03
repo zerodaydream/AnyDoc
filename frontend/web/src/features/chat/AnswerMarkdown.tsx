@@ -178,7 +178,7 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
             return <p key={k}>{line(b.runs as Piece[])}</p>
           case 'h':
             return (
-              <p key={k} role="heading" aria-level={Math.min(6, b.level + 2)} className="pt-1 font-sans text-[15.5px] font-semibold leading-6">
+              <p key={k} role="heading" aria-level={Math.min(6, b.level + 2)} className="pt-1 font-sans text-[0.9688rem] font-semibold leading-6">
                 {line(b.runs as Piece[])}
               </p>
             )
@@ -190,7 +190,7 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
             )
           case 'code':
             return (
-              <pre key={k} className="overflow-x-auto rounded-lg border border-line bg-fg/[0.04] px-3.5 py-2.5 font-mono text-[12.5px] leading-5">
+              <pre key={k} className="overflow-x-auto rounded-lg border border-line bg-fg/[0.04] px-3.5 py-2.5 font-mono text-[0.7812rem] leading-5">
                 {(b.runs as Piece[]).map((p) => (
                   <span key={p.start}>{p.text}</span>
                 ))}
@@ -210,7 +210,7 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
             )
             return (
               <div key={k} className="overflow-x-auto rounded-lg border border-line">
-                <table className="w-full border-collapse font-sans text-[13.5px] leading-[21px] [&_tr:last-child_td]:border-b-0">
+                <table className="w-full border-collapse font-sans text-[0.8438rem] leading-[1.3125rem] [&_tr:last-child_td]:border-b-0">
                   <thead className="bg-fg/[0.04]">
                     <tr>{Array.from({ length: cols }, (_, j) => cell(t.head[j], j, 'th'))}</tr>
                   </thead>

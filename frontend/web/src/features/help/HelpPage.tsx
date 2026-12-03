@@ -43,7 +43,7 @@ export function HelpPage() {
         <aside className="lg:sticky lg:top-14 lg:self-start">
           <button
             onClick={() => openHelp(false)}
-            className="-ml-2 flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted hover:bg-surface hover:text-fg"
+            className="-ml-2 flex h-8 items-center gap-1.5 rounded-md px-2 text-[0.8125rem] text-muted hover:bg-surface hover:text-fg"
           >
             <ArrowLeft size={15} aria-hidden />
             Back
@@ -56,7 +56,7 @@ export function HelpPage() {
                     <button
                       onClick={() => go(f.name)}
                       aria-current={current === f.name ? 'true' : undefined}
-                      className="ad-help-index flex h-8 w-full items-center gap-2 whitespace-nowrap rounded-md px-2 text-left text-[13px] text-muted hover:bg-surface hover:text-fg"
+                      className="ad-help-index flex h-8 w-full items-center gap-2 whitespace-nowrap rounded-md px-2 text-left text-[0.8125rem] text-muted hover:bg-surface hover:text-fg"
                     >
                       <FileIcon format={f.name} size={16} />
                       {f.title}
@@ -77,8 +77,8 @@ export function HelpPage() {
             </p>
           ) : (
             <>
-              <h1 className="font-serif text-[34px] leading-[42px] tracking-[-0.015em] text-fg">{help.data.title}</h1>
-              <p className="mt-4 max-w-[60ch] font-serif text-[17px] leading-7 text-muted">{help.data.intro}</p>
+              <h1 className="font-serif text-[2.125rem] leading-[2.625rem] tracking-[-0.015em] text-fg">{help.data.title}</h1>
+              <p className="mt-4 max-w-[60ch] font-serif text-[1.0625rem] leading-7 text-muted">{help.data.intro}</p>
               {formats.length === 0 && <p className="mt-10 text-muted">Uploads are turned off on this server.</p>}
               <div className="mt-12">
                 {formats.map((f) => (
@@ -87,7 +87,7 @@ export function HelpPage() {
               </div>
               {help.data.notes.length > 0 && (
                 <section className="mt-4 border-t border-line pt-8" aria-label="Good to know">
-                  <h2 className="text-[14px] font-medium text-fg">Good to know</h2>
+                  <h2 className="text-[0.875rem] font-medium text-fg">Good to know</h2>
                   <Points items={help.data.notes} />
                 </section>
               )}
@@ -106,7 +106,7 @@ function Entry({ f }: { f: FormatHelp }) {
         <FileIcon format={f.name} size={40} className="shrink-0" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 id={`help-${f.name}-title`} className="font-serif text-[24px] leading-8 text-fg">
+            <h2 id={`help-${f.name}-title`} className="font-serif text-[1.5rem] leading-8 text-fg">
               {f.title}
             </h2>
             <span className="ad-help-cap">
@@ -126,19 +126,19 @@ function Entry({ f }: { f: FormatHelp }) {
         </div>
       </header>
       <div className="mt-4 max-w-[64ch] sm:pl-12">
-        {f.summary && <p className="font-serif text-[17px] leading-7 text-fg">{f.summary}</p>}
+        {f.summary && <p className="font-serif text-[1.0625rem] leading-7 text-fg">{f.summary}</p>}
         {f.how.length > 0 && (
           <>
-            <h3 className="mt-5 text-[13px] font-medium text-muted">How EveryDoc reads it</h3>
+            <h3 className="mt-5 text-[0.8125rem] font-medium text-muted">How EveryDoc reads it</h3>
             <Points items={f.how} />
           </>
         )}
         {f.ask.length > 0 && (
           <>
-            <h3 className="mt-5 text-[13px] font-medium text-muted">You could ask</h3>
+            <h3 className="mt-5 text-[0.8125rem] font-medium text-muted">You could ask</h3>
             <ul className="mt-2 space-y-1.5">
               {f.ask.map((q) => (
-                <li key={q} className="border-l-2 border-accent/60 pl-3 font-serif text-[15px] italic leading-6 text-fg/90">
+                <li key={q} className="border-l-2 border-accent/60 pl-3 font-serif text-[0.9375rem] italic leading-6 text-fg/90">
                   {q}
                 </li>
               ))}
@@ -146,7 +146,7 @@ function Entry({ f }: { f: FormatHelp }) {
           </>
         )}
         {f.notes.map((n) => (
-          <p key={n} className="mt-4 text-[13px] leading-5 text-muted">
+          <p key={n} className="mt-4 text-[0.8125rem] leading-5 text-muted">
             {n}
           </p>
         ))}
@@ -159,7 +159,7 @@ function Points({ items }: { items: string[] }) {
   return (
     <ul className="mt-2 space-y-1.5">
       {items.map((p) => (
-        <li key={p} className="flex gap-2.5 text-[14px] leading-6 text-fg">
+        <li key={p} className="flex gap-2.5 text-[0.875rem] leading-6 text-fg">
           <span aria-hidden className="mt-[10px] size-1 shrink-0 rounded-full bg-accent" />
           <span>{p}</span>
         </li>

@@ -9,7 +9,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
   if (!web && !searching) return null
   return (
     <section aria-label="From the web" className="mt-4 rounded-xl border border-line px-4 py-3 font-sans">
-      <header className="flex items-center gap-2 text-[13px] text-muted">
+      <header className="flex items-center gap-2 text-[0.8125rem] text-muted">
         <Globe size={14} className="text-accent" aria-hidden />
         <span className="font-medium text-fg">From the web</span>
         <span>· not from your document</span>
@@ -17,7 +17,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
       </header>
 
       {!web ? (
-        <p className="mt-2 flex items-center gap-2.5 text-[14px] text-muted" aria-live="polite">
+        <p className="mt-2 flex items-center gap-2.5 text-[0.875rem] text-muted" aria-live="polite">
           <span className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent/60 motion-reduce:animate-none" />
             <span className="relative inline-flex size-2 rounded-full bg-accent" />
@@ -26,7 +26,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
         </p>
       ) : web.status === 'answered' ? (
         <>
-          <p className="mt-2 font-serif text-[16px] leading-[27px] text-fg">
+          <p className="mt-2 font-serif text-[1rem] leading-[1.6875rem] text-fg">
             {web.segments.map((s, i) => (
               <span key={i}>
                 {s.text}
@@ -37,7 +37,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                     title={web.sources[n]?.title}
-                    className="ml-0.5 align-super font-sans text-[10px] font-semibold text-accent hover:underline"
+                    className="ml-0.5 align-super font-sans text-[0.625rem] font-semibold text-accent hover:underline"
                   >
                     {n + 1}
                   </a>
@@ -45,7 +45,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
               </span>
             ))}
           </p>
-          <ol className="mt-2 space-y-0.5 text-[12px] text-muted">
+          <ol className="mt-2 space-y-0.5 text-[0.75rem] text-muted">
             {web.sources.map((src, n) =>
               web.segments.some((s) => s.sources.includes(n)) ? (
                 <li key={n} className="flex gap-1.5">
@@ -60,7 +60,7 @@ export function WebAnswer({ web, searching }: { web?: WebResult | null; searchin
           </ol>
         </>
       ) : (
-        <p className="mt-2 text-[14px] text-muted">
+        <p className="mt-2 text-[0.875rem] text-muted">
           {web.status === 'not_found'
             ? 'Couldn’t find a reliable answer on the web.'
             : (web.note ?? 'Web search is unavailable right now.')}

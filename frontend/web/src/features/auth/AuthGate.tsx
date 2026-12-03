@@ -102,7 +102,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <AuthScreen screen={gate.screen} cfg={gate.cfg} client={gate.client} email={gate.email} message={gate.message} onScreen={show} />
   if (gate.kind === 'error')
     return (
-      <div className="grid h-full place-items-center p-6 text-center text-[14px] text-muted" role="alert">
+      <div className="grid h-full place-items-center p-6 text-center text-[0.875rem] text-muted" role="alert">
         {gate.message}
       </div>
     )

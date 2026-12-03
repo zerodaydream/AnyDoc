@@ -42,7 +42,7 @@ export function SharedView({ token }: { token: string }) {
         <a href="/" aria-label="EveryDoc home">
           <Wordmark height={26} />
         </a>
-        <a href="/" target="_blank" rel="noopener" className="h-8 rounded-full bg-fg px-3.5 text-[13px] font-medium leading-8 text-bg hover:opacity-90">
+        <a href="/" target="_blank" rel="noopener" className="h-8 rounded-full bg-fg px-3.5 text-[0.8125rem] font-medium leading-8 text-bg hover:opacity-90">
           Try EveryDoc
         </a>
       </header>
@@ -54,8 +54,8 @@ export function SharedView({ token }: { token: string }) {
       ) : share.isError ? (
         <div className="ad-enter mx-auto mt-24 max-w-md px-6 text-center">
           <Link2Off size={28} className="mx-auto text-muted" aria-hidden />
-          <h1 className="mt-4 font-serif text-[24px] leading-8">This link isn’t available</h1>
-          <p className="mt-2 text-[14px] leading-[22px] text-muted">It may have expired, or its owner deleted it.</p>
+          <h1 className="mt-4 font-serif text-[1.5rem] leading-8">This link isn’t available</h1>
+          <p className="mt-2 text-[0.875rem] leading-[1.375rem] text-muted">It may have expired, or its owner deleted it.</p>
         </div>
       ) : doc ? (
         <WithDocument token={token} doc={doc}>
@@ -121,8 +121,8 @@ function Conversation({ share }: { share: PublicShare }) {
   const until = longDate(share.expires_at)
   return (
     <>
-      <h1 className="font-serif text-[28px] leading-9">{share.title}</h1>
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+      <h1 className="font-serif text-[1.75rem] leading-9">{share.title}</h1>
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.8125rem] text-muted">
         <span className="flex min-w-0 items-center gap-1.5">
           <FileIcon format={share.document_format} size={18} />
           <FileName name={share.document_title} />
@@ -132,7 +132,7 @@ function Conversation({ share }: { share: PublicShare }) {
         </span>
         <span className="basis-full sm:basis-auto">Shared {longDate(share.created_at)}</span>
       </p>
-      <p className="mt-4 flex gap-2 rounded-lg border border-line bg-surface/60 px-3 py-2 text-[13px] leading-5 text-muted">
+      <p className="mt-4 flex gap-2 rounded-lg border border-line bg-surface/60 px-3 py-2 text-[0.8125rem] leading-5 text-muted">
         <Lock size={14} className="mt-[3px] shrink-0" aria-hidden />
         <span>
           {share.access === 'document'
@@ -166,7 +166,7 @@ function SharedAnswer({ m, noun }: { m: Extract<SharedMessage, { role: 'assistan
   return (
     <div className="flex gap-3.5">
       <LogoMark size={32} className="-mt-0.5" />
-      <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px]">
+      <article className="min-w-0 flex-1 font-serif text-[0.9375rem] leading-[1.8125rem]">
         {hasText ? (
           <AnswerMarkdown id={m.id} segs={segs} partial={false} animate={false} stillBefore={Number.MAX_SAFE_INTEGER} />
         ) : (
@@ -174,7 +174,7 @@ function SharedAnswer({ m, noun }: { m: Extract<SharedMessage, { role: 'assistan
         )}
         {sources.length > 0 && (
           <section className="mt-4 font-sans" aria-label={`Sources found in the ${noun}`}>
-            <h3 className="mb-2 flex items-center gap-1.5 text-[12.5px] font-medium text-muted">
+            <h3 className="mb-2 flex items-center gap-1.5 text-[0.7812rem] font-medium text-muted">
               <FileSearch size={14} aria-hidden />
               Sources found in the {noun}
               <span className="text-muted/70">· {sources.length}</span>
@@ -211,15 +211,15 @@ function Source({ id, n, c }: { id: string; n: number; c: SharedCitation }) {
       }`}
     >
       <span
-        className={`mt-[3px] inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] text-[11px] font-semibold tabular-nums transition-colors ${
+        className={`mt-[3px] inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[5px] text-[0.6875rem] font-semibold tabular-nums transition-colors ${
           active ? 'bg-accent text-on-accent' : 'bg-accent/15 text-accent'
         }`}
       >
         {n}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="mb-1 text-[12px] font-medium text-muted">{whereLabel(c, true)}</p>
-        <p className={`font-serif text-[14.5px] leading-[25px] text-fg/85 ${c.passage ? '' : 'italic'}`}>
+        <p className="mb-1 text-[0.75rem] font-medium text-muted">{whereLabel(c, true)}</p>
+        <p className={`font-serif text-[0.9062rem] leading-[1.5625rem] text-fg/85 ${c.passage ? '' : 'italic'}`}>
           {c.passage?.before}
           <mark className="rounded-[3px] bg-[var(--evidence)] px-0.5 text-fg">{c.passage?.quote ?? c.quote}</mark>
           {c.passage?.after}

@@ -160,8 +160,8 @@ function ChatHeader({ session, indent }: { session: SessionOut; indent: boolean 
     <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-line pr-4 ${indent ? 'pl-12' : 'pl-5'}`}>
       <FileIcon format={session.document_format} size={22} label={session.document_title} />
       <div className="min-w-0">
-        <h1 className="truncate text-[14px] font-medium leading-5 text-fg">{session.title ?? 'New conversation'}</h1>
-        <p className="truncate text-[12px] leading-4 text-muted">{session.document_title}</p>
+        <h1 className="truncate text-[0.875rem] font-medium leading-5 text-fg">{session.title ?? 'New conversation'}</h1>
+        <p className="truncate text-[0.75rem] leading-4 text-muted">{session.document_title}</p>
       </div>
     </div>
   )

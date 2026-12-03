@@ -17,7 +17,7 @@ export function UsageMeter({ plan }: { plan: Plan }) {
       className="group mt-1 block w-full text-left"
       data-testid="plan"
     >
-      <span className="flex items-baseline justify-between gap-2 text-[12px]">
+      <span className="flex items-baseline justify-between gap-2 text-[0.75rem]">
         <span className={`truncate ${plan.plan === 'pro' ? 'text-accent' : 'text-muted'} group-hover:underline`}>{planLabel(plan)}</span>
         {cap != null && (
           <span className={`shrink-0 tabular-nums ${full ? 'text-danger' : 'text-muted'}`}>

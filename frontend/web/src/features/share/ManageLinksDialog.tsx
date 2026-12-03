@@ -44,28 +44,28 @@ function Links({ onClose }: { onClose: () => void }) {
         rows.length > 0 &&
         (confirming ? (
           <div className="ad-pop-item flex items-center gap-2">
-            <span className="mr-1 text-[13px] text-muted">Every link stops working.</span>
-            <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-full px-3.5 text-[13px] font-medium text-fg hover:bg-surface">
+            <span className="mr-1 text-[0.8125rem] text-muted">Every link stops working.</span>
+            <button type="button" onClick={() => setConfirming(false)} className="h-8 rounded-full px-3.5 text-[0.8125rem] font-medium text-fg hover:bg-surface">
               Cancel
             </button>
             <button
               type="button"
               onClick={() => all.mutate()}
               disabled={all.isPending}
-              className="flex h-8 items-center gap-2 rounded-full bg-danger px-3.5 text-[13px] font-medium text-white hover:opacity-90"
+              className="flex h-8 items-center gap-2 rounded-full bg-danger px-3.5 text-[0.8125rem] font-medium text-white hover:opacity-90"
             >
               Delete all
               {all.isPending && <Spinner size={13} />}
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-full bg-danger/15 px-3.5 text-[13px] font-medium text-danger hover:bg-danger/25">
+          <button type="button" onClick={() => setConfirming(true)} className="h-8 rounded-full bg-danger/15 px-3.5 text-[0.8125rem] font-medium text-danger hover:bg-danger/25">
             Delete all shared links
           </button>
         ))
       }
     >
-      <p className="text-[13.5px] leading-5 text-muted">
+      <p className="text-[0.8438rem] leading-5 text-muted">
         Anyone with a shared link can view that message or conversation until it expires. Sources links show only the cited passages; Document
         links also let people view and download the file. Deleting a link stops others viewing it; it does not delete your conversation.
       </p>
@@ -74,15 +74,15 @@ function Links({ onClose }: { onClose: () => void }) {
           <Spinner size={18} />
         </div>
       ) : links.isError ? (
-        <p role="alert" className="mt-4 text-[13px] text-danger">
+        <p role="alert" className="mt-4 text-[0.8125rem] text-danger">
           Couldn’t load your shared links.
         </p>
       ) : rows.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13.5px] text-muted">You have no shared links.</p>
+        <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-8 text-center text-[0.8438rem] text-muted">You have no shared links.</p>
       ) : (
         <div className="mt-4 overflow-hidden rounded-xl border border-line">
-          <table className="w-full table-fixed text-left text-[13.5px]">
-            <thead className="bg-sunken text-[12.5px] text-muted">
+          <table className="w-full table-fixed text-left text-[0.8438rem]">
+            <thead className="bg-sunken text-[0.7812rem] text-muted">
               <tr>
                 <th className="px-3.5 py-2.5 font-medium">Name</th>
                 <th className="hidden w-28 px-3 py-2.5 font-medium sm:table-cell">Type</th>
@@ -105,9 +105,9 @@ function Links({ onClose }: { onClose: () => void }) {
                   <td className="hidden px-3 py-2.5 text-muted sm:table-cell">{l.kind === 'thread' ? 'Conversation' : 'Message'}</td>
                   <td className="px-3 py-2.5">
                     {l.access === 'document' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-warn/12 px-2 py-0.5 text-[12px] font-medium text-warn">Document</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warn/12 px-2 py-0.5 text-[0.75rem] font-medium text-warn">Document</span>
                     ) : (
-                      <span className="text-[13px] text-muted">Sources</span>
+                      <span className="text-[0.8125rem] text-muted">Sources</span>
                     )}
                   </td>
                   <td className="px-3 py-2.5 text-muted">{longDate(l.created_at)}</td>
@@ -132,7 +132,7 @@ function Links({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {(one.isError || all.isError) && (
-        <p role="alert" className="mt-3 text-[13px] text-danger">
+        <p role="alert" className="mt-3 text-[0.8125rem] text-danger">
           Couldn’t delete. Try again.
         </p>
       )}

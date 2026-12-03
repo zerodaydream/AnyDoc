@@ -45,6 +45,15 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Fluid UI scale (2026-12-04)
+- 211 app `text-/leading-[Npx]` classes → rem; root font-size fluid (16 → 21 px with window width, raised once at
+  owner request); body 0.875rem. Logo drawn in rem; sidebar wordmark 28 → 32.
+- Text-like viewers (text, Markdown, JSON, XML, audio/video transcript) draw 100% zoom × the UI scale
+  (`viewers/core/useUiScale.ts`); fit-to-width viewers unchanged.
+- Composer menus (Thinking, Model) portalled and clamped to the window (were clipped in a narrow chat pane).
+- tsc, eslint, 311 vitest, build pass; sign-in screenshot at 1207×935 (root 19.4 px) and 390 px phone (16 px, unchanged).
+  Not screenshot (needs sign-in): sidebar, menus, transcript.
+
 ## Rebrand: AnyDoc → EveryDoc (2026-12-03, owner decision, uncommitted, branch `feature/rebrand-everydoc`)
 - Why: "AnyDocs AI" is taken. Domain `everydocai.com` bought (Cloudflare Registrar). UI name **EveryDoc**; page
   title "EveryDoc AI — …" plus a meta description for search; ids `everydoc` / `EVERYDOC_` (`EVERYDOC_CONFIG_FILE`,
@@ -60,8 +69,8 @@ Read this first every session. Update it last.
   name, LangSmith project.
 - New brand mark from the owner's `docs/brand/everydoc-ai.svg`: `components/Logo.tsx` rewritten (old page + sparkle
   mark, its CSS and `--logo-ink/line/spark` tokens removed), lockup "EveryDoc" in Outfit Light 300 outlines (OFL, no font
-  download) with a small "AI" beside it, favicon = app
-  tile, new motion (assemble, lens scans while thinking, light sweep while streaming, check stamp when done). See
+  download) with a small "AI" beside it, favicon = same mark
+  (ring cut out), new motion (assemble, lens scans while thinking, light sweep while streaming, check stamp when done). See
   DESIGN.md "Brand mark". Checked in Brave, light + dark, all states. Frontend 311 tests pass, `tsc -b` clean.
 
 ## M-Prod part 8a — OpenTelemetry traces (2026-12-03, D26, uncommitted, branch `feature/open-telemetry-setup`)

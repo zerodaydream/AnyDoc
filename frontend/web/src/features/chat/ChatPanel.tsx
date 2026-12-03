@@ -212,16 +212,16 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
           {empty && (
             <div className="pt-[12vh]">
-              <span className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-2 pr-3 text-[13px] text-muted">
+              <span className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-2 pr-3 text-[0.8125rem] text-muted">
                 <FileIcon format={doc.format} filename={doc.filename} size={18} />
                 {doc.title}
                 {doc.extent && `, ${doc.extent}`}
               </span>
-              <p className="mt-5 font-serif text-[28px] leading-[36px] tracking-[-0.01em] text-fg">What would you like to know?</p>
+              <p className="mt-5 font-serif text-[1.75rem] leading-[2.25rem] tracking-[-0.01em] text-fg">What would you like to know?</p>
               <p className="mt-2 text-muted">Answers quote the document and link to the exact passage.</p>
               {starters.length > 0 && (
                 <div className="mt-8">
-                  <p className="text-[13px] text-muted">Or start with a section</p>
+                  <p className="text-[0.8125rem] text-muted">Or start with a section</p>
                   <ul className="mt-2 divide-y divide-line border-y border-line">
                     {starters.map((s) => (
                       <li key={s.label}>
@@ -230,8 +230,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
                           aria-label={s.question}
                           className="group flex w-full items-baseline gap-3 px-1 py-2.5 text-left hover:bg-surface/50"
                         >
-                          <span className="min-w-0 flex-1 truncate font-serif text-[16px] text-fg group-hover:text-accent">{s.label}</span>
-                          <span className="shrink-0 text-[12px] tabular-nums text-muted">{s.ref}</span>
+                          <span className="min-w-0 flex-1 truncate font-serif text-[1rem] text-fg group-hover:text-accent">{s.label}</span>
+                          <span className="shrink-0 text-[0.75rem] tabular-nums text-muted">{s.ref}</span>
                         </button>
                       </li>
                     ))}
@@ -256,7 +256,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
                 <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} createdAt={m.created_at} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
-                  <p className="-mt-5 pl-[46px] font-sans text-[13px] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
+                  <p className="-mt-5 pl-[46px] font-sans text-[0.8125rem] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
                 )}
               </Fragment>
             ),
@@ -309,17 +309,17 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             disabled={!ready}
             placeholder={askPlaceholder(doc.format, ready)}
             aria-label={askPlaceholder(doc.format, true)}
-            className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[15px] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
+            className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
           />
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1.5 truncate pl-1 text-[12px] text-muted">
+            <span className="flex min-w-0 items-center gap-1.5 truncate pl-1 text-[0.75rem] text-muted">
               <FileIcon format={doc.format} filename={doc.filename} size={16} />
               <span className="truncate">{doc.title}</span>
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">
               <ModelControls />
               <span
-                className={`px-1 text-[12px] tabular-nums ${draft.length > choice.maxChars * 0.9 ? 'text-warn' : 'text-muted/80'}`}
+                className={`px-1 text-[0.75rem] tabular-nums ${draft.length > choice.maxChars * 0.9 ? 'text-warn' : 'text-muted/80'}`}
                 aria-label={`${draft.length} of ${choice.maxChars} characters`}
                 title="Characters used of the question limit"
               >
@@ -342,7 +342,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             )}
           </div>
         </div>
-        <p className="mt-2 text-center text-[12px] leading-4 text-muted/80">
+        <p className="mt-2 text-center text-[0.75rem] leading-4 text-muted/80">
           EveryDoc may make mistakes. Verify important information.
         </p>
       </form>

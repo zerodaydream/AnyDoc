@@ -5,6 +5,7 @@ import type { SourceLocation, TextLocation } from '../../lib/api'
 import type { Highlight, ViewerHandle, ViewerMode, ViewerProps, ViewerState } from '../core/contract'
 import { decodeText } from '../text/text'
 import TextViewer from '../text/TextViewer'
+import { useUiScale } from '../core/useUiScale'
 import {
   ancestors,
   findNodes,
@@ -62,7 +63,8 @@ export default function JsonViewer({ src, format, ref, onState }: ViewerProps) {
   const [selected, setSelected] = useState<number | null>(null)
   const [hl, setHl] = useState<Highlight[]>([])
   const [find, setFind] = useState<{ query: string; hits: number[]; i: number } | null>(null)
-  const [scale, setScale] = useState(1)
+  const [zoom, setScale] = useState(1) // the reader's zoom; drawn at zoom x the fluid UI scale
+  const scale = zoom * useUiScale()
   const [view, setView] = useState({ top: 0, height: 600 })
   const [target, setTarget] = useState<{ node: number; center: boolean } | null>(null)
   const [rawReady, setRawReady] = useState(false)
@@ -97,8 +99,8 @@ export default function JsonViewer({ src, format, ref, onState }: ViewerProps) {
   }, [src, format])
 
   useEffect(() => {
-    if (treeMode) onStateRef.current({ status: 'ready', scale, modes: MODES, mode: 'tree' })
-  }, [treeMode, scale])
+    if (treeMode) onStateRef.current({ status: 'ready', scale: zoom, modes: MODES, mode: 'tree' })
+  }, [treeMode, zoom])
 
   useEffect(() => {
     const el = box.current

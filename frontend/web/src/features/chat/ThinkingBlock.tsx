@@ -40,9 +40,9 @@ export function ThinkingBlock({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="group flex items-center gap-2 rounded-md py-0.5 pr-1.5 text-[13.5px] text-muted hover:text-fg"
+        className="group flex items-center gap-2 rounded-md py-0.5 pr-1.5 text-[0.8438rem] text-muted hover:text-fg"
       >
-        <span aria-hidden className={`w-3.5 text-center text-[15px] leading-none ${live ? 'text-accent' : 'text-accent/70'}`}>
+        <span aria-hidden className={`w-3.5 text-center text-[0.9375rem] leading-none ${live ? 'text-accent' : 'text-accent/70'}`}>
           {live ? GLYPHS[tick % GLYPHS.length] : '✻'}
         </span>
         <span className={live ? 'ad-shimmer' : undefined}>{live ? 'Thinking' : 'Thought'}</span>
@@ -50,14 +50,14 @@ export function ThinkingBlock({
         <ChevronRight size={14} className={`transition-transform duration-150 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
       </button>
       {live && !open && lastLine && (
-        <p className="ml-[22px] mt-0.5 line-clamp-1 text-[13px] italic text-muted/80">{lastLine}</p>
+        <p className="ml-[22px] mt-0.5 line-clamp-1 text-[0.8125rem] italic text-muted/80">{lastLine}</p>
       )}
       {open && (
         <div className="ml-[7px] mt-1.5 border-l border-line pl-4">
-          <div className="max-h-80 space-y-2 overflow-y-auto pr-2 text-[13.5px] leading-[22px] text-muted">
+          <div className="max-h-80 space-y-2 overflow-y-auto pr-2 text-[0.8438rem] leading-[1.375rem] text-muted">
             <Reasoning text={text} />
           </div>
-          <p className="mt-2.5 text-[12px] leading-[18px] text-muted/70">
+          <p className="mt-2.5 text-[0.75rem] leading-[1.125rem] text-muted/70">
             The model’s reasoning summary. Only the answer below is checked against the document.
           </p>
         </div>

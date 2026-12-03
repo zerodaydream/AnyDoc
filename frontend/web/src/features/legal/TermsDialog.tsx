@@ -16,7 +16,7 @@ export function TermsDialog({ onClose, layer }: { onClose: () => void; layer?: n
       <p className="mb-3 text-muted">{TERMS_SUBTITLE}</p>
       {TERMS.map((s) => (
         <section key={s.heading} className="mt-3 first:mt-0">
-          <h3 className="text-[13px] font-medium text-muted">{s.heading}</h3>
+          <h3 className="text-[0.8125rem] font-medium text-muted">{s.heading}</h3>
           <ul className="mt-1.5 space-y-1.5">
             {s.points.map((p) => (
               <li key={p} className="flex gap-2.5">
@@ -27,7 +27,7 @@ export function TermsDialog({ onClose, layer }: { onClose: () => void; layer?: n
           </ul>
         </section>
       ))}
-      <p className="mt-4 text-[12px] text-muted">Last updated {TERMS_UPDATED}.</p>
+      <p className="mt-4 text-[0.75rem] text-muted">Last updated {TERMS_UPDATED}.</p>
     </Dialog>
   )
 }

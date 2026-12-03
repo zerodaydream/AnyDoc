@@ -79,7 +79,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               aria-label="Sections"
             >
               <ListTree size={16} />
-              <span className="hidden text-[13px] lg:inline">Sections</span>
+              <span className="hidden text-[0.8125rem] lg:inline">Sections</span>
             </button>
           </Tooltip>
           {outlineOpen && (
@@ -92,7 +92,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
                       handle.current?.navigateTo(o.location)
                       setOutlineOpen(false)
                     }}
-                    className="flex w-full items-baseline gap-3 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg hover:bg-surface"
+                    className="flex w-full items-baseline gap-3 rounded-lg px-2.5 py-1.5 text-left text-[0.8125rem] text-fg hover:bg-surface"
                   >
                     <span className="min-w-0 flex-1 truncate">{o.text}</span>
                     <span className="shrink-0 tabular-nums text-muted">{o.ref.replace(/^(page|line)s? /, '')}</span>
@@ -105,7 +105,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
 
         {state.pages ? (
           <form
-            className="flex items-center gap-1 pl-1 text-[13px] text-muted"
+            className="flex items-center gap-1 pl-1 text-[0.8125rem] text-muted"
             onSubmit={(e) => {
               e.preventDefault()
               if (pageDraft) handle.current?.goToPage(Number(pageDraft))
@@ -125,7 +125,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
         ) : null}
 
         {regions > 1 && (
-          <div className="ml-2 flex shrink-0 items-center rounded-md border border-line text-[13px]" aria-label="Evidence locations">
+          <div className="ml-2 flex shrink-0 items-center rounded-md border border-line text-[0.8125rem]" aria-label="Evidence locations">
             <Tooltip content="Previous place">
               <button className={btn} onClick={() => stepRegion(-1)} aria-label="Previous evidence location">
                 <ChevronLeft size={15} />
@@ -164,7 +164,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               placeholder="Find"
               aria-label="Find in document"
               disabled={idle}
-              className="h-full w-28 min-w-10 shrink bg-transparent px-2 text-[13px] text-fg outline-none placeholder:text-muted lg:w-40"
+              className="h-full w-28 min-w-10 shrink bg-transparent px-2 text-[0.8125rem] text-fg outline-none placeholder:text-muted lg:w-40"
             />
             {query && !idle && (
               <>
@@ -186,7 +186,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
               <Minus size={15} />
             </button>
           </Tooltip>
-          <span className="hidden w-11 text-center text-[13px] tabular-nums text-muted sm:inline">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
+          <span className="hidden w-11 text-center text-[0.8125rem] tabular-nums text-muted sm:inline">{state.scale ? `${Math.round(state.scale * 100)}%` : ''}</span>
           <Tooltip content="Zoom in">
             <button className={btn} onClick={() => handle.current?.zoom('in')} disabled={idle} aria-label="Zoom in">
               <Plus size={15} />
@@ -203,7 +203,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
             </a>
           </Tooltip>
           {state.modes && (
-            <div role="radiogroup" aria-label="View" className="ml-2 flex h-8 shrink-0 items-center gap-0.5 rounded-lg p-0.5 text-[13px]">
+            <div role="radiogroup" aria-label="View" className="ml-2 flex h-8 shrink-0 items-center gap-0.5 rounded-lg p-0.5 text-[0.8125rem]">
               {state.modes.map((m) => (
                 <button
                   key={m.id}

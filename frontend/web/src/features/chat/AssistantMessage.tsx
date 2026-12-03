@@ -90,7 +90,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
     <div className="flex gap-3.5">
       {/* Claude-style: the EveryDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
-      <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px] text-fg" aria-busy={streaming}>
+      <article className="min-w-0 flex-1 font-serif text-[0.9375rem] leading-[1.8125rem] text-fg" aria-busy={streaming}>
         {reasoning && <ThinkingBlock text={reasoning.slice(0, thoughtShown)} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}
         {waiting && !reasoning && <WaitingLine />}
 
@@ -104,19 +104,19 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         )}
 
         {segs.some((s) => s.retracted) && !streaming && (
-          <p className="mt-2 font-sans text-[13px] text-muted">
+          <p className="mt-2 font-sans text-[0.8125rem] text-muted">
             Struck-through text was removed because it couldn’t be verified against the document.
           </p>
         )}
         {status === 'stopped' && (
-          <p className={`flex items-center gap-2 font-sans text-[13px] text-muted ${hasText ? 'mt-2' : ''}`}>
+          <p className={`flex items-center gap-2 font-sans text-[0.8125rem] text-muted ${hasText ? 'mt-2' : ''}`}>
             <Square size={10} fill="currentColor" aria-hidden />
             {hasText ? 'Response stopped. Only verified sentences are kept.' : 'Response stopped.'}
           </p>
         )}
         {error && (
           // Sits on the mark's first line when nothing else was said, so the reply reads as a reply.
-          <p role="alert" className={`flex gap-2 font-sans text-[15px] leading-6 text-fg/90 ${hasText ? 'mt-2' : 'pt-[3px]'}`}>
+          <p role="alert" className={`flex gap-2 font-sans text-[0.9375rem] leading-6 text-fg/90 ${hasText ? 'mt-2' : 'pt-[3px]'}`}>
             <CircleAlert size={16} className="mt-1 shrink-0 text-danger" aria-hidden />
             <span>{error}</span>
           </p>
@@ -130,7 +130,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
             {sources.length > SHOWN && (
               <button
                 onClick={() => setExpanded((v) => !v)}
-                className="ml-2 mt-1 flex items-center gap-1 text-[13px] text-muted hover:text-fg"
+                className="ml-2 mt-1 flex items-center gap-1 text-[0.8125rem] text-muted hover:text-fg"
               >
                 <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} />
                 {expanded ? 'Show fewer sources' : `Show all ${sources.length} sources`}
@@ -140,7 +140,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         )}
 
         {suggestion && hasText && !streaming && (
-          <p className="mt-3 flex gap-2 font-sans text-[14px] leading-[22px] text-muted">
+          <p className="mt-3 flex gap-2 font-sans text-[0.875rem] leading-[1.375rem] text-muted">
             <Lightbulb size={15} className="mt-[3px] shrink-0 text-accent" aria-hidden />
             <span>
               <span className="sr-only">Suggestion: </span>
@@ -180,7 +180,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
 
         {createdAt && hasText && !streaming && (
           <Tooltip content={stamp(createdAt)} side="right" compact className="mt-1 block w-fit">
-            <time dateTime={createdAt} className="font-sans text-[12px] text-muted">
+            <time dateTime={createdAt} className="font-sans text-[0.75rem] text-muted">
               {messageTime(createdAt)}
             </time>
           </Tooltip>
@@ -188,7 +188,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
 
         {abstained && closest.length > 0 && (
           <div className="mt-3 font-sans">
-            <p className="mb-1 text-[13px] text-muted">Closest passages I checked:</p>
+            <p className="mb-1 text-[0.8125rem] text-muted">Closest passages I checked:</p>
             {closest.map((c, i) => (
               <SourceQuote key={c.block_id} id={`${id}:closest`} n={i + 1} citation={toCitation(c)} />
             ))}

@@ -37,7 +37,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Conversations" className="flex h-full w-full flex-col bg-sunken">
       <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
-        <Wordmark height={28} halo="var(--sunken)" />
+        <Wordmark height={32} halo="var(--sunken)" />
         <button
           onClick={() => toggleSidebar(false)}
           className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
@@ -63,11 +63,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         {sessions.isSuccess && sessions.data.length === 0 && (
-          <p className="px-2.5 pt-2 text-[13px] leading-5 text-muted">Your conversations will appear here.</p>
+          <p className="px-2.5 pt-2 text-[0.8125rem] leading-5 text-muted">Your conversations will appear here.</p>
         )}
         {groups.map(([name, items]) => (
           <section key={name} className="mt-3 first:mt-1">
-            <h2 className="px-2.5 pb-1 text-[12px] font-medium text-muted">{name}</h2>
+            <h2 className="px-2.5 pb-1 text-[0.75rem] font-medium text-muted">{name}</h2>
             <ul>
               {items.map((s) => (
                 <SessionRow
@@ -88,7 +88,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex items-center gap-1 border-t border-line px-2 py-2">
         <button
           onClick={toggleTheme}
-          className="flex h-8 items-center gap-2 rounded-md px-2 text-[13px] text-muted hover:bg-surface hover:text-fg"
+          className="flex h-8 items-center gap-2 rounded-md px-2 text-[0.8125rem] text-muted hover:bg-surface hover:text-fg"
         >
           {theme === 'dark' ? <Sun size={15} aria-label="Light theme" /> : <Moon size={15} aria-label="Dark theme" />}
         </button>
@@ -117,7 +117,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           onClick={() => setTerms(true)}
           title="Terms and conditions"
           aria-label="Terms and conditions"
-          className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] text-muted hover:bg-surface hover:text-fg"
+          className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[0.75rem] text-muted hover:bg-surface hover:text-fg"
         >
           <ScrollText size={14} aria-hidden />
           Terms
@@ -197,7 +197,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
         content={
           <span className="flex flex-col gap-1.5">
             <span>{title}</span>
-            <span className="flex items-center gap-2 text-[12.5px] text-muted">
+            <span className="flex items-center gap-2 text-[0.7812rem] text-muted">
               <FileIcon format={s.document_format} size={16} />
               <span className="min-w-0 break-words">{s.document_filename}</span>
             </span>
@@ -215,7 +215,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
           <FileIcon format={s.document_format} size={26} className={active ? '' : 'opacity-90'} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate">{title}</span>
-            <span className="truncate text-[12px] leading-4 text-muted">{s.document_title}</span>
+            <span className="truncate text-[0.75rem] leading-4 text-muted">{s.document_title}</span>
           </span>
         </button>
       </Tooltip>
@@ -227,7 +227,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
         {confirming ? (
           <button
             onClick={() => remove.mutate()}
-            className="h-7 rounded-md bg-danger px-2 text-[12px] font-medium text-white"
+            className="h-7 rounded-md bg-danger px-2 text-[0.75rem] font-medium text-white"
             aria-label={`Confirm delete ${title}`}
           >
             Delete
@@ -260,7 +260,7 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
         )}
       </div>
       {remove.error && (
-        <p role="alert" className="px-2.5 pb-1 text-[12px] leading-4 text-danger">
+        <p role="alert" className="px-2.5 pb-1 text-[0.75rem] leading-4 text-danger">
           {remove.error.message}
         </p>
       )}
@@ -297,12 +297,12 @@ function Account() {
   const name = me.username ?? me.email ?? 'Account'
   return (
     <div className="flex items-center gap-2 border-t border-line px-3 py-2">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[12px] font-medium text-fg" aria-hidden>
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[0.75rem] font-medium text-fg" aria-hidden>
         {name.slice(0, 1).toUpperCase()}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] text-fg">{name}</div>
-        {me.username && me.email && <div className="truncate text-[12px] text-muted">{me.email}</div>}
+        <div className="truncate text-[0.8125rem] text-fg">{name}</div>
+        {me.username && me.email && <div className="truncate text-[0.75rem] text-muted">{me.email}</div>}
         {plan && <UsageMeter plan={plan} />}
       </div>
       <Tooltip content="Sign out" side="right">

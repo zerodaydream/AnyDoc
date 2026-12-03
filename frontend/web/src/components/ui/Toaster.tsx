@@ -38,8 +38,8 @@ export function Toaster() {
       >
         {ok ? <CircleCheck size={18} className="shrink-0" aria-hidden /> : <CircleAlert size={18} className="shrink-0" aria-hidden />}
         <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold leading-5">{toast.title}</p>
-          {toast.body && <p className="text-[13px] leading-5 text-white/85">{toast.body}</p>}
+          <p className="text-[0.875rem] font-semibold leading-5">{toast.title}</p>
+          {toast.body && <p className="text-[0.8125rem] leading-5 text-white/85">{toast.body}</p>}
         </div>
         {toast.action && (
           <button
@@ -48,7 +48,7 @@ export function Toaster() {
               toast.action?.run()
               dismiss()
             }}
-            className="h-8 shrink-0 rounded-full bg-white/15 px-3.5 text-[13px] font-medium transition-colors hover:bg-white/25"
+            className="h-8 shrink-0 rounded-full bg-white/15 px-3.5 text-[0.8125rem] font-medium transition-colors hover:bg-white/25"
           >
             {toast.action.label}
           </button>

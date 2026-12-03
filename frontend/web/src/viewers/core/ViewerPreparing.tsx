@@ -37,10 +37,10 @@ export function ViewerPreparing({ doc, opening = false, delayed = false }: { doc
           {!stopped && <i className="ad-prep-scan" />}
         </div>
         {stopped ? (
-          <p className="mt-6 font-serif text-[18px] leading-7 text-fg">No preview for this file</p>
+          <p className="mt-6 font-serif text-[1.125rem] leading-7 text-fg">No preview for this file</p>
         ) : (
           <>
-            <p className="mt-6 font-serif text-[18px] leading-7 text-fg">
+            <p className="mt-6 font-serif text-[1.125rem] leading-7 text-fg">
               {opening ? `Opening your ${what}` : `Preparing your ${what}`}
             </p>
             <div
@@ -53,7 +53,7 @@ export function ViewerPreparing({ doc, opening = false, delayed = false }: { doc
             >
               <span style={opening ? undefined : { width: `${Math.max(4, pct)}%` }} />
             </div>
-            <p className="mt-2 flex w-full justify-between text-[13px] leading-5">
+            <p className="mt-2 flex w-full justify-between text-[0.8125rem] leading-5">
               <span className="text-fg/80">
                 {stage}
                 <span className="ad-prep-dots" aria-hidden>
@@ -64,7 +64,7 @@ export function ViewerPreparing({ doc, opening = false, delayed = false }: { doc
               </span>
               {!opening && <span className="tabular-nums text-muted">{pct}%</span>}
             </p>
-            {!opening && <p className="mt-3 text-[13px] leading-5 text-muted">It appears here as soon as it’s ready.</p>}
+            {!opening && <p className="mt-3 text-[0.8125rem] leading-5 text-muted">It appears here as soon as it’s ready.</p>}
           </>
         )}
       </div>

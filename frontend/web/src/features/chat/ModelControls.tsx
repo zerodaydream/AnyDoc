@@ -26,14 +26,14 @@ export function ModelControls() {
       }>
         {(close) => (
           <>
-            <p className="px-2.5 pb-1 pt-1.5 text-[12px] text-muted">Thinking</p>
+            <p className="px-2.5 pb-1 pt-1.5 text-[0.75rem] text-muted">Thinking</p>
             {[...levels, 'off'].map((l) => {
               const locked = l !== 'off' && !levelAllowed(plan, l)
               return (
                 <MenuItem key={l} selected={l === level} onSelect={() => { close(); if (locked) showPlans(); else setThinking(l) }}>
                   <span className="flex-1">
                     <span className="block capitalize text-fg">{l === 'off' ? 'Off' : l}</span>
-                    <span className="block text-[12px] text-muted">{l === 'off' ? 'Answer directly' : (LEVEL_NOTE[l] ?? '')}</span>
+                    <span className="block text-[0.75rem] text-muted">{l === 'off' ? 'Answer directly' : (LEVEL_NOTE[l] ?? '')}</span>
                   </span>
                   {locked ? <ProBadge /> : l === level && <Check size={14} className="text-accent" />}
                 </MenuItem>
@@ -56,7 +56,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
   return (
     <>
       <div className="flex items-center justify-between gap-3 py-1 pl-2.5 pr-1">
-        <p className="text-[12px] text-muted">Model</p>
+        <p className="text-[0.75rem] text-muted">Model</p>
         {providers.length > 1 && (
           <div role="group" aria-label="Provider" className="flex rounded-lg bg-surface p-0.5">
             {providers.map((p) => (
@@ -65,7 +65,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
                 type="button"
                 aria-pressed={p === tab}
                 onClick={() => setTab(p)}
-                className={`rounded-md px-2.5 py-0.5 text-[12px] ${p === tab ? 'bg-line/70 text-fg' : 'text-muted hover:text-fg'}`}
+                className={`rounded-md px-2.5 py-0.5 text-[0.75rem] ${p === tab ? 'bg-line/70 text-fg' : 'text-muted hover:text-fg'}`}
               >
                 {PROVIDER_NAME[p] ?? p}
               </button>
@@ -81,7 +81,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
             <MenuItem key={m.id} selected={m.id === current.id} disabled={!m.available} onSelect={() => onPick(m.id)}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-fg">{m.name}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="block text-[0.75rem] text-muted">
                   {m.available ? `${formatTokens(m.input_token_limit)} context${m.thinking ? ', thinks' : ''}` : 'Unavailable right now'}
                 </span>
               </span>
@@ -95,5 +95,5 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
 
 /** Marks a choice that needs Pro; picking it opens the plans page. */
 function ProBadge() {
-  return <span className="shrink-0 rounded-md border border-line px-1.5 py-px text-[11px] text-muted">Pro</span>
+  return <span className="shrink-0 rounded-md border border-line px-1.5 py-px text-[0.6875rem] text-muted">Pro</span>
 }

@@ -112,7 +112,7 @@ export function PopMenu({ label, trigger, items, className = '' }: { label: stri
                     item.onSelect?.()
                     if (!item.keepOpen) setOpen(false)
                   }}
-                  className={`ad-pop-item flex h-8 w-full items-center gap-2.5 rounded-md text-left text-[13px] outline-none transition-colors hover:bg-surface focus-visible:bg-surface disabled:opacity-50 ${
+                  className={`ad-pop-item flex h-8 w-full items-center gap-2.5 rounded-md text-left text-[0.8125rem] outline-none transition-colors hover:bg-surface focus-visible:bg-surface disabled:opacity-50 ${
                     child ? 'pl-8 pr-2' : 'px-2'
                   } ${item.danger ? 'text-danger' : 'text-fg'} ${item.children && expanded === item.label ? 'bg-surface/60' : ''}`}
                 >

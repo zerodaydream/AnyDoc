@@ -87,8 +87,8 @@ export function ShareDialog({
   return (
     <Dialog title={title} onClose={onClose} wide>
       <div className="relative max-h-[260px] overflow-hidden rounded-xl border border-line bg-sunken px-5 py-4" inert>
-        <p className="mb-3 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2 font-sans text-[14px] leading-6 text-fg">{question}</p>
-        <div className="font-serif text-[15px] leading-[27px] text-fg">
+        <p className="mb-3 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2 font-sans text-[0.875rem] leading-6 text-fg">{question}</p>
+        <div className="font-serif text-[0.9375rem] leading-[1.6875rem] text-fg">
           <AnswerMarkdown id="share-preview" segs={numbered(segments)} partial={false} animate={false} stillBefore={Number.MAX_SAFE_INTEGER} />
         </div>
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-sunken to-transparent" />
@@ -105,7 +105,7 @@ export function ShareDialog({
         </div>
       )}
       {whole && (
-        <p role="note" className="ad-pop-item mt-2 rounded-lg border border-line bg-surface/60 px-3 py-2 text-[13px] leading-5 text-fg/90">
+        <p role="note" className="ad-pop-item mt-2 rounded-lg border border-line bg-surface/60 px-3 py-2 text-[0.8125rem] leading-5 text-fg/90">
           <span className="font-medium text-fg">Note: </span>
           <span>Anyone with this link can view and download the whole file for {linkDays('document')} days. You can delete the link any time in Shared links.</span>
         </p>
@@ -113,11 +113,11 @@ export function ShareDialog({
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[14px] font-medium text-fg">
+          <p className="flex items-center gap-2 text-[0.875rem] font-medium text-fg">
             <Globe size={15} aria-hidden />
             Share a public link to this message
           </p>
-          <p className="mt-0.5 text-[13px] leading-5 text-muted">
+          <p className="mt-0.5 text-[0.8125rem] leading-5 text-muted">
             Anyone with the link can view it {link ? `until ${longDate(link.expires_at)}` : `for ${linkDays(access)} days`}.
             {!whole && ' The document stays private: only the cited passages are shown.'}
           </p>
@@ -127,7 +127,7 @@ export function ShareDialog({
           onClick={create}
           disabled={state.kind === 'busy'}
           data-autofocus
-          className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-fg px-4 text-[13.5px] font-medium text-bg transition-[opacity,transform] hover:opacity-90 active:scale-[0.97] disabled:cursor-wait"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-fg px-4 text-[0.8438rem] font-medium text-bg transition-[opacity,transform] hover:opacity-90 active:scale-[0.97] disabled:cursor-wait"
         >
           {state.kind === 'copied' ? (
             <>
@@ -148,7 +148,7 @@ export function ShareDialog({
       </p>
       {state.kind === 'failed' && (
         <div className="mt-3">
-          <p role="alert" className="text-[13px] text-danger">
+          <p role="alert" className="text-[0.8125rem] text-danger">
             {state.message}
           </p>
           {state.link && (
@@ -157,7 +157,7 @@ export function ShareDialog({
               value={shareUrl(state.link)}
               onFocus={(e) => e.currentTarget.select()}
               aria-label="Share link"
-              className="mt-1.5 h-9 w-full rounded-lg border border-line bg-surface px-3 font-mono text-[12.5px] text-fg outline-none"
+              className="mt-1.5 h-9 w-full rounded-lg border border-line bg-surface px-3 font-mono text-[0.7812rem] text-fg outline-none"
             />
           )}
         </div>
@@ -179,8 +179,8 @@ function Choice({ selected, onSelect, icon, title, children }: { selected: boole
     >
       <span className={`mt-[2px] shrink-0 ${selected ? 'text-accent' : 'text-muted'}`}>{icon}</span>
       <span className="min-w-0">
-        <span className="block text-[13.5px] font-medium leading-5 text-fg">{title}</span>
-        <span className="block text-[12.5px] leading-[18px] text-muted">{children}</span>
+        <span className="block text-[0.8438rem] font-medium leading-5 text-fg">{title}</span>
+        <span className="block text-[0.7812rem] leading-[1.125rem] text-muted">{children}</span>
       </span>
     </button>
   )

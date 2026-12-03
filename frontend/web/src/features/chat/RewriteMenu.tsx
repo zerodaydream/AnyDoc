@@ -58,7 +58,7 @@ export function RewriteMenu({ onPick }: { onPick: (style: RewriteStyle) => void 
                 setOpen(false)
                 onPick(style)
               }}
-              className="ad-pop-item group/item flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-fg outline-none transition-colors hover:bg-surface focus-visible:bg-surface"
+              className="ad-pop-item group/item flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[0.8125rem] text-fg outline-none transition-colors hover:bg-surface focus-visible:bg-surface"
             >
               <Icon
                 size={14}

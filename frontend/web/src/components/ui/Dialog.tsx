@@ -53,7 +53,7 @@ export function Dialog({
         className={`ad-dialog relative flex w-full ${wide ? 'max-h-[94vh] max-w-[760px]' : 'max-h-[min(640px,88vh)] max-w-[480px]'} flex-col rounded-2xl border border-line bg-bg shadow-2xl outline-none`}
       >
         <header className="flex items-start justify-between gap-4 px-5 pb-2 pt-4">
-          <h2 id={id} className="font-serif text-[20px] leading-7 text-fg">
+          <h2 id={id} className="font-serif text-[1.25rem] leading-7 text-fg">
             {title}
           </h2>
           <button
@@ -64,7 +64,7 @@ export function Dialog({
             <X size={16} />
           </button>
         </header>
-        <div className="min-h-0 overflow-y-auto px-5 pb-4 text-[14px] leading-[22px] text-fg/90">{children}</div>
+        <div className="min-h-0 overflow-y-auto px-5 pb-4 text-[0.875rem] leading-[1.375rem] text-fg/90">{children}</div>
         {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
       </div>
     </div>,

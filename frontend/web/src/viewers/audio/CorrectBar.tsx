@@ -31,7 +31,7 @@ export function CorrectBar({
 
   return (
     <div className="ad-aud-correct" role="region" aria-label="Correct the transcript">
-      <p className="text-[13px] leading-5 text-muted">
+      <p className="text-[0.8125rem] leading-5 text-muted">
         Click a word, or select several, to fix what the recogniser misheard. Click a speaker to name them. Search,
         answers and citations use your corrections; the recording itself never changes.
       </p>
@@ -50,7 +50,7 @@ export function CorrectBar({
         <button type="submit" className="ad-aud-action" disabled={busy || !edits.length}>
           {find.trim() && to.trim() ? `Replace ${edits.length === 1 ? '1 match' : `${edits.length} matches`}` : 'Replace all'}
         </button>
-        <span className="ml-auto flex items-center gap-2 text-[13px] text-muted">
+        <span className="ml-auto flex items-center gap-2 text-[0.8125rem] text-muted">
           {count === 0 ? 'No corrections yet' : count === 1 ? '1 correction' : `${count} corrections`}
           {count > 0 && (
             <button
@@ -69,7 +69,7 @@ export function CorrectBar({
         </span>
       </form>
       {notice && (
-        <p role="alert" className="mt-1.5 text-[13px] text-danger">
+        <p role="alert" className="mt-1.5 text-[0.8125rem] text-danger">
           {notice}
         </p>
       )}

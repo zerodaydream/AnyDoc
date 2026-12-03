@@ -97,13 +97,20 @@ html.ad-page #root {
   overscroll-behavior: auto;
 }
 
+/* Fluid UI scale: app text and spacing are rem, so the whole interface grows with the window: 16px on phones,
+   ~19.4px at 1200px wide, 21px from ~1550px. Rem keeps the reader's browser font-size setting. Document content has
+   its own zoom (--ad-scale) and is not affected. */
+html {
+  font-size: clamp(1rem, 0.875rem + 0.45vw, 1.3125rem);
+}
+
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   -webkit-font-smoothing: antialiased;
 }
 

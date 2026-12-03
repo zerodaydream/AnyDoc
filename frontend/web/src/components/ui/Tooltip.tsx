@@ -96,15 +96,15 @@ export function Tooltip({
               <div
                 className={
                   compact
-                    ? 'ad-tip whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-[12px] leading-4 text-fg shadow-[0_4px_12px_rgb(0_0_0/0.18)]'
-                    : 'ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]'
+                    ? 'ad-tip whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-[0.75rem] leading-4 text-fg shadow-[0_4px_12px_rgb(0_0_0/0.18)]'
+                    : 'ad-tip max-w-[300px] rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[0.8438rem] leading-5 text-fg shadow-[0_8px_24px_rgb(0_0_0/0.28)]'
                 }
               >
                 {content}
               </div>
             ) : (
               <div
-                className={`${pos.up ? 'ad-tip-up' : 'ad-tip-down'} max-w-[260px] whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12.5px] leading-[18px] text-fg shadow-[0_6px_18px_rgb(0_0_0/0.22)]`}
+                className={`${pos.up ? 'ad-tip-up' : 'ad-tip-down'} max-w-[260px] whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[0.7812rem] leading-[1.125rem] text-fg shadow-[0_6px_18px_rgb(0_0_0/0.22)]`}
               >
                 {content}
               </div>

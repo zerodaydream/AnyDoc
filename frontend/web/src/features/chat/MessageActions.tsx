@@ -91,15 +91,15 @@ export function UserTurn({
             }}
             aria-label="Edit your question"
             rows={1}
-            className="block max-h-60 min-h-7 w-full resize-none bg-transparent px-1 text-[15px] leading-6 text-fg outline-none [field-sizing:content]"
+            className="block max-h-60 min-h-7 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-6 text-fg outline-none [field-sizing:content]"
           />
           <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="text-[12px] leading-4 text-muted">The answers after this question will be replaced.</p>
+            <p className="text-[0.75rem] leading-4 text-muted">The answers after this question will be replaced.</p>
             <div className="flex shrink-0 gap-1.5">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="h-8 rounded-lg px-3 text-[13px] font-medium text-fg hover:bg-line/50"
+                className="h-8 rounded-lg px-3 text-[0.8125rem] font-medium text-fg hover:bg-line/50"
               >
                 Cancel
               </button>
@@ -107,7 +107,7 @@ export function UserTurn({
                 type="button"
                 onClick={save}
                 disabled={!draft.trim()}
-                className="h-8 rounded-lg bg-accent px-3 text-[13px] font-medium text-on-accent hover:opacity-90 disabled:opacity-40"
+                className="h-8 rounded-lg bg-accent px-3 text-[0.8125rem] font-medium text-on-accent hover:opacity-90 disabled:opacity-40"
               >
                 Save
               </button>
@@ -120,9 +120,9 @@ export function UserTurn({
 
   return (
     <div ref={ref} className="group flex flex-col items-end">
-      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[15px] leading-6 text-fg">
+      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface px-4 py-2.5 text-[0.9375rem] leading-6 text-fg">
         {asked && (
-          <span className="mb-0.5 flex items-center gap-1.5 text-[13px] font-medium leading-5 text-accent">
+          <span className="mb-0.5 flex items-center gap-1.5 text-[0.8125rem] font-medium leading-5 text-accent">
             <asked.Icon size={13} aria-hidden />
             {asked.label}
             <span className="sr-only">:</span>

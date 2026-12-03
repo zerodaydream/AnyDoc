@@ -4,6 +4,9 @@ import { useId } from 'react'
 
 export type MarkState = 'idle' | 'thinking' | 'streaming'
 
+/** Sizes are given in px at a 16 px root and drawn in rem, so the logo grows with the fluid UI scale. */
+const rem = (px: number) => `${px / 16}rem`
+
 /**
  * The mark: a clay page with a fold, and a lens holding a check (the answer, verified against the file).
  * `state` drives motion: thinking = the lens scans the page, streaming = a light sweeps the page, idle = still.
@@ -26,8 +29,8 @@ export function LogoMark({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
+      width={rem(size)}
+      height={rem(size)}
       viewBox="52 37 240 240"
       fill="none"
       aria-hidden
@@ -89,15 +92,15 @@ export function Wordmark({ height = 30, halo }: { height?: number; halo?: string
   const cap = height * 0.46 // cap height of the name, in px
   const desc = (cap * 198) / 688 // the "y" descender below the baseline
   return (
-    <span role="img" aria-label="EveryDoc AI" className="inline-flex shrink-0 select-none items-center" style={{ gap: height * 0.3 }}>
+    <span role="img" aria-label="EveryDoc AI" className="inline-flex shrink-0 select-none items-center" style={{ gap: rem(height * 0.3) }}>
       <LogoMark size={height} halo={halo} />
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="88 -688 4547 886"
-        height={cap + desc}
-        width={((cap + desc) * 4547) / 886}
+        height={rem(cap + desc)}
+        width={rem(((cap + desc) * 4547) / 886)}
         aria-hidden
-        style={{ marginTop: desc }}
+        style={{ marginTop: rem(desc) }}
         className="shrink-0"
       >
         <path d={NAME} fill="var(--text)" />

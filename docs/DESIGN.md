@@ -49,6 +49,12 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 - **Code — JetBrains Mono** (OFL). Only inside code blocks; never for labels or metadata.
 - Self-hosted through `@fontsource-variable/*` packages; no runtime font CDN (privacy, offline).
 - Scale (1.2 ratio): 12 · 14 · 17 · 20 · 24 · 29. Sentence case everywhere. No all-caps labels.
+- **Fluid UI scale (2026-12-04, owner: text too small at 1207 px wide).** Sizes above are at a 16 px root. App text
+  and spacing are rem (`text-[0.8125rem]`, not `text-[13px]`); the root is `clamp(1rem, 0.875rem + 0.45vw, 1.3125rem)`:
+  16 px on phones, ~19.4 px at 1200 px, 21 px from ~1550 px. The logo scales too (`Logo.tsx` draws its px sizes in
+  rem); sidebar wordmark 32. Text-like viewers (text, Markdown, JSON, XML, audio/video transcript) draw 100% zoom at
+  the UI scale (`useUiScale`); fit-to-width viewers (PDF, Word, slides, sheets, images) already fill the pane.
+  Icons are still px.
 
 ## Layout (revised 2026-11-25: owner asked for session history and a less bland UI)
 
@@ -225,7 +231,7 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 ## Brand mark (2026-12-03, owner artwork `docs/brand/everydoc-ai.svg`)
 - `frontend/web/src/components/Logo.tsx`: `LogoMark` (clay page with a fold, and a lens holding a check: the answer,
   verified against the file) and `Wordmark` (mark + "EveryDoc" in Outfit Light 300 + a small clay "AI" in Outfit Medium 500 beside it;
-  sidebar, mobile bar, sign-in, shared pages). The words are SVG outlines of Outfit (SIL OFL 1.1), so no font is loaded. Favicon `public/favicon.svg` is the owner's cream app tile.
+  sidebar, mobile bar, sign-in, shared pages). The words are SVG outlines of Outfit (SIL OFL 1.1), so no font is loaded. Favicon `public/favicon.svg` is the same mark (ring cut out, lens follows the OS theme).
 - The page keeps the artwork's clay gradients on both themes. Tokens: `--logo-lens` (lens + handle: #292725 light,
   #EDE7DD dark) and `--logo-ai` (#C97850 light, #E08A62 dark). The ring around the lens is cut out in the
   background colour (`halo` prop: `var(--bg)` by default, `var(--sunken)` in the sidebar).

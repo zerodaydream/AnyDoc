@@ -18,10 +18,10 @@ type Props = {
 }
 
 const input =
-  'h-10 w-full rounded-md border border-line bg-surface px-3 text-[14px] text-fg placeholder:text-muted focus:outline-2 focus:outline-offset-1 focus:outline-accent'
+  'h-10 w-full rounded-md border border-line bg-surface px-3 text-[0.875rem] text-fg placeholder:text-muted focus:outline-2 focus:outline-offset-1 focus:outline-accent'
 const primary =
-  'h-10 w-full rounded-md bg-accent text-[14px] font-medium text-on-accent hover:bg-accent-strong disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-const link = 'text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline'
+  'h-10 w-full rounded-md bg-accent text-[0.875rem] font-medium text-on-accent hover:bg-accent-strong disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const link = 'text-[0.8125rem] text-muted underline-offset-2 hover:text-fg hover:underline'
 const MIN_PASSWORD = 8
 
 /** Sign-in, sign-up, password reset and the invite-only notice: everything before the app opens. */
@@ -82,8 +82,8 @@ function ThemeToggle() {
 function Heading({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
     <header className="mb-6 text-center">
-      <h1 className="font-serif text-[24px] leading-tight text-fg">{children}</h1>
-      {sub && <p className="mt-2 text-[14px] text-muted">{sub}</p>}
+      <h1 className="font-serif text-[1.5rem] leading-tight text-fg">{children}</h1>
+      {sub && <p className="mt-2 text-[0.875rem] text-muted">{sub}</p>}
     </header>
   )
 }
@@ -92,7 +92,7 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="text-center">
       <Heading>{title}</Heading>
-      <div className="text-[14px] leading-6 text-muted">{children}</div>
+      <div className="text-[0.875rem] leading-6 text-muted">{children}</div>
     </section>
   )
 }
@@ -111,7 +111,7 @@ function Field({ label, children, hint }: { label: string; children: (id: string
   const id = useId()
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-[13px] text-fg">
+      <label htmlFor={id} className="block text-[0.8125rem] text-fg">
         {label}
       </label>
       {children(id)}
@@ -123,7 +123,7 @@ function Field({ label, children, hint }: { label: string; children: (id: string
 function Problem({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <p role="alert" className="text-[13px] text-danger">
+    <p role="alert" className="text-[0.8125rem] text-danger">
       {message}
     </p>
   )
@@ -140,7 +140,7 @@ function GoogleButton({ client }: { client: SupabaseClient }) {
         const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })
         if (error) setBusy(false)
       }}
-      className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-line bg-surface text-[14px] text-fg hover:border-muted disabled:opacity-60"
+      className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-line bg-surface text-[0.875rem] text-fg hover:border-muted disabled:opacity-60"
     >
       <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden>
         <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -155,7 +155,7 @@ function GoogleButton({ client }: { client: SupabaseClient }) {
 
 function Or() {
   return (
-    <div className="my-5 flex items-center gap-3 text-[12px] text-muted" aria-hidden>
+    <div className="my-5 flex items-center gap-3 text-[0.75rem] text-muted" aria-hidden>
       <span className="h-px flex-1 bg-line" />
       or
       <span className="h-px flex-1 bg-line" />
@@ -215,7 +215,7 @@ function SignInForm({ client, onScreen, message }: { client: SupabaseClient; onS
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="mt-6 text-center text-[13px] text-muted">
+      <p className="mt-6 text-center text-[0.8125rem] text-muted">
         New here?{' '}
         <button className="text-accent underline-offset-2 hover:underline" onClick={() => onScreen('sign_up')}>
           Create an account
@@ -274,11 +274,11 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
         </Field>
         <Field
           label="Username"
-          hint={nameNote && <p className={`text-[12px] ${nameNote.ok ? 'text-muted' : 'text-danger'}`}>{nameNote.text}</p>}
+          hint={nameNote && <p className={`text-[0.75rem] ${nameNote.ok ? 'text-muted' : 'text-danger'}`}>{nameNote.text}</p>}
         >
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
-        <Field label="Password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
+        <Field label="Password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
           {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
@@ -286,7 +286,7 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
           {busy ? 'Creating account…' : 'Create account'}
         </button>
       </form>
-      <p className="mt-6 text-center text-[13px] text-muted">
+      <p className="mt-6 text-center text-[0.8125rem] text-muted">
         Have an account?{' '}
         <button className="text-accent underline-offset-2 hover:underline" onClick={() => onScreen('sign_in')}>
           Sign in
@@ -351,7 +351,7 @@ function NewPasswordForm({ client }: { client: SupabaseClient }) {
     <section>
       <Heading>Choose a new password</Heading>
       <form className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="New password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
+        <Field label="New password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
           {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
@@ -390,10 +390,10 @@ function FinishForm({ client, email }: { client: SupabaseClient; email?: string 
     <section>
       <Heading sub={email ? <>You were invited as <b className="text-fg">{email}</b>.</> : undefined}>Finish your account</Heading>
       <form className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="Username" hint={<p className="text-[12px] text-muted">You can sign in with this or your email.</p>}>
+        <Field label="Username" hint={<p className="text-[0.75rem] text-muted">You can sign in with this or your email.</p>}>
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
-        <Field label="Password" hint={<p className="text-[12px] text-muted">At least {MIN_PASSWORD} characters.</p>}>
+        <Field label="Password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
           {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
         </Field>
         <Problem message={error} />
