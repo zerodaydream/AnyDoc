@@ -1,4 +1,4 @@
-"""AnyDoc accounts behind Supabase identities: first sign-in creates the user and its personal workspace (invite
+"""EveryDoc accounts behind Supabase identities: first sign-in creates the user and its personal workspace (invite
 permitting), usernames are unique and lower-case, and resolved principals are cached briefly in memory."""
 
 import re
@@ -18,7 +18,7 @@ from backend.core.models import Invite, User, Workspace
 from backend.security.auth import Principal
 
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,29}$")
-RESERVED = {"admin", "administrator", "root", "support", "help", "anydoc", "system", "api", "me", "null"}
+RESERVED = {"admin", "administrator", "root", "support", "help", "everydoc", "system", "api", "me", "null"}
 _TTL_S = 60.0
 _MAX = 10_000
 _cache: "OrderedDict[str, tuple[float, Principal]]" = OrderedDict()
@@ -95,7 +95,7 @@ async def _known(db: AsyncSession, sub: uuid.UUID, email: str) -> User | None:
 
 async def _first_sign_in(db: AsyncSession, sub: uuid.UUID, email: str, meta: dict[str, Any]) -> User:
     if not await invited(db, email):
-        raise Forbidden("not_invited", "AnyDoc is invite-only for now. This email isn't on the list yet.")
+        raise Forbidden("not_invited", "EveryDoc is invite-only for now. This email isn't on the list yet.")
     username = None
     try:  # the username picked at sign-up travels in user_metadata; kept only if valid and still free
         wanted = normalise_username(str(meta.get("username") or ""))

@@ -48,7 +48,7 @@ export function Home() {
         </h1>
         <p className="mt-3 max-w-[52ch] text-[16px] leading-[26px] text-muted">
           Each answer is checked against the file and pinned to the exact line it quotes. If the document doesn’t say,
-          AnyDoc tells you.
+          EveryDoc tells you.
         </p>
 
         {/* Drops are handled app-wide by <FileDrop>: anywhere on screen works, not only this box. */}

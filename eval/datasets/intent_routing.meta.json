@@ -19,5 +19,5 @@
       "about": "a PDF document, 15 pages"
     }
   },
-  "note": "Agent-written messages for the intent router (ADR-0009): small talk (plain, typos, other languages, about AnyDoc), mixed small talk + question, short or ambiguous document questions, follow-ups with history. `accept` lists other acceptable intents; `standalone_must_contain` are lowercase fragments the restated follow-up must contain. No document content is involved: the router sees titles only."
+  "note": "Agent-written messages for the intent router (ADR-0009): small talk (plain, typos, other languages, about EveryDoc), mixed small talk + question, short or ambiguous document questions, follow-ups with history. `accept` lists other acceptable intents; `standalone_must_contain` are lowercase fragments the restated follow-up must contain. No document content is involved: the router sees titles only."
 }

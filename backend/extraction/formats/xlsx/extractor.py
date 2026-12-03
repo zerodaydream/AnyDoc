@@ -5,7 +5,7 @@
    display is kept for computations ("1,235" shown, 1234.56 summed).
 3. Each worksheet becomes a table (extraction/tabular): header found as in CSV, row blocks with every cell's span,
    rows and columns numbered as the spreadsheet numbers them. The sheet's name is the blocks' section.
-4. Formulas are part of the text: under a row, `Formula in D5: =SUM(D2:D4)`, marked when AnyDoc computed the result
+4. Formulas are part of the text: under a row, `Formula in D5: =SUM(D2:D4)`, marked when EveryDoc computed the result
    (the file had none) or couldn't compute it (and why). Hidden sheets, rows and columns are read and labelled.
 5. The viewer gets one JSON file per sheet (renditions, stored next to the original): the shown text of every cell,
    its kind, formulas, merged ranges, hidden rows/columns and widths. The browser never parses the workbook.
@@ -30,9 +30,9 @@ from backend.extraction.formats.xlsx.workbook import Sheet, Workbook, read_workb
 from backend.extraction.tabular.blocks import Notes, profile, table_blocks
 from backend.extraction.tabular.table import MAX_COLUMNS, Table, column_letter, make_table, to_number
 
-MAX_FORMULA_NOTES = 500  # per sheet; formulas whose result AnyDoc computed (or couldn't) are always noted
-COMPUTED_NOTE = "no saved result; computed by AnyDoc"
-UNCOMPUTED_NOTE = "no saved result; AnyDoc couldn't compute it"
+MAX_FORMULA_NOTES = 500  # per sheet; formulas whose result EveryDoc computed (or couldn't) are always noted
+COMPUTED_NOTE = "no saved result; computed by EveryDoc"
+UNCOMPUTED_NOTE = "no saved result; EveryDoc couldn't compute it"
 
 
 @dataclass(slots=True)

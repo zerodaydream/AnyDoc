@@ -1,4 +1,4 @@
-"""Help page content: what each enabled format is and how AnyDoc reads it. Text lives in backend/help.json (its own
+"""Help page content: what each enabled format is and how EveryDoc reads it. Text lives in backend/help.json (its own
 config, edited without code); formats turned off in ENABLED_FEATURES drop out, and every limit it names is a
 placeholder filled from the running settings (config.json), so changing a limit there changes the page."""
 

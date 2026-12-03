@@ -1,4 +1,4 @@
-"""Excel's value rules and the functions AnyDoc computes (FUNCTIONS lists them). A formula using any other function
+"""Excel's value rules and the functions EveryDoc computes (FUNCTIONS lists them). A formula using any other function
 is reported as not computed, never guessed.
 
 Value rules followed (Excel's documented behaviour):
@@ -79,7 +79,7 @@ def scalar(v: Arg) -> CellValue:
     if isinstance(v, Range):
         if v.height == 1 and v.width == 1:
             return v.at(0, 0)
-        raise Unsupported("a formula gives several values where AnyDoc expects one (an array formula)")
+        raise Unsupported("a formula gives several values where EveryDoc expects one (an array formula)")
     return v
 
 

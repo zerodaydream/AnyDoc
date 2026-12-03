@@ -1,5 +1,6 @@
 """Google Drive store (Drive API v3 over httpx, OAuth `drive.file` scope). Files sit in one app folder, are named by
-their SHA-256 and found by the `anydoc_key` app property. See ADR-0011."""
+their SHA-256 and found by the `anydoc_key` app property (old brand name, kept: stored on existing files).
+See ADR-0011."""
 
 import asyncio
 import hashlib
@@ -38,7 +39,7 @@ class GoogleDriveStorage:
         client_id: str,
         client_secret: str,
         refresh_token: str,
-        folder_name: str = "AnyDoc",
+        folder_name: str = "EveryDoc",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._creds = {"client_id": client_id, "client_secret": client_secret, "refresh_token": refresh_token}
@@ -89,7 +90,7 @@ class GoogleDriveStorage:
     async def local_path(self, key: str) -> AsyncIterator[Path]:
         """Download to a private temp file for parsers that need a path; the file is deleted on exit."""
         r = await self._download(await self._require_id(key), None)
-        fd, name = tempfile.mkstemp(prefix="anydoc-dl-")
+        fd, name = tempfile.mkstemp(prefix="everydoc-dl-")
         path = Path(name)
         try:
             with os.fdopen(fd, "wb") as f:

@@ -97,7 +97,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             openHelp(true)
             onNavigate?.()
           }}
-          title="Help: what AnyDoc reads, and how"
+          title="Help: what EveryDoc reads, and how"
           aria-label="Help"
           aria-current={help ? 'page' : undefined}
           className={`ml-auto grid size-8 place-items-center rounded-md hover:bg-surface hover:text-fg ${help ? 'bg-surface text-fg' : 'text-muted'}`}

@@ -52,7 +52,7 @@ export function AuthScreen({ screen, cfg, client, email, message, onScreen }: Pr
         )}
         {screen === 'not_invited' && (
           <Notice title="You’re not on the list yet">
-            AnyDoc is invite-only for now{email ? <> and <b className="text-fg">{email}</b> hasn’t been invited</> : null}. Ask
+            EveryDoc is invite-only for now{email ? <> and <b className="text-fg">{email}</b> hasn’t been invited</> : null}. Ask
             for an invite, then sign in again.
             <button className={`${primary} mt-6`} onClick={() => void client.auth.signOut()}>
               Use another account
@@ -191,7 +191,7 @@ function SignInForm({ client, onScreen, message }: { client: SupabaseClient; onS
 
   return (
     <section>
-      <Heading sub="Ask your documents. Every answer shows where it came from.">Sign in to AnyDoc</Heading>
+      <Heading sub="Ask your documents. Every answer shows where it came from.">Sign in to EveryDoc</Heading>
       <GoogleButton client={client} />
       <Or />
       <form className="space-y-4" onSubmit={submit} noValidate>
@@ -265,7 +265,7 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
 
   return (
     <section>
-      <Heading sub={cfg.signup_open ? undefined : 'AnyDoc is invite-only for now: use the email you were invited with.'}>Create your account</Heading>
+      <Heading sub={cfg.signup_open ? undefined : 'EveryDoc is invite-only for now: use the email you were invited with.'}>Create your account</Heading>
       <GoogleButton client={client} />
       <Or />
       <form className="space-y-4" onSubmit={submit} noValidate>
@@ -398,7 +398,7 @@ function FinishForm({ client, email }: { client: SupabaseClient; email?: string 
         </Field>
         <Problem message={error} />
         <button className={primary} disabled={busy || !username.trim() || !password}>
-          {busy ? 'Saving…' : 'Finish and open AnyDoc'}
+          {busy ? 'Saving…' : 'Finish and open EveryDoc'}
         </button>
       </form>
     </section>

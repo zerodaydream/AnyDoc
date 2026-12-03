@@ -130,7 +130,7 @@ class R2Storage:
     async def local_path(self, key: str) -> AsyncIterator[Path]:
         """Download to a private temp file for parsers that need a path; the file is deleted on exit."""
         r = await self._get(key, None)
-        fd, name = tempfile.mkstemp(prefix="anydoc-dl-")
+        fd, name = tempfile.mkstemp(prefix="everydoc-dl-")
         path = Path(name)
         try:
             with os.fdopen(fd, "wb") as f:

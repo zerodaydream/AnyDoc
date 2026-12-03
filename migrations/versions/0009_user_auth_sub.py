@@ -1,4 +1,4 @@
-"""user_auth_sub: the auth provider's user id kept apart from AnyDoc's stable owner id
+"""user_auth_sub: the auth provider's user id kept apart from EveryDoc's stable owner id
 
 Revision ID: 0009_user_auth_sub
 Revises: 0008_accounts

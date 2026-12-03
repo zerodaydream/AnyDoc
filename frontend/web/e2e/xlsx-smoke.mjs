@@ -1,7 +1,7 @@
 // End-to-end smoke of the XLSX flow against a running stack (api + worker + vite).
 // Usage: BROWSER=/path/to/chromium node e2e/xlsx-smoke.mjs <file.xlsx> [outDir]
 // Uploads the workbook, checks the sheet tabs (hidden sheet marked), the merged title and the formula bar on a
-// result AnyDoc computed; asks a question that needs a computed total, clicks citation 1 and asserts the cited
+// result EveryDoc computed; asks a question that needs a computed total, clicks citation 1 and asserts the cited
 // sheet is open, its cells washed, the pin in the first cited row, the row in view. Then find, light theme, zoom,
 // mobile. Saves screenshots.
 import { chromium } from 'playwright-core'
@@ -46,7 +46,7 @@ if (await summary.count()) {
   await page.locator('[data-row="8"] [role=gridcell]').nth(1).click()
   const bar = await page.getByLabel('Selected cell').textContent()
   console.log(`formula bar: ${bar}`)
-  if (!/=SUM\(B4:B7\)/.test(bar) || !/Computed by AnyDoc/.test(bar)) throw new Error('formula bar should show =SUM(B4:B7), computed')
+  if (!/=SUM\(B4:B7\)/.test(bar) || !/Computed by EveryDoc/.test(bar)) throw new Error('formula bar should show =SUM(B4:B7), computed')
   await shot(page, 'x2-formula-bar')
   await page.getByRole('tab').first().click()
 }

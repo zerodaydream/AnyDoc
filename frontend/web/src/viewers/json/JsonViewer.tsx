@@ -29,7 +29,7 @@ const MODES: ViewerMode[] = [
   { id: 'tree', label: 'Tree' },
   { id: 'raw', label: 'Raw' },
 ]
-const MODE_KEY = 'anydoc.jsonView'
+const MODE_KEY = 'everydoc.jsonView'
 type Mode = 'tree' | 'raw'
 const SYNTAX: Record<JDoc['syntax'], [string, string]> = {
   json: ['JSON', 'Standard JSON'],

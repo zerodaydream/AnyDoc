@@ -186,7 +186,7 @@ describe('waiting for the answer', () => {
   })
 })
 
-describe('AnyDoc mark beside the answer', () => {
+describe('EveryDoc mark beside the answer', () => {
   const mark = (c: HTMLElement) => c.querySelector('svg.ad-mark')!
 
   it('thinks before text, streams with text, rests when done', { timeout: 20_000 }, async () => {

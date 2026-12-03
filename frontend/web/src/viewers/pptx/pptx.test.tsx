@@ -190,7 +190,7 @@ describe('PptxViewer', () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Hide notes panel' }))
     expect(screen.queryByRole('tablist')).toBeNull()
-    expect(localStorage.getItem('anydoc.pptxPanel')).toBe('closed')
+    expect(localStorage.getItem('everydoc.pptxPanel')).toBe('closed')
   })
 
   it('reports a missing rendition folder as an error', () => {

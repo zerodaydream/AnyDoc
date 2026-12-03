@@ -4,7 +4,7 @@ Status: accepted · Date: 2026-11-30
 
 ## Context
 Owner request (2026-11-30): remove local file storage under `var/`, keep uploads, originals and viewer renditions in
-Google Drive, and wipe what was stored locally. AnyDoc will later be a hosted service; the owner asked which approach
+Google Drive, and wipe what was stored locally. EveryDoc will later be a hosted service; the owner asked which approach
 lets real users use it. Rules that apply: 5 (originals immutable, never in Postgres, not fully in memory without
 reason), 8 (owner scoping), secrets out of git.
 
@@ -29,7 +29,7 @@ reason), 8 (owner scoping), secrets out of git.
 ## Path to many users
 Each user connects their own Drive: the same `drive.file` consent per user, refresh tokens stored encrypted per
 `owner_id`, `get_storage()` returning a store for the request's principal. Files count against each user's quota.
-If AnyDoc instead keeps every user's files in its own account, Drive is the wrong store (one account's quota, one
+If EveryDoc instead keeps every user's files in its own account, Drive is the wrong store (one account's quota, one
 project's rate limits): use object storage (S3/GCS/R2) behind the same `Storage` protocol.
 
 ## Consequences

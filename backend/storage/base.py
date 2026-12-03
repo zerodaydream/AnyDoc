@@ -50,7 +50,7 @@ def check_key(key: str) -> str:
 async def spool(chunks: AsyncIterator[bytes], max_bytes: int) -> AsyncIterator[tuple[Path, str, int]]:
     """Write an upload to a private temp file while hashing it; yields (path, sha256, size), deletes on exit."""
     digest, size = hashlib.sha256(), 0
-    fd, name = tempfile.mkstemp(prefix="anydoc-up-")
+    fd, name = tempfile.mkstemp(prefix="everydoc-up-")
     path = Path(name)
     try:
         # shortcut: sync writes of small chunks; move to a thread if uploads get large/slow.

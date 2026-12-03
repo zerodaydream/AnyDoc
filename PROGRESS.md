@@ -49,10 +49,10 @@ Read this first every session. Update it last.
 - `backend/observability/otel.py`: `setup_otel(settings, role)` / `shutdown_otel()` in the API lifespan and the
   worker. Exports OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT` (base URL; `/v1/traces` added) with
   `OTEL_EXPORTER_OTLP_HEADERS` (secret, `.env`). Off unless `OTEL_ENABLED` and an endpoint are set (OTEL section of
-  `config.json`); `OTEL_TRACES_SAMPLER_RATIO` (default 1.0, parent-based). Services `anydoc-api`, `anydoc-worker`.
+  `config.json`); `OTEL_TRACES_SAMPLER_RATIO` (default 1.0, parent-based). Services `everydoc-api`, `everydoc-worker`.
 - Spans: one per API request (`GET /api/…/{template}`, method, route, status, request id; `/api/health` skipped;
   incoming `traceparent` continued) and one per `@traced` step (ingest, retrieval, answer, …), nested. Attributes =
-  the step's declared scalar inputs + `trace_metadata`, prefixed `anydoc.`. Never `Content`, raw paths, query strings
+  the step's declared scalar inputs + `trace_metadata`, prefixed `everydoc.`. Never `Content`, raw paths, query strings
   or exception messages (type only). JSON log lines inside a span carry `trace_id` / `span_id`.
 - No auto-instrumentation packages (beta, and they record raw URL paths holding share tokens). Streamed answers: the
   request span ends at the headers; the answer's own span covers the stream.
@@ -124,8 +124,8 @@ Read this first every session. Update it last.
 - Not checked in a signed-in browser session against real storage (Drive/R2); preview used a generated PDF.
 
 **Layout polish (2026-12-03).**
-- The conversations sidebar can be resized: drag its edge (220–440 px), double-click to reset to 264, or focus it and use the arrow keys. Width is kept in this browser (`anydoc.sidebarWidth`; `app/SidebarResizer.tsx`, `app/sidebarWidth.ts`). The chat/document split was already resizable.
-- Share pages open in the theme they were shared in, for every viewer (incognito too): the sharer's theme is sent on create, stored in the link snapshot (`theme`), returned by the public API and carried in the address (`#/s/<token>?theme=dark`) so `index.html` applies it before paint. A viewer's toggle (bottom left, `ShareThemeToggle.tsx`) lasts for that tab only (sessionStorage `anydoc.shareTheme:<token>`), so a freshly opened link always shows the shared theme; with neither, the visitor's system theme. Independent of the app's `anydoc.theme`.
+- The conversations sidebar can be resized: drag its edge (220–440 px), double-click to reset to 264, or focus it and use the arrow keys. Width is kept in this browser (`everydoc.sidebarWidth`; `app/SidebarResizer.tsx`, `app/sidebarWidth.ts`). The chat/document split was already resizable.
+- Share pages open in the theme they were shared in, for every viewer (incognito too): the sharer's theme is sent on create, stored in the link snapshot (`theme`), returned by the public API and carried in the address (`#/s/<token>?theme=dark`) so `index.html` applies it before paint. A viewer's toggle (bottom left, `ShareThemeToggle.tsx`) lasts for that tab only (sessionStorage `everydoc.shareTheme:<token>`), so a freshly opened link always shows the shared theme; with neither, the visitor's system theme. Independent of the app's `everydoc.theme`.
 - Every icon button in the viewers uses the shared tooltip (no native `title`): toolbar (sections, find next/previous, evidence places, zoom, fit, download), audio/video (play/pause, back/forward 10 s, speed), image rotate, JSON/XML expand/collapse all, slides (previous/next, notes panel, full screen). `Tooltip className="contents"` wraps absolutely placed buttons without changing layout.
 - Tooltips open below their button by default (compact, centred, kept inside the window, flipping above near the bottom); the sidebar passes `side="right"` for its rows and footer buttons.
 - Text and Markdown viewers: the sheet sits flush under the toolbar and fills the panel; the 12 px strip above it and the 40 vh empty band below it are gone. A citation in the last few lines now sits lower on screen instead of at 30% from the top. PDF/DOCX keep their page-on-canvas spacing.
@@ -153,7 +153,7 @@ Read this first every session. Update it last.
 - **UI:** `AssistantMessage` now paces the reasoning itself. A live answer waits until its reasoning is on screen, at most 1.5 s after arriving, so long Gemini summaries never stall it. "Thinking" stays live while it waits.
 
 **Verified.**
-- AnyDoc's provider, live: 119 / 155 thought deltas, then the answer, in the right order.
+- EveryDoc's provider, live: 119 / 155 thought deltas, then the answer, in the right order.
 - Groq provider and API tests pass.
 - Frontend: 281 passed.
 
@@ -247,7 +247,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   settings; a format off in `ENABLED_FEATURES` drops out. Test enforces one help entry per handler.
 - `/api/formats` now carries `max_mb`; the browser checks each file against its own format's cap (fixes M12 gap: the
   client refused videos over 100 MB) and the upload hint reads "up to 100 MB, Video up to 500 MB".
-- Composer: "AnyDoc may make mistakes. Verify important information."
+- Composer: "EveryDoc may make mistakes. Verify important information."
 - Tests: backend 3 new (help, caps); frontend 257 (6 help/caps + disclaimer). Checked in Brave on the dev stack
   (view only): help desktop, index jump, light, phone; composer note.
 
@@ -279,7 +279,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Tests: backend 612 passed with Postgres (18 in test_video.py + 2 API); frontend 251 (11 video). ruff, mypy strict,
   `tsc -b`, eslint clean. Real models through the sandbox on the 205 s spike clip: 52 s, 963 MB peak, 7 scenes,
   remuxed; it showed every slide going to vision (threshold now 20 chars, test added). E2E
-  `frontend/web/e2e/video-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m12e2e`, dropped after; ports
+  `frontend/web/e2e/video-smoke.mjs` green in Brave on an isolated stack (DB `everydoc_m12e2e`, dropped after; ports
   8001/5174; fake LLM; real speech + OCR; disk storage via a scratchpad `sitecustomize`): playback copy loads, strip
   seeks and follows, speech citation washed, on-screen citation boxed over the paused picture, light, phone. Screens
   reviewed; the black stage before playback was fixed with the poster.
@@ -387,7 +387,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   AI marks, invisible selectable text layer, auto-upright + rotate, find, Text mode (low-confidence words underlined).
   Pills: dashed outline + "read by AI vision" for vision citations; PDF viewer marks them too. Image file icon.
 - Tests: backend 543 (36 in test_ocr.py + 2 API), frontend 210 (12 image + 1 icon). mypy strict, ruff, tsc, eslint
-  clean. E2E `frontend/web/e2e/image-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m10e2e`, ports
+  clean. E2E `frontend/web/e2e/image-smoke.mjs` green in Brave on an isolated stack (DB `everydoc_m10e2e`, ports
   8001/5174, fake model, disk storage via a scratchpad sitecustomize): OCR citation, AI signature reading, Text mode,
   find, rotate, sideways photo upright, scanned PDF cited, light theme, phone. Screens reviewed.
 - Evals skipped at the owner's request (2026-11-30).
@@ -415,7 +415,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Pictures inside native-text PDFs, DOCX and PPTX are not described; only images and scanned pages.
 - English only. Heavy noise (4% salt) still defeats OCR. Tables on scans read cell by cell (no table structure).
 - ~5 s a page on CPU: a 500-page scan takes ~40 min; progress shows only "Reading the file".
-- Linux container memory under `RLIMIT_AS` with onnxruntime not measured. DB `anydoc_m10e2e` left in place.
+- Linux container memory under `RLIMIT_AS` with onnxruntime not measured. DB `everydoc_m10e2e` left in place.
 
 ## Session switch jump fixed (2026-11-30, owner report)
 - Opening a conversation painted it at the top, then jumped to the latest turn: the scroll ran in `useEffect` (after
@@ -450,7 +450,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   was cut off, so short titles showed nothing (reproduced read-only on the owner's dev app).
 - Flaky PPTX viewer test fixed (it asserted before the viewer's ready report; 1 in ~6 full runs).
 - Tests: frontend 187 (4 FileIcon), backend 505 (session `document_format` asserted in the PPTX API test). Screens
-  reviewed on an isolated stack (one document per format); temporary DB `anydoc_icons` dropped.
+  reviewed on an isolated stack (one document per format); temporary DB `everydoc_icons` dropped.
 
 ## M9 — PPTX (2026-11-30, ADR-0012, evidence D18)
 - Spike first (scratchpad, python-pptx only there): LibreOffice 26.8.3 headless renders page = slide size exactly;
@@ -473,12 +473,12 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Eval: `eval/datasets/kittiwake_pptx_synthetic.jsonl` (12 answerable + 2 unanswerable; `gold_slides`) on a generated
   deck (`backend/tests/pptxgen.py:eval_deck`). check_gold ok. **Not run against Gemini/Groq yet.**
 - Tests: backend 505 (19 PPTX incl. a real-LibreOffice test that skips without it, + 2 API), frontend 180 (11 PPTX).
-  E2E `frontend/web/e2e/pptx-smoke.mjs` green in Brave on an isolated stack (DB `anydoc_m9e2e`, ports 8001/5174, fake
+  E2E `frontend/web/e2e/pptx-smoke.mjs` green in Brave on an isolated stack (DB `everydoc_m9e2e`, ports 8001/5174, fake
   model, disk storage via a scratchpad `sitecustomize`, since Drive has no OAuth client yet). Screens reviewed: dark,
   light, grid, outline, hidden slide, mobile.
 - Fixed (owner request): the pre-existing `tsc -b` errors in `features/chat` (`numbered()` now generic so `complete`
   survives; `findLast` → reverse `find`, ES2022 lib; unused reducer param). `npm run build` passes again.
-- DB `anydoc_m9e2e` (used by the e2e run) dropped at the owner's request.
+- DB `everydoc_m9e2e` (used by the e2e run) dropped at the owner's request.
 
 ### M9 known limitations
 - Not tested on real decks (owner preparing samples): SmartArt/chart text on the render, embedded fonts, RTL, >500 slides.
@@ -499,8 +499,8 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   application client, redirect URI `http://127.0.0.1:8765`). Consent screen in "Testing" → token expires in 7 days; publish it. Folder name: `STORAGE.GDRIVE_FOLDER_NAME`.
 - Tests use `backend/tests/fake_storage.py` (in memory); 8 Drive tests on a MockTransport fake. Backend 484 passed.
 - Wiped (owner approved): `var/` (data + logs) and every document/version/block/chunk/session/message row in the
-  `anydoc` DB. `audit_log` kept. Not wiped (auto-mode refused; owner to decide): `anydoc_e2e` DB rows, 165 old
-  `$TMPDIR/anydoc-test-*` dirs (5.2 MB) from the former test DATA_DIR.
+  `everydoc` DB. `audit_log` kept. Not wiped (auto-mode refused; owner to decide): `everydoc_e2e` DB rows, 165 old
+  `$TMPDIR/everydoc-test-*` dirs (5.2 MB) from the former test DATA_DIR.
 - **Not verified against live Drive** (no OAuth client yet): 206/Content-Range on ranged reads, files.list under
   `drive.file`, latency. Next: owner creates the OAuth client, runs the consent script, upload a PDF end to end.
 - Later, many users: per-user Drive tokens (encrypted, per `owner_id`), or S3/GCS/R2 for app-owned files (ADR-0011).
@@ -516,7 +516,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Viewer `viewers/xml/`: TS mirror parser (parity fixture), Tree (virtualised, `<name attr="v">` rows with clickable
   attribute chips, text inline, "N records" groups, previews), Reading (headings / paragraphs with inline markup /
   fields, `content-visibility` off-screen), Raw (TXT viewer). Opens Reading when prose share ≥ 0.5; only Raw is
-  remembered (`anydoc.xmlRaw`). Citations wash nodes/chips, paragraphs, or exact text; pins in all three views.
+  remembered (`everydoc.xmlRaw`). Citations wash nodes/chips, paragraphs, or exact text; pins in all three views.
 - Shared chrome fix: the toolbar's view toggle no longer clips. Find shrinks first; below `sm` the zoom % and
   fit-width are hidden (3 modes fit at 390 px). This resolves the M7 "toolbar can clip the Tree/Raw toggle" note.
 - `ENABLED_FEATURES` (owner request, 2026-11-29): `backend/config.json` lists every format name → bool. A false format
@@ -526,7 +526,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   catalogue (`backend/tests/xmlgen.py`). check_gold ok (all gold plans incl. `@sku` / `@organic` filters).
   **Not run against Gemini/Groq yet.**
 - Tests: backend 476 (44 XML + 3 API), frontend 169 (20 XML). E2E `frontend/web/e2e/xml-smoke.mjs` green in Brave on
-  an isolated stack (DB anydoc_e2e, ports 8001/5174, fake model); JSON smoke still green. Dark, light, zoom, mobile
+  an isolated stack (DB everydoc_e2e, ports 8001/5174, fake model); JSON smoke still green. Dark, light, zoom, mobile
   screenshots reviewed.
 - Measured (M2 CPU, generated 1.82 MB, 15k records): extract 2.12 s, grouped query 1.65 s, peak RSS 197 MB.
 
@@ -552,7 +552,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Tests: backend 422 (router unit tests; API: small talk returns without waiting for a hanging search, follow-up
   searched as restated, router timeout still answers with citations, planner on fast model), frontend 149. Brave on the
   isolated stack (fake model): small talk reply, JSON + CSV smokes green.
-- Router eval: `eval/datasets/intent_routing.jsonl` (98 synthetic messages: plain, typos, 10 languages, about-AnyDoc,
+- Router eval: `eval/datasets/intent_routing.jsonl` (98 synthetic messages: plain, typos, 10 languages, about-EveryDoc,
   mixed, short questions, follow-ups) + `eval/runners/run_intent.py` (calls the router directly; titles only, no
   document content). Live on gemini-3.5-flash-lite, INTENT_TIMEOUT_S=30, concurrency 2:
   - before the prompt fix (`intent_routing-20261129T173615Z`): 96.4% of the 83 answered; 2 questions read as small
@@ -572,7 +572,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Config (owner, 2026-11-29): `.env` holds secrets only (DATABASE_URL, ADMIN_TOKEN, *_API_KEY). Everything else is in
   `backend/config.json`, grouped in sections (CORE, LANGSMITH, LIMITS, LLM, GROQ, WEB_SEARCH, EMBEDDINGS) and
   flattened on load; `{APP_ENV}` in any text setting is filled with the final APP_ENV (`LANGSMITH_AGENT_ID:
-  "anydoc-{APP_ENV}"`). Env vars still override config.json for deployments. The local `.env` still has 6 non-secret
+  "everydoc-{APP_ENV}"`). Env vars still override config.json for deployments. The local `.env` still has 6 non-secret
   lines (DATA_DIR, CORS_ORIGINS, LOCAL_OWNER_ID, LOCAL_WORKSPACE_ID, LLM_PROVIDER, LANGSMITH_ENDPOINT) with the same
   values as config.json; .env outranks config.json, so the owner should delete them.
 
@@ -593,7 +593,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Eval: `eval/datasets/kestrel_json_synthetic.jsonl` (12 answerable + 2 unanswerable) on a generated fictional shop
   export (`backend/tests/jsongen.py`, JSONC). check_gold ok. **Not run against Gemini/Groq yet.**
 - Tests: backend 415 (46 JSON + 3 API), frontend 149 (20 JSON). E2E `frontend/web/e2e/json-smoke.mjs` green in Brave
-  on an isolated stack (DB anydoc_e2e, ports 8001/5174, fake model, `ANYDOC_ENV_FILE= ANYDOC_CONFIG_FILE=` — without
+  on an isolated stack (DB everydoc_e2e, ports 8001/5174, fake model, `EVERYDOC_ENV_FILE= EVERYDOC_CONFIG_FILE=` — without
   these the `.env` key wins); CSV + XLSX smokes still green. Dark, light, find, zoom, mobile screenshots reviewed.
 - Measured (M2 CPU, generated 1.8 MB): 15k-record .json extract 0.63 s, grouped query 0.48 s, 153 MB; 20k-record
   .jsonl 1.09 s, 0.92 s, 222 MB.
@@ -653,14 +653,14 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   5 M step budget), `numfmt.py` (display formats, ISO dates, half-away rounding), `extractor.py`, `locate.py`,
   `query.py` (`WorkbookPlan`: each query names its sheet), `handler.py`. No new dependency.
 - Blocks: one table per sheet, section `Sheet <name>` (+ hidden), `Row 20 (hidden row):`, `X (hidden column)`;
-  `Formula in D5: =SUM(D2:D4) (no saved result; computed by AnyDoc)` under its row (cached formulas only listed on
+  `Formula in D5: =SUM(D2:D4) (no saved result; computed by EveryDoc)` under its row (cached formulas only listed on
   sheets with ≤ 500 formulas). `XlsxLocation{sheet, sheet_name, regions, rows, columns, truncated}`, label
   `Summary!A6:B6` / `Sales, 47 rows, Region`. Extent "3 sheets, 72 rows".
 - Generic renditions hook: `ExtractResult.renditions` → stored content-addressed (`Storage.put_bytes`), keys in
   version metadata, `GET /api/documents/{id}/renditions/{name}` (gzip, owner-scoped), `DocumentOut.renditions_url`,
   purged with the document. XLSX emits `workbook.json` + `sheet-N.json`.
 - Viewer `viewers/xlsx/XlsxViewer.tsx`: sheet tabs (hidden marked, evidence dot), column letters, spreadsheet rows,
-  merges, hidden rows/columns hatched, formula bar with "Computed by AnyDoc" / "Not computed", computed-cell corner
+  merges, hidden rows/columns hatched, formula bar with "Computed by EveryDoc" / "Not computed", computed-cell corner
   marks, workbook-wide find, citations open their sheet. Lazy chunk 6.6 KB / 3.0 KB gzip.
 - Eval: `eval/datasets/fernleaf_xlsx_synthetic.jsonl` (13 answerable + 2 unanswerable) on a generated fictional
   sales workbook (`backend/tests/xlsxgen.py`: saved results on Sales, unsaved on Summary, hidden Notes sheet, a
@@ -729,7 +729,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
   1,000 columns.
 - **Table queries**: one planning call (schema + examples + question → declarative `TablePlan`: where / group_by /
   count|sum|average|median|min|max|count_distinct|rows, ≤ 3 queries), run over the whole original in the parsing
-  sandbox (`QUERY_TIMEOUT_S`=30). Results are evidence blocks "Computed from the whole table by AnyDoc" citing the
+  sandbox (`QUERY_TIMEOUT_S`=30). Results are evidence blocks "Computed from the whole table by EveryDoc" citing the
   cells read. Model-written values are never echoed into evidence unless found in the column (or a number/ISO date).
   Numbers keep the column's decimals (the numeric check compares strings). Failures degrade to row-only answers.
 - One-time generic hook: `registry.QueryTool` + `backend/answering/computed.py`; engine prepends computed blocks;
@@ -801,7 +801,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Engine: retrieval now runs inside the guarded block, so a question always gets a saved assistant message (it used
   to be left with no reply when retrieval failed). Errors are stored in `usage.error` (our wording only) and
   returned as `MessageOut.error`. New wording covers model busy (`llm_busy`) and a general failure (`answer_failed`).
-- UI: an error reply shows the AnyDoc mark + an alert line. Older questions with no saved reply show
+- UI: an error reply shows the EveryDoc mark + an alert line. Older questions with no saved reply show
   "No answer was saved for this question. Try asking again."
 - Tests: `test_retrieval_failure_still_saves_a_readable_reply`, busy-message assert, frontend failed-answer test.
 
@@ -869,7 +869,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - **Web lookup + config.json (owner request 2026-11-26):** `backend/config.json` holds product settings
   (`MODELS_ENABLED` model → levels with `*` default, replacing `LLM_MODELS`/`LLM_MODEL_THINKING`; limits; models;
   `WEB_SEARCH_ENABLED`; `APP_ENV`; `LANGSMITH_TRACING`; …). `.env` keeps secrets and machine values and overrides
-  config.json, as does any env var (`ANYDOC_CONFIG_FILE=""` disables it in tests). The owner's `.env` was trimmed;
+  config.json, as does any env var (`EVERYDOC_CONFIG_FILE=""` disables it in tests). The owner's `.env` was trimmed;
   the original is at `.env.bak`. Web lookup (D9): the answer schema gets `web_query`; on abstention or a web_query,
   one Gemini Google-Search-grounded call runs (separate from the schema call) and keeps only attributed text; it is
   streamed as `web_searching` → `web`, stored in `messages.web` (migration 0005), and shown as "From the web" with
@@ -907,7 +907,7 @@ The dev account had no subscription row before 0010, so it is Free now. Grant Pr
 - Tests: backend 59, frontend 34, e2e with real thinking green.
 
 ## Post-M1 change (2026-11-25, owner request)
-- `.env` is authoritative over shell env (pydantic-settings source order); tests opt out via `ANYDOC_ENV_FILE=""`.
+- `.env` is authoritative over shell env (pydantic-settings source order); tests opt out via `EVERYDOC_ENV_FILE=""`.
 - **Conversations:** `chat_sessions` table (migration `0002`, reversible, existing history migrated one session per
   document). API `/api/sessions` (list, create, rename, delete, messages, ask). The model's context is the open
   session only — verified by a test that a second session on the same document never sees the first's questions.

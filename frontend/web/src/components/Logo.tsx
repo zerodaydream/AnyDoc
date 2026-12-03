@@ -1,9 +1,9 @@
-/** AnyDoc brand marks. Colours come from --logo-* tokens (index.css), so both follow the theme. */
+/** EveryDoc brand marks. Colours come from --logo-* tokens (index.css), so both follow the theme. */
 
 export type MarkState = 'idle' | 'thinking' | 'streaming'
 
 /**
- * The 24×24 icon: a page with text lines and the four-point AnyDoc sparkle.
+ * The 24×24 icon: a page with text lines and the four-point EveryDoc sparkle.
  * `state` drives the motion: thinking = the sparkle breathes and the lines read in turn,
  * streaming = a softer twinkle, idle = still. `enter` draws the page in once on mount.
  */
@@ -43,7 +43,7 @@ export function LogoMark({ size = 24, state = 'idle', enter = false, className =
  */
 export function Wordmark({ height = 38 }: { height?: number }) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" height={height} width={Math.round((height * 1160) / 365)} viewBox="50 20 1160 365" fill="none" role="img" aria-label="AnyDoc" className="shrink-0">
+    <svg xmlns="http://www.w3.org/2000/svg" height={height} width={Math.round((height * 1160) / 365)} viewBox="50 20 1160 365" fill="none" role="img" aria-label="EveryDoc" className="shrink-0">
       <path d="M105 35H255L335 115V335Q335 365 305 365H105Q65 365 65 325V75Q65 35 105 35Z" stroke="var(--logo-ink)" strokeWidth="24" strokeLinejoin="round" />
       <path d="M255 38V90Q255 115 280 115H332" stroke="var(--logo-ink)" strokeWidth="24" strokeLinejoin="round" />
       <path d="M120 165H215" stroke="var(--logo-line)" strokeWidth="20" strokeLinecap="round" />
@@ -51,7 +51,7 @@ export function Wordmark({ height = 38 }: { height?: number }) {
       <path d="M120 255H190" stroke="var(--logo-line)" strokeWidth="20" strokeLinecap="round" />
       <path d="M275 220C285 270 305 290 355 300C305 310 285 330 275 380C265 330 245 310 195 300C245 290 265 270 275 220Z" fill="var(--logo-spark)" />
       <text x="440" y="275" fontFamily="Georgia, 'Times New Roman', serif" fontSize="190" fontWeight="bold" letterSpacing="-2" fill="var(--logo-ink)">
-        AnyDoc
+        EveryDoc
       </text>
     </svg>
   )

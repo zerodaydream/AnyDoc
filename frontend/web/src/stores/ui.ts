@@ -47,26 +47,26 @@ type UiState = {
 let seq = 0
 
 export const useUi = create<UiState>((set, get) => ({
-  theme: read('anydoc.theme') === 'light' ? 'light' : 'dark',
+  theme: read('everydoc.theme') === 'light' ? 'light' : 'dark',
   sessionId: sessionFromHash(),
   help: helpFromHash(),
-  sidebarOpen: read('anydoc.sidebar') !== 'closed',
+  sidebarOpen: read('everydoc.sidebar') !== 'closed',
   active: null,
   mobileTab: 'chat',
-  model: read('anydoc.model'),
-  thinking: read('anydoc.thinking'),
+  model: read('everydoc.model'),
+  thinking: read('everydoc.thinking'),
   setModel: (model) => {
-    write('anydoc.model', model)
+    write('everydoc.model', model)
     set({ model })
   },
   setThinking: (thinking) => {
-    write('anydoc.thinking', thinking)
+    write('everydoc.thinking', thinking)
     set({ thinking })
   },
   toggleTheme: () => {
     const theme: Theme = get().theme === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = theme
-    write('anydoc.theme', theme)
+    write('everydoc.theme', theme)
     set({ theme })
   },
   openSession: (sessionId, opts) => {
@@ -83,7 +83,7 @@ export const useUi = create<UiState>((set, get) => ({
   },
   toggleSidebar: (open) => {
     const sidebarOpen = open ?? !get().sidebarOpen
-    write('anydoc.sidebar', sidebarOpen ? 'open' : 'closed')
+    write('everydoc.sidebar', sidebarOpen ? 'open' : 'closed')
     set({ sidebarOpen })
   },
   // seq makes re-clicking the same citation re-scroll the viewer.

@@ -3,7 +3,7 @@ import { useState } from 'react'
 export const SIDEBAR_DEFAULT = 264
 export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 440
-const KEY = 'anydoc.sidebarWidth'
+const KEY = 'everydoc.sidebarWidth'
 const clamp = (w: number) => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)))
 
 /** The conversations sidebar's width, remembered in this browser. */

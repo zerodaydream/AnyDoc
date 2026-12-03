@@ -343,7 +343,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
           </div>
         </div>
         <p className="mt-2 text-center text-[12px] leading-4 text-muted/80">
-          AnyDoc may make mistakes. Verify important information.
+          EveryDoc may make mistakes. Verify important information.
         </p>
       </form>
       {sharing &&

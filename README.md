@@ -1,4 +1,4 @@
-# AnyDoc
+# EveryDoc
 
 Open a document, ask it questions, and click any answer to see the exact evidence highlighted in the original file.
 
@@ -50,7 +50,7 @@ Audio (`AUDIO` in `config.json`): recordings are transcribed on this machine (Pa
 speaker (pyannote segmentation + CAM++), all on CPU through sherpa-onnx; nothing is sent anywhere. An hour of audio
 takes roughly 13–15 minutes on an M2. Speakers are anonymous ("Speaker 2"). Words the recogniser was unsure of are
 underlined in the transcript, and citations from them are marked low-confidence: a transcript is never verbatim
-truth. Models are fetched once into `ASR_MODEL_DIR` (default `~/.cache/anydoc/models`) and checked by SHA-256.
+truth. Models are fetched once into `ASR_MODEL_DIR` (default `~/.cache/everydoc/models`) and checked by SHA-256.
 
 Help page text (the sidebar's help icon) lives in `backend/help.json`, one entry per format; formats turned off in
 `ENABLED_FEATURES` disappear from it, and limits in its text come from settings. Restart the API after editing it.
@@ -92,7 +92,7 @@ Results land in `eval/results/`. The bundled set is synthetic (agent-written on 
 ## Third-party models
 - Speech recognition: NVIDIA [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), licensed
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), used as the int8 ONNX export published by the
-  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project. NVIDIA does not endorse AnyDoc.
+  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project. NVIDIA does not endorse EveryDoc.
 - Speaker diarization: [pyannote segmentation 3.0](https://huggingface.co/pyannote/segmentation-3.0) (MIT) and
   [3D-Speaker CAM++](https://github.com/modelscope/3D-Speaker) English VoxCeleb (Apache-2.0).
 - Voice activity detection: [Silero VAD](https://github.com/snakers4/silero-vad) v5 (MIT).

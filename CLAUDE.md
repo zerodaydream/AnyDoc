@@ -1,4 +1,4 @@
-# AnyDoc — rules for agents
+# EveryDoc — rules for agents
 
 Full brief: `docs/MASTER_PROMPT.md`. Memory between sessions: `PROGRESS.md` (read it first, update it last).
 
@@ -27,7 +27,7 @@ Full brief: `docs/MASTER_PROMPT.md`. Memory between sessions: `PROGRESS.md` (rea
 - Frontend: React + TS strict, Vite, Tailwind v4, shadcn/ui, Zustand, TanStack Query. UI tokens live in `docs/DESIGN.md`.
 - Provider code only in `backend/llm/providers/gemini/`. Tracing only via `backend/observability/`.
 - Model IDs from env only. Never hard-code.
-- Licences: no AGPL/SSPL dependencies in the hosted path (AnyDoc will be a hosted service).
+- Licences: no AGPL/SSPL dependencies in the hosted path (EveryDoc will be a hosted service).
 - Machine: Apple M2, 8 GB RAM. Keep local models small; validate on CPU.
 
 ## graphify

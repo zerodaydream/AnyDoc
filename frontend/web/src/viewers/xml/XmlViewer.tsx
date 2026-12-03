@@ -41,7 +41,7 @@ const MODES: ViewerMode[] = [
   { id: 'reading', label: 'Reading' },
   { id: 'raw', label: 'Raw' },
 ]
-const RAW_KEY = 'anydoc.xmlRaw' // only a chosen Raw view is remembered; Tree vs Reading follows the file
+const RAW_KEY = 'everydoc.xmlRaw' // only a chosen Raw view is remembered; Tree vs Reading follows the file
 const PROSE = 0.5
 type Mode = 'tree' | 'reading' | 'raw'
 const TYPE: Record<string, string> = {

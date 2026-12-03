@@ -159,7 +159,7 @@ def parity_expectations() -> dict[str, Any]:
 
 
 def _fmt(d: Decimal) -> list[str]:
-    """How a correct answer may write a computed number: as AnyDoc prints it, or with two decimals."""
+    """How a correct answer may write a computed number: as EveryDoc prints it, or with two decimals."""
     plain = format(d.normalize(), "f")
     if "." in plain:
         plain = plain.rstrip("0").rstrip(".")

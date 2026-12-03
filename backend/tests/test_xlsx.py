@@ -335,7 +335,9 @@ def test_what_is_not_computed_says_why() -> None:
     assert "FOOBAR() , which" not in (got["A3"].reason or "") and "FOOBAR()" in (got["A3"].reason or "")
     # One cell of the loop is named circular; the other depends on it.
     reasons = {got["A4"].reason, got["A5"].reason}
-    assert "it is part of a circular reference" in reasons and "it uses S!A5, which AnyDoc couldn't compute" in reasons
+    assert (
+        "it is part of a circular reference" in reasons and "it uses S!A5, which EveryDoc couldn't compute" in reasons
+    )
     assert got["A6"].value == XlError("#REF!") and got["A7"].value == XlError("#NAME?")
     assert got["A8"].value is None and "arguments" in (got["A8"].reason or "")
     assert got["A9"].value == 3.0
@@ -433,8 +435,8 @@ def test_blocks_name_their_sheet_and_mark_formulas(sample: tuple[Path, ExtractRe
     summary = "\n".join(b.content for b in result.blocks if b.section_path == ["Sheet Summary"])
     g = gold()
     assert f"Row 6: East | ${money(g['revenue']['East'])} | {g['units']['East']} | {g['share']['East']}%" in summary
-    assert "=SUM(B4:B7) (no saved result; computed by AnyDoc)" in summary
-    assert "=TODAY() (no saved result; AnyDoc couldn't compute it: it uses TODAY()" in summary
+    assert "=SUM(B4:B7) (no saved result; computed by EveryDoc)" in summary
+    assert "=TODAY() (no saved result; EveryDoc couldn't compute it: it uses TODAY()" in summary
     assert "Row 13: Top invoice product | " + g["top"].product in summary
     assert any(b.section_path == ["Sheet Notes (hidden sheet)"] for b in result.blocks)
 

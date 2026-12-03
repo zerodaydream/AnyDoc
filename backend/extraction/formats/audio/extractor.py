@@ -32,7 +32,7 @@ def extract_audio(path: Path, limits: ExtractLimits) -> ExtractResult:
         raise InvalidFile("too_much_text", "This recording holds more speech than allowed.")
 
     report(SPEECH, "Preparing playback")
-    with tempfile.TemporaryDirectory(prefix="anydoc-audio-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="everydoc-audio-") as tmp:
         out = Path(tmp) / "audio.m4a"
         media.playback(path, out)
         playable = out.read_bytes()

@@ -19,7 +19,7 @@ from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import Unauthorized
 
-COOKIE = "anydoc_session"
+COOKIE = "everydoc_session"
 ALGORITHMS = ["RS256", "ES256"]  # Supabase asymmetric signing keys; the legacy shared-secret HS256 is refused
 SAFE_METHODS = {"GET", "HEAD"}  # the cookie is never accepted for a request that changes anything (no CSRF)
 

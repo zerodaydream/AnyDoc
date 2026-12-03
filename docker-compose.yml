@@ -1,18 +1,18 @@
 # Dev default: `docker compose up -d postgres`, then run api/worker natively (README).
 # Full stack:  `docker compose --profile full up --build`
-name: anydoc
+name: everydoc
 
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg17
     environment:
-      POSTGRES_USER: anydoc
-      POSTGRES_PASSWORD: anydoc
-      POSTGRES_DB: anydoc
+      POSTGRES_USER: everydoc
+      POSTGRES_PASSWORD: everydoc
+      POSTGRES_DB: everydoc
     ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U anydoc"]
+      test: ["CMD-SHELL", "pg_isready -U everydoc"]
       interval: 3s
       retries: 20
 
@@ -21,7 +21,7 @@ services:
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
     env_file: .env
     environment: &backend_env
-      DATABASE_URL: postgresql+psycopg://anydoc:anydoc@postgres:5432/anydoc
+      DATABASE_URL: postgresql+psycopg://everydoc:everydoc@postgres:5432/everydoc
       EMBED_DEVICE: cpu
     command: ["python", "-m", "backend.migrate"]
     depends_on: { postgres: { condition: service_healthy } }

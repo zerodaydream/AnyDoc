@@ -20,7 +20,7 @@ every row, and a model doing arithmetic over retrieved rows is neither complete 
    types, counts, 3 example values) and returns a `TablePlan` — conditions, group-by, one of
    count/sum/average/median/min/max/count_distinct/rows. **No code, SQL or expressions.** The plan runs over the whole
    original file in the parsing sandbox (`QUERY_TIMEOUT_S`, `PARSE_MEMORY_MB`). Each result becomes an evidence block
-   in the section "Computed from the whole table by AnyDoc", whose segments map to the cells actually read (matched
+   in the section "Computed from the whole table by EveryDoc", whose segments map to the cells actually read (matched
    rows × condition/group/value columns; min/max to the rows holding the extreme).
 4. **Evidence text never contains model-written strings**: a filter value is printed only when that text is found in
    the column (in the file's spelling), or when it is a plain number or ISO date. Otherwise: "a value that isn't in

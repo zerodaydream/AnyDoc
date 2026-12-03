@@ -36,7 +36,7 @@ class MemoryStorage:
     @asynccontextmanager
     async def local_path(self, key: str) -> AsyncIterator[Path]:
         data = self._get(key)
-        fd, name = tempfile.mkstemp(prefix="anydoc-test-")
+        fd, name = tempfile.mkstemp(prefix="everydoc-test-")
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         try:

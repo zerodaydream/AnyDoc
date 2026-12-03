@@ -26,7 +26,7 @@ def check(path: Path) -> bool:
     timeout_s, mem_mb = budget(handler)
     before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     start = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="anydoc-check-") as work:
+    with tempfile.TemporaryDirectory(prefix="everydoc-check-") as work:
         limits = ExtractLimits(max_pages=s.max_pages, max_chars=s.max_text_chars, out_dir=work)
         try:
             result = run_sandboxed(handler.extract, path, limits, timeout_s=timeout_s, mem_mb=mem_mb)

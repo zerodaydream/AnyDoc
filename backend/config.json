@@ -76,19 +76,19 @@
     "R2_ACCOUNT_ID": "",
     "R2_BUCKET": "",
     "R2_JURISDICTION": "",
-    "GDRIVE_FOLDER_NAME": "AnyDoc_Ingestion_V1",
+    "GDRIVE_FOLDER_NAME": "EveryDoc_Ingestion_V1",
     "GDRIVE_AUTH_PORT": 8765
   },
   "LANGSMITH": {
     "LANGSMITH_TRACING": true,
     "LANGSMITH_ENDPOINT": "https://api.smith.langchain.com",
-    "LANGSMITH_AGENT_ID": "anydoc-{APP_ENV}",
+    "LANGSMITH_AGENT_ID": "everydoc-{APP_ENV}",
     "LANGSMITH_AGENT_ENVIRONMENT": "{APP_ENV}",
     "TRACE_CONTENT": true
   },
   "OTEL": {
     "OTEL_ENABLED": false,
-    "OTEL_SERVICE_NAME": "anydoc",
+    "OTEL_SERVICE_NAME": "everydoc",
     "OTEL_EXPORTER_OTLP_ENDPOINT": "",
     "OTEL_TRACES_SAMPLER_RATIO": 1.0
   },

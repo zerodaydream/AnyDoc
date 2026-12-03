@@ -191,7 +191,7 @@ class _Parser:
         if "<!ENTITY" in text[pos:i]:
             raise InvalidFile(
                 "dtd_entities",
-                "This file declares DTD entities. AnyDoc doesn't expand them, for safety. "
+                "This file declares DTD entities. EveryDoc doesn't expand them, for safety. "
                 "Remove the <!ENTITY> declarations and upload it again.",
             )
         self.doctype = True

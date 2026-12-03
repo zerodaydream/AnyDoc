@@ -32,7 +32,7 @@ never supplies locations), 4 (uploads are untrusted), 6 (format logic stays in i
 5. **Blocks**: one table per sheet, header found with the CSV rules (title lines above it are the preamble; non-blank
    rows span the sheet's width so a title alone in A1 reads as sparse). Rows and columns are the spreadsheet's own.
    Section = `Sheet <name>` (+ " (hidden sheet)"); rows `Row 20 (hidden row):`; columns `… (hidden column)`. Formulas
-   appear under their row, `Formula in D5: =SUM(D2:D4)`, marked "(no saved result; computed by AnyDoc)" or "(… AnyDoc
+   appear under their row, `Formula in D5: =SUM(D2:D4)`, marked "(no saved result; computed by EveryDoc)" or "(… EveryDoc
    couldn't compute it: <reason>)"; the formula text maps to its cell. Cached formulas are listed only on sheets with
    ≤ 500 formulas (computed/uncomputed ones always).
 6. **Location** `XlsxLocation{kind:"xlsx", sheet, sheet_name, regions:[CellRegion], rows, columns, truncated}`,
@@ -49,7 +49,7 @@ never supplies locations), 4 (uploads are untrusted), 6 (format logic stays in i
    viewers are thin models over it. XLSX adds sheet tabs, column letters, a formula bar and workbook-wide find.
 
 ## Consequences
-- Answers can use formula results the file never stored, and say which ones AnyDoc computed; nothing is guessed.
+- Answers can use formula results the file never stored, and say which ones EveryDoc computed; nothing is guessed.
 - No new dependency (backend or frontend). The engine is ours to maintain; unsupported functions are named, not
   silently wrong. Results can differ from Excel where our list differs from Excel's (documented in PROGRESS).
 - Stale saved results (a file saved with manual calculation) are shown as saved: the file is the source of truth.

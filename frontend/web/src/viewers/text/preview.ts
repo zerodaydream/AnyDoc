@@ -12,7 +12,7 @@ import { frontMatterEnd } from './text'
 const md = new MarkdownIt('default', { html: false, linkify: false, typographer: false })
 const esc = md.utils.escapeHtml
 
-md.core.ruler.push('anydoc_lines_links', (state) => {
+md.core.ruler.push('everydoc_lines_links', (state) => {
   for (const t of state.tokens) {
     if (t.map && t.block && t.nesting >= 0 && t.type !== 'inline') {
       t.attrSet('data-ls', String(t.map[0] + 1))
@@ -26,15 +26,15 @@ md.core.ruler.push('anydoc_lines_links', (state) => {
         if (ok) {
           c.attrSet('target', '_blank')
           c.attrSet('rel', 'noopener noreferrer nofollow')
-        } else c.type = 'anydoc_link_open'
-      } else if (c.type === 'link_close' && !external.pop()) c.type = 'anydoc_link_close'
+        } else c.type = 'everydoc_link_open'
+      } else if (c.type === 'link_close' && !external.pop()) c.type = 'everydoc_link_close'
     }
   }
 })
 
-md.renderer.rules.anydoc_link_open = (tokens: Token[], i: number) =>
+md.renderer.rules.everydoc_link_open = (tokens: Token[], i: number) =>
   `<span class="ad-md-link" title="${esc(String(tokens[i].attrGet('href') ?? ''))}">`
-md.renderer.rules.anydoc_link_close = () => '</span>'
+md.renderer.rules.everydoc_link_close = () => '</span>'
 md.renderer.rules.image = (tokens, i, opts, env, self) => {
   const alt = self.renderInlineAsText(tokens[i].children ?? [], opts, env)
   return `<span class="ad-md-img" title="Images aren’t loaded">${esc(alt || 'image')}</span>`

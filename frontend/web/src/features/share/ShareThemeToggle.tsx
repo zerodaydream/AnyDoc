@@ -4,7 +4,7 @@ import { Tooltip } from '../../components/ui/Tooltip'
 import type { Theme } from '../../lib/api'
 
 // The viewer's choice, for this tab only: a link opened afresh always shows the theme it was shared in.
-const key = (token: string) => `anydoc.shareTheme:${token}`
+const key = (token: string) => `everydoc.shareTheme:${token}`
 const saved = (token: string): Theme | null => {
   try {
     const t = sessionStorage.getItem(key(token))

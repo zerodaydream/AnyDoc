@@ -40,11 +40,11 @@ def flatten_config(raw: dict[str, Any], fields: Collection[str]) -> dict[str, An
 
 
 class JsonConfigSource(PydanticBaseSettingsSource):
-    """`backend/config.json`. ANYDOC_CONFIG_FILE="" disables it (tests)."""
+    """`backend/config.json`. EVERYDOC_CONFIG_FILE="" disables it (tests)."""
 
     def __init__(self, settings_cls: type[BaseSettings]) -> None:
         super().__init__(settings_cls)
-        path = os.environ.get("ANYDOC_CONFIG_FILE", str(_CONFIG_JSON))
+        path = os.environ.get("EVERYDOC_CONFIG_FILE", str(_CONFIG_JSON))
         raw = json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else {}
         self._data = flatten_config(raw, settings_cls.model_fields.keys())
 
@@ -56,8 +56,8 @@ class JsonConfigSource(PydanticBaseSettingsSource):
 
 
 class Settings(BaseSettings):
-    # ANYDOC_ENV_FILE="" disables the file (tests). Production has no .env, so real env vars apply.
-    model_config = SettingsConfigDict(env_file=os.environ.get("ANYDOC_ENV_FILE", ".env") or None, extra="ignore")
+    # EVERYDOC_ENV_FILE="" disables the file (tests). Production has no .env, so real env vars apply.
+    model_config = SettingsConfigDict(env_file=os.environ.get("EVERYDOC_ENV_FILE", ".env") or None, extra="ignore")
 
     @classmethod
     def settings_customise_sources(
@@ -71,7 +71,7 @@ class Settings(BaseSettings):
         return init_settings, dotenv_settings, env_settings, JsonConfigSource(settings_cls), file_secret_settings
 
     app_env: str = "local"
-    database_url: str = "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc"
+    database_url: str = "postgresql+psycopg://everydoc:everydoc@localhost:5432/everydoc"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]  # comma-separated in env
 
     local_owner_id: UUID = UUID("9105e1ea-cf1a-485a-b827-4878842be619")
@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_refresh_token: str = ""
-    gdrive_folder_name: str = "AnyDoc_Ingestion_V1"  # only used when the app folder is first created
+    gdrive_folder_name: str = "EveryDoc_Ingestion_V1"  # only used when the app folder is first created
     gdrive_auth_port: int = 8765  # consent redirect http://127.0.0.1:<port>, registered on the Web OAuth client
     # Plans (docs/SUBSCRIPTION.md). Off = everyone unlimited (local dev, tests). PLAN_LIMITS overrides the defaults
     # in billing/plans.py per plan; FREE_MODELS are the only models Free may use; LARGE_MODELS count against Pro's
@@ -130,7 +130,7 @@ class Settings(BaseSettings):
     asr_memory_mb: int = 3072
     asr_threads: int = 2
     asr_language: str = "en"  # English only for now; stored on each transcript so more languages add a model
-    asr_model_dir: str = ""  # empty = ~/.cache/anydoc/models; models are fetched there on first use (~520 MB)
+    asr_model_dir: str = ""  # empty = ~/.cache/everydoc/models; models are fetched there on first use (~520 MB)
     max_audio_minutes: int = 60
     # Video (ADR-0016): its own upload cap (documents keep MAX_UPLOAD_MB) and length limit.
     max_video_mb: int = 500
@@ -198,12 +198,12 @@ class Settings(BaseSettings):
     langsmith_endpoint: str = ""
     langsmith_agent_id: str = ""
     langsmith_agent_environment: str = "local"
-    langsmith_project: str = "anydoc-local"
+    langsmith_project: str = "everydoc-local"
     trace_content: bool = False
 
     # OpenTelemetry traces (observability/otel.py). Off unless enabled AND an endpoint is set.
     otel_enabled: bool = False
-    otel_service_name: str = "anydoc"  # each process appends its role: anydoc-api, anydoc-worker
+    otel_service_name: str = "everydoc"  # each process appends its role: everydoc-api, everydoc-worker
     otel_exporter_otlp_endpoint: str = ""  # OTLP/HTTP base URL, e.g. http://localhost:4318 (/v1/traces is added)
     otel_exporter_otlp_headers: str = ""  # secret: "key=value,key2=value2" (backend auth header), from .env only
     otel_traces_sampler_ratio: float = Field(default=1.0, ge=0.0, le=1.0)  # share of new traces kept

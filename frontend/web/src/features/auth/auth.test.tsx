@@ -80,7 +80,7 @@ describe('auth gate', () => {
     wrap()
     await waitFor(() => expect(fake.state.listener).not.toBeNull())
     fire('INITIAL_SESSION', null)
-    expect(await screen.findByRole('heading', { name: 'Sign in to AnyDoc' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in to EveryDoc' })).toBeInTheDocument()
     expect(screen.queryByText('the app')).toBeNull()
 
     fire('SIGNED_IN', session())
@@ -234,7 +234,7 @@ describe('links from emails', () => {
     expect(screen.queryByText('the app')).toBeNull()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'grace' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Finish and open AnyDoc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and open EveryDoc' }))
     await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'long enough pw' }))
     const set = fetchMock.mock.calls.find(([u]) => u === '/api/me/username')!
     expect(JSON.parse(set[1]!.body as string)).toEqual({ username: 'grace' })
@@ -248,7 +248,7 @@ describe('links from emails', () => {
     fire('SIGNED_IN', session())
     fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'taken' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Finish and open AnyDoc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Finish and open EveryDoc' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken.')
     expect(fake.auth.updateUser).not.toHaveBeenCalled()
   })

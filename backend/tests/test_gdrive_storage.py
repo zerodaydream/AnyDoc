@@ -119,7 +119,7 @@ async def test_put_stream_creates_folder_uploads_and_dedupes(drive: FakeDrive, s
     obj = await store.put_stream(_chunks(data), 10 * 2**20)
     assert obj.key == hashlib.sha256(data).hexdigest() and obj.size == len(data)
     folders = [f for f in drive.files.values() if f.get("mimeType") == gdrive.FOLDER_MIME]
-    assert len(folders) == 1 and folders[0]["name"] == "AnyDoc"
+    assert len(folders) == 1 and folders[0]["name"] == "EveryDoc"
     stored = [f for f in drive.files.values() if f.get("appProperties", {}).get("anydoc_key") == obj.key]
     assert len(stored) == 1 and stored[0]["data"] == data and stored[0]["name"] == obj.key
 

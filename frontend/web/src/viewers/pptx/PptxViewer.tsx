@@ -36,7 +36,7 @@ const MODES = [
   { id: 'grid', label: 'Grid' },
   { id: 'outline', label: 'Outline' },
 ]
-const PANEL_KEY = 'anydoc.pptxPanel'
+const PANEL_KEY = 'everydoc.pptxPanel'
 const STRIP_W = 152
 
 type Pdf = PDFDocumentProxy

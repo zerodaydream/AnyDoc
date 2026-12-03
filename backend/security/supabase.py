@@ -1,5 +1,6 @@
-"""The Supabase Auth calls AnyDoc makes server-side: password sign-in for a username and a password-reset email (public
-anon key), and an invite email (secret key, admin only). Passwords pass through and are never stored or logged."""
+"""The Supabase Auth calls EveryDoc makes server-side: password sign-in for a username and a password-reset email
+(public anon key), and an invite email (secret key, admin only). Passwords pass through and are
+never stored or logged."""
 
 from typing import Any
 

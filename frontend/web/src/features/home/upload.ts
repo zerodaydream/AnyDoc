@@ -20,7 +20,7 @@ export const capFor = (formats: FormatInfo[] | undefined, ext: string) =>
   Math.max(0, ...(formats ?? []).filter((f) => f.extensions.includes(ext)).map((f) => f.max_mb)) || MAX_MB
 
 export const manyFiles = (n: number) =>
-  `That’s ${n} files. AnyDoc reads one file per conversation, so drop them one at a time.`
+  `That’s ${n} files. EveryDoc reads one file per conversation, so drop them one at a time.`
 
 export type Upload = {
   take: (files?: FileList | File[] | null) => void // one file; more than one is refused with a message
@@ -68,7 +68,7 @@ export function useUploadFlow(): Upload {
     const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
     // Before the list loads, let the server decide: it validates every upload anyway.
     if (formats.data && (!file.name.includes('.') || !extensions.includes(ext)))
-      return setLocalError(`${file.name} isn’t a file AnyDoc reads yet. Upload ${kinds}.`)
+      return setLocalError(`${file.name} isn’t a file EveryDoc reads yet. Upload ${kinds}.`)
     const cap = capFor(formats.data, ext)
     if (file.size > cap * 2 ** 20) return setLocalError(`${file.name} is larger than ${cap} MB.`)
     upload.mutate(file)

@@ -158,7 +158,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
 
             storage = get_storage()
             # The extractor may leave large renditions (a video's playback copy) in `work`; removed on any exit.
-            with tempfile.TemporaryDirectory(prefix="anydoc-out-") as work:
+            with tempfile.TemporaryDirectory(prefix="everydoc-out-") as work:
                 async with storage.local_path(v.storage_key) as path:
                     result: ExtractResult = await asyncio.to_thread(
                         run_sandboxed,

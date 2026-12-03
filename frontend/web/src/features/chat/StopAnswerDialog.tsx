@@ -20,7 +20,7 @@ export function StopAnswerDialog() {
         </>
       }
     >
-      <p>AnyDoc is still writing this answer. If you leave now, it stops, and only the part already checked against your file is kept.</p>
+      <p>EveryDoc is still writing this answer. If you leave now, it stops, and only the part already checked against your file is kept.</p>
     </Dialog>
   )
 }

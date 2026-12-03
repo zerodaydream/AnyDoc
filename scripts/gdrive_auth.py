@@ -41,7 +41,7 @@ def main() -> int:
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.end_headers()
-            self.wfile.write(b"AnyDoc: Google Drive connected. You can close this tab.")
+            self.wfile.write(b"EveryDoc: Google Drive connected. You can close this tab.")
 
         def log_message(self, *_: object) -> None:
             pass

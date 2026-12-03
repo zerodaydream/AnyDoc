@@ -77,7 +77,7 @@ describe('xlsx rendition model', () => {
     expect(widthPx(8.43)).toBe(64)
   })
 
-  it('reads a sheet: cells, kinds, formulas and what AnyDoc computed', () => {
+  it('reads a sheet: cells, kinds, formulas and what EveryDoc computed', () => {
     const summary = readSheet(sheetJson(1))
     expect(cellInfo(summary, 6, 0)).toMatchObject({ ref: 'A6', text: 'East', kind: 's' })
     const b6 = cellInfo(summary, 6, 1)
@@ -143,7 +143,7 @@ describe('XlsxViewer', () => {
     expect(container.querySelector('[data-hit]')).toBeNull()
   })
 
-  it('the formula bar shows formulas and says when AnyDoc computed or could not compute a result', async () => {
+  it('the formula bar shows formulas and says when EveryDoc computed or could not compute a result', async () => {
     const { container } = await mount()
     fireEvent.click(screen.getByRole('tab', { name: /Summary/ }))
     await waitFor(() => expect(rowOf(container, 8)).not.toBeNull())
@@ -153,7 +153,7 @@ describe('XlsxViewer', () => {
     const bar = screen.getByLabelText('Selected cell')
     expect(bar).toHaveTextContent('B8')
     expect(bar).toHaveTextContent('=SUM(B4:B7)')
-    expect(bar).toHaveTextContent('Computed by AnyDoc')
+    expect(bar).toHaveTextContent('Computed by EveryDoc')
     fireEvent.click(cells(rowOf(container, 12)!)[1])
     expect(bar).toHaveTextContent('=TODAY()')
     expect(bar).toHaveTextContent('Not computed')

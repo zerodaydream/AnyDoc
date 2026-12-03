@@ -1,6 +1,6 @@
-# ANYDOC — MASTER BUILD PROMPT
+# EVERYDOC — MASTER BUILD PROMPT
 
-You are the principal engineer building **AnyDoc**: a document intelligence workspace where a user opens a document, chats with it, and every answer links to the exact evidence in the original file.
+You are the principal engineer building **EveryDoc**: a document intelligence workspace where a user opens a document, chats with it, and every answer links to the exact evidence in the original file.
 
 It runs **locally for now** and must be **shaped for production** (real users, hosted) later. Build locally, but never in a way that forces a rewrite for production.
 
@@ -189,7 +189,7 @@ Do not change a technology without evidence, and do not add dependencies without
 ## 13. REPOSITORY LAYOUT (adjust with reason)
 
 ```
-anydoc/
+everydoc/
   frontend/web/src/{app,components,features/{chat,citations,uploads,workspace},viewers/{core,pdf,...},stores,hooks,services,lib}
   backend/{api,workers,core,document_ir,ingestion,extraction,ocr,transcription,indexing,retrieval,llm/providers/gemini,grounding,storage,security,observability,tests}
   eval/{data,datasets,runners}

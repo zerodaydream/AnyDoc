@@ -4,7 +4,7 @@
   "updated": "November 2026",
   "sections": [
     {
-      "heading": "What AnyDoc keeps",
+      "heading": "What EveryDoc keeps",
       "points": [
         "The file you upload, the text read from it, and a search index of its passages. The index is built on this machine.",
         "Your conversations: the questions you ask and the answers given."
@@ -28,11 +28,11 @@
       ]
     },
     {
-      "heading": "Services outside AnyDoc",
+      "heading": "Services outside EveryDoc",
       "points": [
         "To answer, passages from your document and your question are sent to the AI model you choose (Google Gemini or Groq).",
         "When a web search runs, a search query is sent to the search service (Tavily or DuckDuckGo).",
-        "Those services keep data under their own terms. Deleting in AnyDoc can’t remove what they hold."
+        "Those services keep data under their own terms. Deleting in EveryDoc can’t remove what they hold."
       ]
     }
   ]

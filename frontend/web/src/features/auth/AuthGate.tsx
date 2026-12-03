@@ -86,7 +86,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         })
         off = () => data.subscription.unsubscribe()
       } catch {
-        if (alive) setGate({ kind: 'error', message: 'AnyDoc can’t reach its server. Check your connection and reload.' })
+        if (alive) setGate({ kind: 'error', message: 'EveryDoc can’t reach its server. Check your connection and reload.' })
       }
     })()
     const stop = onSignedOut(() => void ctx.current?.client.auth.signOut())

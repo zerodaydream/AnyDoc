@@ -201,7 +201,7 @@
    "ok": true,
    "missing": [],
    "standalone": "",
-   "reply": "Hello! I am AnyDoc, your assistant for this document. Ask me anything, and I will answer using only its contents with exact citations.",
+   "reply": "Hello! I am EveryDoc, your assistant for this document. Ask me anything, and I will answer using only its contents with exact citations.",
    "error": null,
    "ms": 967
   },
@@ -214,7 +214,7 @@
    "ok": true,
    "missing": [],
    "standalone": "",
-   "reply": "Hello! I am AnyDoc, and I can answer your questions directly from this document while linking every claim to its exact place. What would you like to know about it?",
+   "reply": "Hello! I am EveryDoc, and I can answer your questions directly from this document while linking every claim to its exact place. What would you like to know about it?",
    "error": null,
    "ms": 886
   },
@@ -747,7 +747,7 @@
    "ok": true,
    "missing": [],
    "standalone": "",
-   "reply": "I am AnyDoc, your assistant for this document! I can answer questions by quoting the text, compute numbers from tables, and tell you if something is not mentioned. What would you like to know?",
+   "reply": "I am EveryDoc, your assistant for this document! I can answer questions by quoting the text, compute numbers from tables, and tell you if something is not mentioned. What would you like to know?",
    "error": null,
    "ms": 649
   },

@@ -1,5 +1,5 @@
 /**
- * File-type icon (AnyDoc's own artwork, owner-approved 2026-11-30): a page with a folded corner, a sketch of the
+ * File-type icon (EveryDoc's own artwork, owner-approved 2026-11-30): a page with a folded corner, a sketch of the
  * format's content, and the extension on the format's colour. Page colours follow the theme (--icon-page/--icon-line).
  */
 

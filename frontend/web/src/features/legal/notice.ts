@@ -1,5 +1,5 @@
 /** Whether this browser has seen the first-delete notice (then deletes use the quick inline confirm). */
-const KEY = 'anydoc.deleteNoticeSeen'
+const KEY = 'everydoc.deleteNoticeSeen'
 
 export function deleteNoticeSeen(): boolean {
   try {

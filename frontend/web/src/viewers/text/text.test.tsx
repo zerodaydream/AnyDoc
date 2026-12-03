@@ -88,7 +88,7 @@ function stubFetch(body: string) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('TextViewer (source view)', () => {
-  beforeEach(() => localStorage.setItem('anydoc.markdownView', 'source'))
+  beforeEach(() => localStorage.setItem('everydoc.markdownView', 'source'))
   afterEach(() => localStorage.clear())
 
   it('is registered for text and markdown', () => {
@@ -144,7 +144,7 @@ describe('citation click-through (text)', () => {
   afterEach(() => localStorage.clear())
 
   it('activating a citation highlights its lines in the source view', async () => {
-    localStorage.setItem('anydoc.markdownView', 'source')
+    localStorage.setItem('everydoc.markdownView', 'source')
     stubFetch(MD)
     const { container } = renderViewer()
     await screen.findByLabelText('Document')
@@ -224,7 +224,7 @@ describe('markdown preview', () => {
 
     act(() => screen.getByRole('radio', { name: 'Markdown' }).click())
     await waitFor(() => expect(container.querySelector('.ad-sheet')).not.toBeNull())
-    expect(localStorage.getItem('anydoc.markdownView')).toBe('source')
+    expect(localStorage.getItem('everydoc.markdownView')).toBe('source')
     await waitFor(() => expect(container.querySelector('mark[data-kinds="evidence"]')).not.toBeNull())
   })
 })

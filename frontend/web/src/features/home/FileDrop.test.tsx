@@ -89,7 +89,7 @@ describe('FileDrop', () => {
     fire('drop', files)
     expect(screen.queryByText('One file at a time')).toBeNull()
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'That’s 3 files. AnyDoc reads one file per conversation, so drop them one at a time.',
+      'That’s 3 files. EveryDoc reads one file per conversation, so drop them one at a time.',
     )
     expect(useUi.getState().sessionId).toBeNull() // taken to the fresh area, where the message shows
     expect(upload).not.toHaveBeenCalled()
@@ -122,7 +122,7 @@ describe('Home', () => {
     mount(<Home />)
     await screen.findByText('3 min ago')
     fire('drop', [new File(['x'], 'photo.png')])
-    expect(await screen.findByRole('alert')).toHaveTextContent('photo.png isn’t a file AnyDoc reads yet. Upload CSV.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('photo.png isn’t a file EveryDoc reads yet. Upload CSV.')
     expect(upload).not.toHaveBeenCalled()
   })
 })

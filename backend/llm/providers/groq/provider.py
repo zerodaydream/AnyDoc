@@ -137,7 +137,7 @@ class GroqProvider:
     async def see(
         self, system: str, prompt: str, image: bytes, schema: type[BaseModel], usage: dict[str, Any], *, model: str
     ) -> str:
-        raise UnsupportedOption("AnyDoc doesn't send images to Groq models.")
+        raise UnsupportedOption("EveryDoc doesn't send images to Groq models.")
 
     async def describe_models(self, model_ids: list[str]) -> list[dict[str, Any]]:
         if any(m not in self._meta for m in model_ids):

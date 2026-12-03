@@ -64,7 +64,7 @@ describe('terms and deleting', () => {
     expect(del).not.toHaveBeenCalled()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(del).toHaveBeenCalledWith('s1'))
-    expect(localStorage.getItem('anydoc.deleteNoticeSeen')).toBe('1')
+    expect(localStorage.getItem('everydoc.deleteNoticeSeen')).toBe('1')
   })
 
   it('cancelling the notice deletes nothing; later deletes use the quick inline confirm', async () => {
@@ -75,7 +75,7 @@ describe('terms and deleting', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     expect(del).not.toHaveBeenCalled()
 
-    localStorage.setItem('anydoc.deleteNoticeSeen', '1')
+    localStorage.setItem('everydoc.deleteNoticeSeen', '1')
     await askDelete(user)
     expect(screen.queryByRole('dialog')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Confirm delete Version totals' }))
@@ -84,7 +84,7 @@ describe('terms and deleting', () => {
 
   it('shows why a delete was refused', async () => {
     const user = userEvent.setup()
-    localStorage.setItem('anydoc.deleteNoticeSeen', '1')
+    localStorage.setItem('everydoc.deleteNoticeSeen', '1')
     vi.spyOn(api, 'deleteSession').mockRejectedValue(new Error('Its document is still being processed. Try again when it’s ready.'))
     mount()
     await askDelete(user)

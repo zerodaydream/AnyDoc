@@ -147,7 +147,7 @@ describe('the public page', () => {
     wrap(<SharedView token="tok_abcdefghijklmnop" />)
     expect(await screen.findByRole('heading', { name: 'Q3 revenue' })).toBeInTheDocument()
     expect(screen.getByText('What was Q3 revenue?')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Try AnyDoc' })).toHaveAttribute('target', '_blank') // keeps the shared page open
+    expect(screen.getByRole('link', { name: 'Try EveryDoc' })).toHaveAttribute('target', '_blank') // keeps the shared page open
     expect(screen.getByTitle('Report.pdf')).toHaveTextContent('Report.pdf') // the extension is always shown
     expect(screen.getByText(/pdf itself isn’t shared/)).toBeInTheDocument()
     // Sources are open from the start: no click needed.
@@ -159,13 +159,13 @@ describe('the public page', () => {
   it('opens in the theme it was shared in; a switch by the viewer lasts for that tab', async () => {
     vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, theme: 'light' })
     document.documentElement.dataset.theme = 'dark'
-    localStorage.setItem('anydoc.theme', 'dark')
+    localStorage.setItem('everydoc.theme', 'dark')
     wrap(<SharedView token="tok_abcdefghijklmnop" />)
     expect(await screen.findByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument()
     expect(document.documentElement.dataset.theme).toBe('light') // the sharer's, not this browser's app theme
     await userEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(sessionStorage.getItem('anydoc.shareTheme:tok_abcdefghijklmnop')).toBe('dark') // this tab only
+    expect(sessionStorage.getItem('everydoc.shareTheme:tok_abcdefghijklmnop')).toBe('dark') // this tab only
   })
 
   it('names the file by its type, as the composer does', async () => {

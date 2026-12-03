@@ -752,7 +752,7 @@ async def test_stopped_answer_is_recorded_without_unverified_text(client: Any) -
 def test_config_json_is_valid_and_env_overrides_it(monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.core.config import _CONFIG_JSON, Settings
 
-    monkeypatch.setenv("ANYDOC_CONFIG_FILE", str(_CONFIG_JSON))
+    monkeypatch.setenv("EVERYDOC_CONFIG_FILE", str(_CONFIG_JSON))
     s = Settings()
     assert s.models_enabled and s.llm_answer_model in s.allowed_models
     for model in s.allowed_models:

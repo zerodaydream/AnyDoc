@@ -3,7 +3,7 @@
 Status: proposed (M0) · Date: 2026-11-25
 
 ## Context
-Citations need exact char-offset → box mapping. AnyDoc will be hosted, so AGPL code in the server path forces source disclosure or a commercial licence.
+Citations need exact char-offset → box mapping. EveryDoc will be hosted, so AGPL code in the server path forces source disclosure or a commercial licence.
 
 ## Decision
 Use pypdfium2 (BSD-3/Apache-2.0) for char-level text, boxes and rendering. Write our own word, line, column and block grouping in `backend/extraction/formats/pdf/`.

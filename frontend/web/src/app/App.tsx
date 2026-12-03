@@ -168,7 +168,7 @@ function ChatHeader({ session, indent }: { session: SessionOut; indent: boolean 
 }
 
 function SplitView({ chat, viewer }: { chat: ReactNode; viewer: ReactNode }) {
-  const layout = useDefaultLayout({ id: 'anydoc.workspace', storage: safeStorage })
+  const layout = useDefaultLayout({ id: 'everydoc.workspace', storage: safeStorage })
   const viewerPanel = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
   const toggle = () => {

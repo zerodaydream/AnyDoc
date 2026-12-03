@@ -788,7 +788,7 @@ the Debian ffmpeg's libx264 in a built image.
 
 ## D22. Production hosting and Linux readiness (M-Prod) — added 2026-12-02
 
-**Question:** can AnyDoc run on Linux cloud hosts (development is on macOS), and which hosting fits? Recommendation
+**Question:** can EveryDoc run on Linux cloud hosts (development is on macOS), and which hosting fits? Recommendation
 only; nothing here is built, measured or adopted. Supabase, Vercel and Cloudflare R2 are not yet evaluated against the
 code.
 
@@ -850,7 +850,7 @@ Auth** (2026-12-02) after this comparison.
 
 **How it plugs in.** The backend gets a new `AuthProvider` that checks each request's bearer JWT against the
 provider's public keys (JWKS), cached in memory. No per-request call to the provider and no password storage in
-AnyDoc. Only this provider changes if the vendor changes. `LocalSingleUserAuth` stays for development and tests.
+EveryDoc. Only this provider changes if the vendor changes. `LocalSingleUserAuth` stays for development and tests.
 
 | | Supabase Auth | Clerk | Auth0 |
 |---|---|---|---|
@@ -894,14 +894,14 @@ takes an email or a username; invite-only (`AUTH_SIGNUP_OPEN` false, emails in t
   add `APP_URL` to the redirect allow-list; configure the Google provider; use custom SMTP (the built-in sender is
   heavily rate-limited); serve `/api` from the same site as the web app so the cookie stays first-party.
 - Limits: Supabase limits `/token` per IP (default 150 per 5 min). Username sign-ins all come from the API's address,
-  so they share that budget; part 6 adds AnyDoc's own per-IP limit in front. Removing an invite stops new sign-ins
+  so they share that budget; part 6 adds EveryDoc's own per-IP limit in front. Removing an invite stops new sign-ins
   only; disabling an existing account is part 7 (deletion).
 - Invite emails (owner request, 2026-12-02): `POST /api/admin/invites` puts the email on the list and, with
   `SUPABASE_SECRET_KEY` set (server only, `.env`), calls Supabase `POST /auth/v1/invite` with `redirect_to=APP_URL`,
   the secret key in both `apikey` and `Authorization: Bearer` (as auth-js `GoTrueAdminApi.inviteUserByEmail` sends
   it). An email that already has a Supabase account is not re-invited. The link opens "Finish your account"
   (username + password) because the page reads `type=invite` from the URL before Supabase consumes it. Not yet run
-  against the live project. Supabase's dashboard "Invite user" button skips AnyDoc's list; use the admin API.
+  against the live project. Supabase's dashboard "Invite user" button skips EveryDoc's list; use the admin API.
 - Failed email links (`#error_code=otp_expired`) and any session-start error are now shown on the sign-in screen.
 - Accounts keep a stable `users.id` (the owner_id) and store the Supabase id in `users.auth_sub` (migration 0009).
   Found live: deleting a Supabase user and signing in again (Google) gives a new `sub` for the same email, which
@@ -999,7 +999,7 @@ only added when the endpoint comes from `OTEL_EXPORTER_OTLP_ENDPOINT`), so our c
 the ASGI one records the raw URL path and query; share tokens and document ids live in our paths. Our own ~30-line
 middleware records only the route template, method, status and request id. HTTP client and DB spans are not built.
 
-**Selection.** `backend/observability/otel.py`: `setup_otel` per process (`anydoc-api`, `anydoc-worker`), batch span
+**Selection.** `backend/observability/otel.py`: `setup_otel` per process (`everydoc-api`, `everydoc-worker`), batch span
 processor (export in a background thread; failures are logged by the SDK and never reach a request), parent-based
 ratio sampler, W3C `traceparent` continued from incoming requests. `@traced` opens a span for every step it already
 wraps; attributes are the step's declared scalar inputs and `trace_metadata`, never `Content` (regardless of

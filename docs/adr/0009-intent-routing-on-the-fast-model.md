@@ -12,7 +12,7 @@ apply: 1 (never invent content), 3 (abstain without evidence), 4 (uploads are un
 1. `answering/intent.py` classifies each message with structured output `IntentOut{intent, standalone_question,
    reply}` on the fast model of the answer model's provider (`Settings.fast_model_for`), lowest thinking level.
    Intents: `document_question`, `follow_up` (restated so it stands alone), `small_talk` (greetings, thanks,
-   acknowledgements, questions about AnyDoc itself). Mixed messages and unsure cases are document questions.
+   acknowledgements, questions about EveryDoc itself). Mixed messages and unsure cases are document questions.
 2. **No added wait for document questions.** The engine starts retrieval of the raw message at the same time, in its
    own DB session. Small talk cancels it; a follow-up re-runs it on the restatement.
 3. **Failure never blocks an answer.** Timeout (`INTENT_TIMEOUT_S`, 5 s), malformed output or provider error → the

@@ -88,7 +88,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
 
   return (
     <div className="flex gap-3.5">
-      {/* Claude-style: the AnyDoc mark sits beside the answer and moves while it works. */}
+      {/* Claude-style: the EveryDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
       <article className="min-w-0 flex-1 font-serif text-[15px] leading-[29px] text-fg" aria-busy={streaming}>
         {reasoning && <ThinkingBlock text={reasoning.slice(0, thoughtShown)} live={thinkingLive} startedAt={thinkingStartedAt} ms={thinkingMs} />}

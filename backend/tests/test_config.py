@@ -24,18 +24,18 @@ def test_app_env_is_filled_in_and_overridable(tmp_path: Path, monkeypatch: pytes
         json.dumps(
             {
                 "CORE": {"APP_ENV": "local"},
-                "LANGSMITH": {"LANGSMITH_AGENT_ID": "anydoc-{APP_ENV}", "LANGSMITH_AGENT_ENVIRONMENT": "{APP_ENV}"},
+                "LANGSMITH": {"LANGSMITH_AGENT_ID": "everydoc-{APP_ENV}", "LANGSMITH_AGENT_ENVIRONMENT": "{APP_ENV}"},
             }
         )
     )
-    monkeypatch.setenv("ANYDOC_CONFIG_FILE", str(cfg))
-    monkeypatch.setenv("ANYDOC_ENV_FILE", "")
+    monkeypatch.setenv("EVERYDOC_CONFIG_FILE", str(cfg))
+    monkeypatch.setenv("EVERYDOC_ENV_FILE", "")
     monkeypatch.delenv("APP_ENV", raising=False)
     s = Settings(_env_file=None)
-    assert (s.app_env, s.langsmith_agent_id, s.langsmith_agent_environment) == ("local", "anydoc-local", "local")
+    assert (s.app_env, s.langsmith_agent_id, s.langsmith_agent_environment) == ("local", "everydoc-local", "local")
     monkeypatch.setenv("APP_ENV", "production")  # a deployment's env var wins over config.json
     s = Settings(_env_file=None)
-    assert (s.langsmith_agent_id, s.langsmith_agent_environment) == ("anydoc-production", "production")
+    assert (s.langsmith_agent_id, s.langsmith_agent_environment) == ("everydoc-production", "production")
 
 
 def test_repo_config_has_no_secrets() -> None:

@@ -1,6 +1,6 @@
-# AnyDoc design system
+# EveryDoc design system
 
-Brief from the owner: **a Claude-style UI, dark mode first.** That pins the visual direction (warm charcoal surfaces, warm off-white text, clay accent, serif reading voice). Light theme ships too (brief §3). AnyDoc keeps its own name and wordmark; it does not use Anthropic logos, the Claude spark mark or the word "Claude" anywhere in the product.
+Brief from the owner: **a Claude-style UI, dark mode first.** That pins the visual direction (warm charcoal surfaces, warm off-white text, clay accent, serif reading voice). Light theme ships too (brief §3). EveryDoc keeps its own name and wordmark; it does not use Anthropic logos, the Claude spark mark or the word "Claude" anywhere in the product.
 
 **Theme behaviour (owner decision):** the app always opens dark, whatever the OS setting. A toggle in the header switches to light; the choice is remembered per browser. No "follow system" mode.
 
@@ -54,7 +54,7 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 
 ```
 ┌─────────────┬───────────────────────────────┬─┬────────────────────────────────────┐
-│ ▢ AnyDoc  ⟨ │ Which optimizer was used…     │ │ ☰ Sections  [7] of 15  ⌕ Find − 84% + ⤢│
+│ ▢ EveryDoc  ⟨ │ Which optimizer was used…     │ │ ☰ Sections  [7] of 15  ⌕ Find − 84% + ⤢│
 │ ⊕ New conv. │───────────────────────────────│ │────────────────────────────────────│
 │             │            ╭───────────────╮  │ │   5.3 Optimizer                    │
 │ Today       │            │ user question │  │ │ ┌1┐ ▌We used the Adam optimizer… ◀ wash
@@ -120,7 +120,7 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   on top, the spreadsheet's own row numbers in the gutter, the table's header row in weight 600, merged ranges drawn
   as one cell, number and date cells right-aligned, errors in `--danger`.
 - A 32 px formula bar on `--surface` above the grid: cell reference, an fx glyph, the formula (mono, 12 px) or value,
-  and a pill when the result is AnyDoc's — "Computed by AnyDoc" (evidence wash) or "Not computed" (warn wash, reason
+  and a pill when the result is EveryDoc's — "Computed by EveryDoc" (evidence wash) or "Not computed" (warn wash, reason
   on hover). In the grid the same facts are a 7 px corner triangle: clay = computed, warn = not computed.
 - Hidden rows and columns stay visible with a faint diagonal hatch and muted text ("Hidden in Excel" on hover).
 - Sheet tabs along the bottom on `--surface`: the open sheet has a 2 px clay top rule, weight 600 and the page
@@ -224,7 +224,7 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
 
 ## Brand mark (2026-11-27, owner artwork)
 - Owner-supplied artwork lives in `frontend/web/src/components/Logo.tsx`: `Wordmark` (page icon + bold Georgia
-  "AnyDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.
+  "EveryDoc", sidebar and mobile top bar) and `LogoMark` (24×24 artwork, shown at 32 px beside answers). Favicon: `public/favicon.svg`.
 - Colours are `--logo-ink / --logo-line / --logo-spark`. Light uses the owner's originals (#29231F, #CDB394, #C97850).
   Dark lifts them for contrast on charcoal (#EDE7DD, #BFA586, #E08A62).
 - Claude-style answer row: `LogoMark` sits left of every answer, and the answer streams beside it. A new answer draws the

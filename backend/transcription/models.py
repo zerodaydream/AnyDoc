@@ -65,7 +65,7 @@ class ModelUnavailable(TransientError):
 
 def model_dir() -> Path:
     configured = get_settings().asr_model_dir
-    return Path(configured).expanduser() if configured else Path.home() / ".cache" / "anydoc" / "models"
+    return Path(configured).expanduser() if configured else Path.home() / ".cache" / "everydoc" / "models"
 
 
 def ensure(model: Model, on_fetch: Callable[[Model], None] = lambda m: None) -> Path:

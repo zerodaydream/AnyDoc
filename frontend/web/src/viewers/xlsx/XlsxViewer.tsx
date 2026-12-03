@@ -15,7 +15,7 @@ type Find = { query: string; step: number; matches: [number, number, number][] }
 /**
  * A workbook as sheets of a virtualised grid (viewers/grid), read from the backend's renditions (one JSON per sheet,
  * loaded when its tab opens). Rows and column letters are the spreadsheet's own, so "Summary!B6" is row 6, column B.
- * A formula bar shows the selected cell's formula and whether AnyDoc computed its result. Hidden sheets, rows and
+ * A formula bar shows the selected cell's formula and whether EveryDoc computed its result. Hidden sheets, rows and
  * columns are shown and marked, because answers may cite them. Citations open their sheet, wash the cells they read
  * and pin the note in the row gutter.
  */
@@ -101,7 +101,7 @@ export default function XlsxViewer({ renditions, ref, onState }: ViewerProps) {
       cell: (row, c) => {
         const info = cellInfo(sheet, row, c)
         const tip = info.formula
-          ? `${info.formula}${info.status === 'computed' ? '\nNo saved result; computed by AnyDoc' : info.status === 'uncomputed' ? `\nNo saved result; AnyDoc couldn't compute it: ${info.reason}` : ''}`
+          ? `${info.formula}${info.status === 'computed' ? '\nNo saved result; computed by EveryDoc' : info.status === 'uncomputed' ? `\nNo saved result; EveryDoc couldn't compute it: ${info.reason}` : ''}`
           : undefined
         return {
           text: info.text,
@@ -197,7 +197,7 @@ export default function XlsxViewer({ renditions, ref, onState }: ViewerProps) {
         <span className="ad-xlsx-content" title={info?.formula ?? info?.text}>
           {info ? (info.formula ?? info.text) : <span className="ad-xlsx-hint">Select a cell to see its formula</span>}
         </span>
-        {info?.status === 'computed' && <span className="ad-xlsx-badge">Computed by AnyDoc</span>}
+        {info?.status === 'computed' && <span className="ad-xlsx-badge">Computed by EveryDoc</span>}
         {info?.status === 'uncomputed' && (
           <span className="ad-xlsx-badge" data-tone="warn" title={info.reason}>
             Not computed

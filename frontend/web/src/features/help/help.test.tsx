@@ -9,7 +9,7 @@ import { HelpPage } from './HelpPage'
 
 // Shape of GET /api/help (backend/api/help_page.py): only formats the server accepts now.
 const help: HelpOut = {
-  title: 'How AnyDoc reads your files',
+  title: 'How EveryDoc reads your files',
   intro: 'Every format is read in its own way.',
   notes: ['Descriptions written by AI are always labelled as such.'],
   formats: [

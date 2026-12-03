@@ -1,4 +1,4 @@
-# AnyDoc subscriptions: Free and Pro (proposal)
+# EveryDoc subscriptions: Free and Pro (proposal)
 
 Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Billing (Razorpay) is not built yet.** Live limits are in config.json `PLANS`.
 
@@ -10,9 +10,9 @@ Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Bi
 4. **Limits are explained, not hidden.** Each limit shows what was hit, when it resets, and what Pro gives.
 5. **Downgrade never deletes.** If Pro lapses, documents stay readable and chat keeps working. Only new Pro-only uploads stop, and old sessions stay readable but can't be continued past Free limits.
 
-## 2. Where AnyDoc's costs come from
+## 2. Where EveryDoc's costs come from
 
-| Cost driver | Where in AnyDoc | Why it matters |
+| Cost driver | Where in EveryDoc | Why it matters |
 |---|---|---|
 | Speech recognition and speaker labels | audio, video (sherpa-onnx, CPU) | Up to 2 h timeout and 3 GB RAM per job. The heaviest work. |
 | OCR | scanned PDFs, images, video frames | Up to 30 min and 2 GB per job. |
@@ -52,18 +52,18 @@ Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Bi
 
 Owner decision (2026-12-02): Pro is sold **per year only**. There is no monthly plan.
 
-- **Competitors charge $90 per year.** AnyDoc launches at **$79 per year** (about $6.58 a month). It is cheaper and offers more, because competitors rarely include audio, video or handwriting.
+- **Competitors charge $90 per year.** EveryDoc launches at **$79 per year** (about $6.58 a month). It is cheaper and offers more, because competitors rarely include audio, video or handwriting.
 - **Launch offer:** the first 500 subscribers pay $59 for year one, then $79 on renewal. This rewards early users and gathers reviews.
 - **Trial:** 14 days of Pro free, with no card. Yearly-only asks for a big commitment up front, and a trial removes that risk.
 - **Refund:** a full refund within 14 days of the first payment, no questions asked. This makes the yearly commitment safe for the buyer.
 - **Renewal:** email a reminder 7 days before renewal. This is required in some regions and builds trust.
 - **India price:** ₹4,999 per year if INR is offered (purchasing-power price; adjust to the provider's rules).
 - **Cost check:** $79 a year is about $6.58 a month per user. Audio and video quotas (20 h a month) and big-model use must stay below that on average. Measure real cost per Pro user for the first 3 months, then adjust the fair-use limits, not the price.
-- **Why not match $90:** a lower price with more features is a clearer message than "same price". $90 stays available as the later list price once AnyDoc has reviews.
+- **Why not match $90:** a lower price with more features is a clearer message than "same price". $90 stays available as the later list price once EveryDoc has reviews.
 
 ### 3b. Costing and sustainability at $70 per year
 
-Owner decision (2026-12-02): price is **$70 per year**, and billing is **Razorpay first**, with Stripe later. Every figure below is an estimate from public price pages (checked 2026-12-02; several conflict) plus assumed usage. None of it is measured on AnyDoc yet. Re-check after launch with real usage data.
+Owner decision (2026-12-02): price is **$70 per year**, and billing is **Razorpay first**, with Stripe later. Every figure below is an estimate from public price pages (checked 2026-12-02; several conflict) plus assumed usage. None of it is measured on EveryDoc yet. Re-check after launch with real usage data.
 
 **Revenue per Pro user**
 
@@ -117,7 +117,7 @@ A heavy user at every cap loses money. Most users don't hit every cap at once, w
 
 **Break-even.** Contribution per Pro user is about $3.60 typical, minus about $1.50 of free-user burden (with the tight Free limits above), so about $2 a month. Fixed costs of $70–225 a month therefore need **≈ 35–110 Pro users**. Revenue at 100 Pro users is $7,000 a year.
 
-**Verdict: yes, $70 per year sustains AnyDoc, under five conditions:**
+**Verdict: yes, $70 per year sustains EveryDoc, under five conditions:**
 
 1. **Monthly caps:** 2,000 questions, 150 large-model questions, and 10 h of audio and video.
 2. **Tight Free limits:** 10 questions a day, fast model only.
@@ -139,7 +139,7 @@ Add a Team tier only after Pro has paying users.
 
 ## 4. What adds the most value as Pro (ranked)
 
-1. **Audio and video Q&A with timestamps.** No common chat-with-PDF tool does this well. It is AnyDoc's strongest reason to pay.
+1. **Audio and video Q&A with timestamps.** No common chat-with-PDF tool does this well. It is EveryDoc's strongest reason to pay.
 2. **OCR and handwriting.** Scanned contracts, receipts and old reports. High value and clearly costly, so users accept it as paid.
 3. **Bigger and longer documents.** Files of 500 pages and 100 MB, plus full-context answers.
 4. **Best models and deep thinking.** Lets users choose quality for hard questions.
@@ -194,7 +194,7 @@ These fit into M-Prod part 6 (app rate limits). One mechanism serves both abuse 
 - `GET /api/me` returns `plan`, the limits and current usage.
 - Locked items stay visible with a small "Pro" badge, such as audio in the upload picker or big models in the model menu. Clicking one opens the upgrade sheet.
 - A usage meter in the account menu.
-- A pricing page and a Checkout redirect. Card data never touches AnyDoc.
+- A pricing page and a Checkout redirect. Card data never touches EveryDoc.
 
 ### Tests
 
@@ -246,8 +246,8 @@ Earlier note: decide by **where the paying users are**. Stripe suits a global fi
 
 ### Honest view
 
-1. **"Chat with PDF" alone is a commodity.** NotebookLM and the big chat apps give it away. AnyDoc cannot win on price or on free limits against Google.
-2. **AnyDoc's real edge:**
+1. **"Chat with PDF" alone is a commodity.** NotebookLM and the big chat apps give it away. EveryDoc cannot win on price or on free limits against Google.
+2. **EveryDoc's real edge:**
    - **Verifiable answers.** Exact citations, the source highlighted in place, and abstaining when evidence is thin.
    - **One place for 13 formats,** including audio and video with timestamps, spreadsheets, JSON and XML.
    - Few tools do both.
@@ -290,6 +290,6 @@ Earlier note: decide by **where the paying users are**. Stripe suits a global fi
 - **Keep $70 per year.**
 - **Add top-ups and the caps above.**
 - **Make Free taste audio and video once.**
-- **Position AnyDoc as "answers you can verify, across every file type",** not as a PDF chat tool.
+- **Position EveryDoc as "answers you can verify, across every file type",** not as a PDF chat tool.
 - **Ship evals before launch.**
 - **Revisit price after 3 months of real cost and conversion data.** Raise it to $90 only if conversion is strong and the evals hold up.

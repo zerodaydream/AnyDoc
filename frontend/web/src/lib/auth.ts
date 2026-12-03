@@ -125,14 +125,14 @@ export const authApi = {
   },
 }
 
-/** Supabase's own error messages, in AnyDoc's voice. */
+/** Supabase's own error messages, in EveryDoc's voice. */
 export function friendly(message: string): string {
   const m = message.toLowerCase()
   if (m.includes('invalid login credentials')) return 'Wrong email or password.'
   if (m.includes('email not confirmed')) return 'Confirm your email first: open the link we sent you.'
   if (m.includes('user already registered')) return 'This email already has an account. Sign in instead.'
   if (m.includes('password should be')) return 'Use a longer password (at least 8 characters).'
-  if (m.includes('email rate limit')) return 'AnyDoc has sent too many emails this hour. Try again later, or continue with Google.'
+  if (m.includes('email rate limit')) return 'EveryDoc has sent too many emails this hour. Try again later, or continue with Google.'
   if (m.includes('rate limit') || m.includes('too many')) return 'Too many attempts. Wait a few minutes and try again.'
   return message
 }

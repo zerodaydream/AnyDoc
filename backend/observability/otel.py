@@ -91,7 +91,7 @@ def enabled() -> bool:
 
 
 def _tracer() -> trace.Tracer:
-    return _provider.get_tracer("anydoc") if _provider is not None else trace.NoOpTracer()
+    return _provider.get_tracer("everydoc") if _provider is not None else trace.NoOpTracer()
 
 
 def _fail(span: Span, exc: BaseException) -> None:
@@ -101,11 +101,11 @@ def _fail(span: Span, exc: BaseException) -> None:
 
 
 def safe_attributes(values: dict[str, Any]) -> dict[str, Any]:
-    """Keep plain scalar values, prefixed `anydoc.`; drop Content (document/user text) and everything else."""
+    """Keep plain scalar values, prefixed `everydoc.`; drop Content (document/user text) and everything else."""
     from backend.observability.tracing import Content
 
     return {
-        f"anydoc.{k}": v
+        f"everydoc.{k}": v
         for k, v in values.items()
         if isinstance(v, _SCALAR) and not isinstance(v, Content) and v is not None
     }
@@ -206,7 +206,7 @@ async def http_middleware(request: Request, call_next: Callable[[Request], Await
         method,
         context=parent,
         kind=trace.SpanKind.SERVER,
-        attributes={"http.request.method": method, "anydoc.request_id": request_id.get() or ""},
+        attributes={"http.request.method": method, "everydoc.request_id": request_id.get() or ""},
         record_exception=False,
         set_status_on_exception=False,
     ) as span:

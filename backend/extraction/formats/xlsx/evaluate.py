@@ -9,7 +9,7 @@ that still has to be computed stops the walk with `_Need`; the driver computes t
 That keeps Python's stack flat for long chains (A2 = A1 + 1, A3 = A2 + 1, ...), finds circular references (a cell
 needed while it is being computed) and handles IF branches that are never taken (their cells are never read).
 
-A cell is reported as not computed, with the reason, when its formula uses something AnyDoc doesn't compute (a
+A cell is reported as not computed, with the reason, when its formula uses something EveryDoc doesn't compute (a
 function outside FUNCTIONS, TODAY(), a table reference...), depends on such a cell, is part of a circular
 reference, or when the workbook needs more than MAX_STEPS evaluation steps. Nothing is guessed.
 """
@@ -87,7 +87,7 @@ class Engine:
             if done is None:
                 raise _Need([key])
             if done.reason is not None:
-                raise Unsupported(f"it uses {ref_text(self.book, key)}, which AnyDoc couldn't compute")
+                raise Unsupported(f"it uses {ref_text(self.book, key)}, which EveryDoc couldn't compute")
             return done.value
         cell = self.book.sheets[s].cells.get((r, c))
         return cell.value if cell is not None else None
@@ -165,7 +165,7 @@ class Engine:
             return self.name(node[1], here, depth)
         if kind == "call":
             return self.call(node[1], node[2], here, depth)
-        raise Unsupported("the formula has a part AnyDoc doesn't read")
+        raise Unsupported("the formula has a part EveryDoc doesn't read")
 
     def name(self, name: str, here: Key, depth: int) -> Arg:
         scoped = f"{self.book.sheets[here[0]].name.upper()}!{name}"
@@ -183,7 +183,7 @@ class Engine:
         if f is None:
             if name in VOLATILE:
                 raise Unsupported(f"it uses {name}(), whose result changes each time the file is opened")
-            raise Unsupported(f"it uses {name}(), which AnyDoc doesn't compute")
+            raise Unsupported(f"it uses {name}(), which EveryDoc doesn't compute")
         lo, hi = f.arity
         if len(args) < lo or (hi is not None and len(args) > hi):
             raise Unsupported(f"{name}() is given {len(args)} arguments, which Excel wouldn't accept")
@@ -274,7 +274,7 @@ class Engine:
                     self.compute(key)
         except _OutOfSteps:
             for key in self.pending - self.done.keys():
-                self.done[key] = Computed(None, "the workbook has more formulas than AnyDoc computes in one file")
+                self.done[key] = Computed(None, "the workbook has more formulas than EveryDoc computes in one file")
         return self.done
 
 

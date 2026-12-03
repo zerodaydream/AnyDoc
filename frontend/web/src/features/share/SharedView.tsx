@@ -33,17 +33,17 @@ export function SharedView({ token }: { token: string }) {
   const doc = share.data?.access === 'document' ? share.data.document : null
 
   useEffect(() => {
-    if (share.data) document.title = `${share.data.title} · AnyDoc`
+    if (share.data) document.title = `${share.data.title} · EveryDoc`
   }, [share.data])
 
   return (
     <div className={doc ? 'flex h-dvh flex-col bg-bg text-fg' : 'min-h-dvh bg-bg text-fg'}>
       <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-bg/90 px-4 backdrop-blur">
-        <a href="/" aria-label="AnyDoc home">
+        <a href="/" aria-label="EveryDoc home">
           <Wordmark height={30} />
         </a>
         <a href="/" target="_blank" rel="noopener" className="h-8 rounded-full bg-fg px-3.5 text-[13px] font-medium leading-8 text-bg hover:opacity-90">
-          Try AnyDoc
+          Try EveryDoc
         </a>
       </header>
 

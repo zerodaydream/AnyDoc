@@ -6,7 +6,7 @@ const badge = (el: HTMLElement) => el.querySelector('text')!.textContent
 const color = (el: HTMLElement) => el.querySelector('rect')!.getAttribute('fill')
 
 describe('FileIcon', () => {
-  it('labels every AnyDoc format with its own badge', () => {
+  it('labels every EveryDoc format with its own badge', () => {
     const got = ['pdf', 'text', 'markdown', 'docx', 'csv', 'xlsx', 'json', 'jsonl', 'xml', 'pptx'].map((f) => {
       const { container } = render(<FileIcon format={f} />)
       return badge(container)

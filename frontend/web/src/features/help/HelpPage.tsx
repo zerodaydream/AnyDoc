@@ -5,7 +5,7 @@ import { FileIcon } from '../../components/FileIcon'
 import { api, type FormatHelp } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 
-/** Help: what AnyDoc reads and how, one entry per format this server accepts now. The text comes from
+/** Help: what EveryDoc reads and how, one entry per format this server accepts now. The text comes from
  * backend/help.json through GET /api/help, so a format turned off in the config disappears here too. */
 export function HelpPage() {
   const openHelp = useUi((s) => s.openHelp)
@@ -129,7 +129,7 @@ function Entry({ f }: { f: FormatHelp }) {
         {f.summary && <p className="font-serif text-[17px] leading-7 text-fg">{f.summary}</p>}
         {f.how.length > 0 && (
           <>
-            <h3 className="mt-5 text-[13px] font-medium text-muted">How AnyDoc reads it</h3>
+            <h3 className="mt-5 text-[13px] font-medium text-muted">How EveryDoc reads it</h3>
             <Points items={f.how} />
           </>
         )}

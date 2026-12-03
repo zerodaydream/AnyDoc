@@ -2,9 +2,11 @@ import os
 
 # Must run before any backend import: settings are cached on first use.
 os.environ.update(
-    ANYDOC_ENV_FILE="",
-    ANYDOC_CONFIG_FILE="",
-    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://anydoc:anydoc@localhost:5432/anydoc_test"),
+    EVERYDOC_ENV_FILE="",
+    EVERYDOC_CONFIG_FILE="",
+    DATABASE_URL=os.environ.get(
+        "TEST_DATABASE_URL", "postgresql+psycopg://everydoc:everydoc@localhost:5432/everydoc_test"
+    ),
     LLM_PROVIDER="fake",
     GEMINI_API_KEY="",
     EMBED_PROVIDER="fake",
@@ -37,8 +39,8 @@ def database() -> str:
     admin = dsn.rsplit("/", 1)[0] + "/postgres"
     try:
         with psycopg.connect(admin, autocommit=True, connect_timeout=2) as c:
-            c.execute("DROP DATABASE IF EXISTS anydoc_test WITH (FORCE)")
-            c.execute("CREATE DATABASE anydoc_test")
+            c.execute("DROP DATABASE IF EXISTS everydoc_test WITH (FORCE)")
+            c.execute("CREATE DATABASE everydoc_test")
     except psycopg.OperationalError:
         pytest.skip("Postgres not running: `docker compose up -d postgres`")
     from alembic import command

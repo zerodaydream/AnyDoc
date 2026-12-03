@@ -194,7 +194,7 @@ class Workspace(Base):
 
 
 class User(Base):
-    """An AnyDoc account. `id` is the stable owner_id of everything it owns; `auth_sub` is the auth provider's user id
+    """An EveryDoc account. `id` is the stable owner_id of everything it owns; `auth_sub` is the auth provider's user id
     (JWT `sub`), which changes if the identity is recreated."""
 
     __tablename__ = "users"

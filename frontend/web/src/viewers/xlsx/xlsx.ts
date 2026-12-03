@@ -1,7 +1,7 @@
 /**
  * A worksheet as the backend renders it (backend/extraction/formats/xlsx/extractor.py, `_rendition`). The browser
  * never parses the workbook: cell text is what the spreadsheet shows (dates in ISO form), formulas whose result the
- * file didn't save were computed by AnyDoc (or not, with the reason), so the grid shows exactly what answers cite.
+ * file didn't save were computed by EveryDoc (or not, with the reason), so the grid shows exactly what answers cite.
  */
 
 export type WorkbookIndex = {
@@ -18,8 +18,8 @@ export type SheetJson = {
   header_row: number | null
   cells: [number, string[], string][] // row, shown texts from column A, kinds ("n" number, "d" date, "s" text...)
   formulas: Record<string, string> // "row:col" -> "=SUM(B2:B4)"
-  computed: string[] // "row:col" of results AnyDoc computed (the file had none)
-  uncomputed: Record<string, string> // "row:col" -> why AnyDoc couldn't compute it
+  computed: string[] // "row:col" of results EveryDoc computed (the file had none)
+  uncomputed: Record<string, string> // "row:col" -> why EveryDoc couldn't compute it
   merged: [number, number, number, number][]
   hidden_rows: number[]
   hidden_cols: number[]

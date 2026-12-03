@@ -1027,7 +1027,7 @@ body {
   color: var(--text-muted);
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 45%, transparent) 6px 7px);
 }
-/* A result AnyDoc computed (the file had none): a small clay corner. Not computed: a warn corner. */
+/* A result EveryDoc computed (the file had none): a small clay corner. Not computed: a warn corner. */
 .ad-grid-cell[data-status]::after {
   content: '';
   position: absolute;
@@ -1139,7 +1139,7 @@ body {
   background: var(--accent);
 }
 
-/* AnyDoc mark motion. Answers the user's question, so the motion is earned; still when idle. */
+/* EveryDoc mark motion. Answers the user's question, so the motion is earned; still when idle. */
 .ad-mark-spark,
 .ad-mark-line {
   transform-box: fill-box;

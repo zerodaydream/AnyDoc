@@ -306,7 +306,7 @@ describe('XmlViewer', () => {
     await waitFor(() => expect(container.querySelector('mark[data-kinds="evidence"]')).toHaveTextContent('vat_rate="0.07"'))
     expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ready', mode: 'raw' }))
     expect(container.querySelector('[data-line="2"]')).toHaveTextContent('<!-- Exported by the Wrenfield shop system. -->')
-    expect(localStorage.getItem('anydoc.xmlRaw')).toBe('1')
+    expect(localStorage.getItem('everydoc.xmlRaw')).toBe('1')
   })
 })
 

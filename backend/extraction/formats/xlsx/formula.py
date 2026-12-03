@@ -27,7 +27,7 @@ Node = tuple[Any, ...]
 
 
 class Unsupported(Exception):
-    """The formula uses something AnyDoc doesn't compute. The message says what, in plain words."""
+    """The formula uses something EveryDoc doesn't compute. The message says what, in plain words."""
 
 
 _SHEET = r"(?:'(?:[^']|'')+'|[A-Za-z_À-￿][\w.À-￿]*)!"
@@ -75,7 +75,7 @@ def tokenize(text: str) -> list[Token]:
     while i < len(text):
         m = _TOKENS.match(text, i)
         if not m or m.end() == i:
-            raise Unsupported(f"the formula has text AnyDoc can't read at position {i + 1}")
+            raise Unsupported(f"the formula has text EveryDoc can't read at position {i + 1}")
         kind = m.lastgroup
         if kind in ("sheet", "cells", "cols", "rows"):
             kind = "ref"
@@ -236,7 +236,7 @@ class _Parser:
         if tok.kind == "ref":
             nxt = self.peek()
             if nxt is not None and nxt.text in (":", "!"):
-                raise Unsupported("the formula uses a reference form AnyDoc doesn't read (3-D or joined ranges)")
+                raise Unsupported("the formula uses a reference form EveryDoc doesn't read (3-D or joined ranges)")
             return _ref_node(tok)
         if tok.kind == "func":
             name = tok.text.upper().removeprefix("_XLFN.").removeprefix("_XLWS.")

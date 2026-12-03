@@ -28,7 +28,7 @@ const MODES: ViewerMode[] = [
   { id: 'preview', label: 'Preview' },
   { id: 'source', label: 'Markdown' },
 ]
-const MODE_KEY = 'anydoc.markdownView'
+const MODE_KEY = 'everydoc.markdownView'
 type Mode = 'preview' | 'source'
 const savedMode = (): Mode => (localStorage.getItem(MODE_KEY) === 'source' ? 'source' : 'preview')
 

@@ -77,12 +77,12 @@ async def test_traced_steps_become_nested_spans_without_content(spans: InMemoryS
     # The child ran inside the generator's step, so it is nested under it in the same trace.
     assert child.parent is not None and child.parent.span_id == answer.context.span_id
     assert child.context.trace_id == answer.context.trace_id
-    assert dict(answer.attributes or {}) == {"anydoc.session_id": "s-9"}
+    assert dict(answer.attributes or {}) == {"everydoc.session_id": "s-9"}
     # Declared scalar inputs and metadata kept; Content and lists dropped.
-    assert dict(child.attributes or {}) == {"anydoc.k": 3, "anydoc.model": "m-1", "anydoc.blocks": 2}
+    assert dict(child.attributes or {}) == {"everydoc.k": 3, "everydoc.model": "m-1", "everydoc.blocks": 2}
     for s in (answer, child):
         assert SECRET_TEXT not in _everything(s)
-        assert s.resource.attributes["service.name"] == "anydoc-api"
+        assert s.resource.attributes["service.name"] == "everydoc-api"
 
 
 async def test_failure_records_type_not_message(spans: InMemorySpanExporter) -> None:

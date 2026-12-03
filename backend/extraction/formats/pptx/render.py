@@ -39,7 +39,7 @@ def render_pdf(path: Path) -> Rendered:
     if binary is None:
         return Rendered(None, "renderer_missing")
     timeout = get_settings().pptx_render_timeout_s
-    with tempfile.TemporaryDirectory(prefix="anydoc-pptx-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="everydoc-pptx-") as tmp:
         work = Path(tmp)
         src = work / "deck.pptx"  # a fixed name: the upload's name never reaches the command line
         shutil.copyfile(path, src)

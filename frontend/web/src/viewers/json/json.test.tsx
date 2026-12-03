@@ -188,7 +188,7 @@ describe('JsonViewer', () => {
     await waitFor(() => expect(container.querySelector('mark[data-kinds="evidence"]')).toHaveTextContent('"10:00-16:00"'))
     expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ready', mode: 'raw' }))
     expect(container.querySelector('[data-line="2"]')).toHaveTextContent('// Exported by the shop system') // comments shown
-    expect(localStorage.getItem('anydoc.jsonView')).toBe('raw')
+    expect(localStorage.getItem('everydoc.jsonView')).toBe('raw')
   })
 })
 
