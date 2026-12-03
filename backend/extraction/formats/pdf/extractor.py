@@ -16,6 +16,7 @@ import pypdfium2.raw as raw
 from backend.core.errors import InvalidFile
 from backend.document_ir.models import ExtractResult, IRBlock, PdfLocation, PdfRegion, VisionTask
 from backend.extraction.formats.pdf.ocr import is_scan, ocr_page
+from backend.extraction.formats.pdf.pictures import page_pictures
 from backend.extraction.pdfium_text import char_at
 from backend.extraction.progress import report
 
@@ -187,10 +188,12 @@ def extract_pdf(path: Path, max_pages: int) -> ExtractResult:
         if page_count > max_pages:
             raise InvalidFile("too_many_pages", f"This PDF has {page_count} pages; the limit is {max_pages}.")
         pages: list[list[Line]] = []
+        pictures: list[bytes | None] = []
         for i in range(page_count):
             page = doc[i]
             try:
                 pages.append(_page_lines(page))
+                pictures += page_pictures(page)
             finally:
                 page.close()
             report(TEXT_SHARE * (i + 1) / page_count, f"Reading page {i + 1} of {page_count}")
@@ -247,4 +250,6 @@ def extract_pdf(path: Path, max_pages: int) -> ExtractResult:
     # Pages that ended with no text at all, neither native nor recognised (blank pages, or pictures only).
     with_text = {b.page for b in blocks if b.content}
     meta["pages_without_text"] = [i for i in range(1, page_count + 1) if i not in with_text]
-    return ExtractResult(page_count=page_count, blocks=blocks, vision=tasks, metadata=meta)
+    return ExtractResult(
+        page_count=page_count, blocks=blocks, vision=tasks, pictures=[p for p in pictures if p], metadata=meta
+    )

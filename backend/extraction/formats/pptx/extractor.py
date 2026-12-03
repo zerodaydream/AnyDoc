@@ -17,6 +17,7 @@ from backend.extraction.formats.pptx.align import PageGlyphs, char_boxes, read_p
 from backend.extraction.formats.pptx.deck import Deck, Shape, Slide, bounds, read_deck
 from backend.extraction.formats.pptx.locate import locate_pptx
 from backend.extraction.formats.pptx.render import render_pdf
+from backend.extraction.ooxml import media_pictures
 from backend.extraction.tabular.blocks import profile, table_blocks
 from backend.extraction.tabular.table import Table, column_names, make_table
 
@@ -213,6 +214,8 @@ def extract_pptx(path: Path, limits: ExtractLimits) -> ExtractResult:
     for slide in deck.slides:
         builder.slide(slide, names)
     if not builder.blocks:
+        if pictures := media_pictures(path):  # screened before the pipeline finds nothing to index
+            return ExtractResult(page_count=len(deck.slides), blocks=[], pictures=pictures)
         raise InvalidFile("no_text", "This presentation has no text to read (pictures without descriptions only).")
 
     renditions = {DECK_RENDITION: _viewer_deck(deck, pages is not None, builder.unmatched, names)}
@@ -235,6 +238,7 @@ def extract_pptx(path: Path, limits: ExtractLimits) -> ExtractResult:
     return ExtractResult(
         page_count=len(deck.slides),
         blocks=builder.blocks,
+        pictures=media_pictures(path),
         metadata={
             "title": deck.title,
             "slides": len(deck.slides),

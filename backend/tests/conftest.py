@@ -30,6 +30,14 @@ def memory_storage() -> object:
     return store
 
 
+@pytest.fixture(autouse=True)
+def clean_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The NSFW classifier is never downloaded in tests: every picture scores clean unless a test says otherwise."""
+    from backend.moderation import classifier
+
+    monkeypatch.setattr(classifier, "scores", lambda samples: [0.0] * len(samples))
+
+
 @pytest.fixture(scope="session")
 def database() -> str:
     """Fresh test database with the app schema. Skips DB tests when Postgres is not running."""

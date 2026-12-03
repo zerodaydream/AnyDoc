@@ -17,11 +17,12 @@ from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
-from backend.core.models import Block, Chunk, DocumentVersion
+from backend.core.models import AuditLog, Block, Chunk, Document, DocumentVersion
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.store import write_blocks, write_chunks
+from backend.moderation.screen import BLOCKED, screen
 from backend.observability.tracing import trace_metadata, traced
 from backend.storage import get_storage
 from backend.vision.service import fill as fill_vision
@@ -114,6 +115,41 @@ async def set_state(db: AsyncSession, version_id: uuid.UUID, state: str, **field
     await db.commit()
 
 
+async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
+    """A refused file keeps nothing: its original goes (unless an identical upload still uses it) and the names it
+    came with are blanked. The row stays only so the open conversation can learn why, then is deleted with it."""
+    v = await db.get(DocumentVersion, version_id)
+    if v is None:
+        return
+    key = v.storage_key
+    doc = await db.get(Document, v.document_id)
+    v.filename = "blocked"
+    v.meta = {}
+    if doc is not None:
+        doc.title = "Blocked file"
+    db.add(
+        AuditLog(
+            owner_id=v.owner_id,
+            workspace_id=v.workspace_id,
+            actor="system",
+            action="document.blocked",
+            target=str(v.document_id),
+            details={},
+        )
+    )
+    await db.commit()
+    others = (
+        select(func.count())
+        .select_from(DocumentVersion)
+        .where(DocumentVersion.storage_key == key, DocumentVersion.id != version_id)
+    )
+    if not await db.scalar(others):
+        try:
+            await get_storage().delete(key)
+        except Exception:  # noqa: BLE001 - an orphan file is the safe failure; the row no longer points users to it
+            log.warning("blocked_file_delete_failed", extra={"version_id": str(version_id)})
+
+
 @traced("ingest", inputs=lambda version_id, **_: {"document_version_id": str(version_id)})
 async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambda: False) -> None:
     s = get_settings()
@@ -174,6 +210,8 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 # Every progress write lands before the next stage is set, so none can overwrite it.
                 await asyncio.gather(*(asyncio.wrap_future(f) for f in reports), return_exceptions=True)
                 check()
+                # Before anything leaves the machine or is kept: no vision call, rendition or index for a refused file.
+                await screen(result.pictures)
                 blocks: list[IRBlock] = result.blocks
                 vision: dict[str, Any] = {}
                 if result.vision and plan.limits.vision:  # without vision, pictures keep only their OCR text
@@ -233,6 +271,8 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 message = f"This recording is longer than the {minutes} minutes your plan has left."
             await set_state(db, version_id, "failed", error_code=e.code, error_detail=message, stage_detail=None)
             await _give_back(db, version_id, owner_id, taken)
+            if e.code == BLOCKED:
+                await forget_blocked(db, version_id)
         except Cancelled:
             await db.rollback()
             await set_state(db, version_id, "cancelled", stage_detail=None)

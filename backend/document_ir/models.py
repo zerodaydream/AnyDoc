@@ -256,3 +256,5 @@ class ExtractResult(BaseModel):
     # storage by the pipeline instead of crossing the sandbox pipe as bytes.
     rendition_files: dict[str, str] = {}
     vision: list[VisionTask] = []  # pictures and unread ink for the vision model (images, scanned PDF pages)
+    # Small JPEG samples of every picture the file holds (moderation/samples.py), screened before anything else.
+    pictures: list[bytes] = []

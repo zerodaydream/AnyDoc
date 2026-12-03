@@ -27,6 +27,7 @@ from backend.extraction.formats.xlsx.locate import locate_xlsx
 from backend.extraction.formats.xlsx.numfmt import format_number
 from backend.extraction.formats.xlsx.values import CellValue, XlError
 from backend.extraction.formats.xlsx.workbook import Sheet, Workbook, read_workbook
+from backend.extraction.ooxml import media_pictures
 from backend.extraction.tabular.blocks import Notes, profile, table_blocks
 from backend.extraction.tabular.table import MAX_COLUMNS, Table, column_letter, make_table, to_number
 
@@ -204,6 +205,8 @@ def extract_xlsx(path: Path, limits: ExtractLimits) -> ExtractResult:
             }
         )
     if not blocks:
+        if pictures := media_pictures(path):  # screened before the pipeline finds nothing to index
+            return ExtractResult(page_count=None, blocks=[], pictures=pictures)
         raise InvalidFile("no_rows", "This workbook has no values in it.")
     index = [{k: m[k] for k in ("name", "state", "row_count", "column_count")} for m in sheets_meta]
     renditions["workbook.json"] = gzip.compress(
@@ -212,6 +215,7 @@ def extract_xlsx(path: Path, limits: ExtractLimits) -> ExtractResult:
     return ExtractResult(
         page_count=None,
         blocks=blocks,
+        pictures=media_pictures(path),
         metadata={
             "sheet_count": len(book.sheets),
             "sheets": sheets_meta,

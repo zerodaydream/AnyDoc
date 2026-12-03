@@ -27,6 +27,7 @@ from backend.document_ir.models import (
 )
 from backend.extraction.formats.video import frames, playback
 from backend.extraction.progress import report
+from backend.moderation.samples import sample
 from backend.ocr.blocks import page_blocks
 from backend.ocr.engine import read_image
 from backend.ocr.types import Box, OcrPage
@@ -85,7 +86,7 @@ def extract_video(path: Path, limits: ExtractLimits) -> ExtractResult:
     out = Path(limits.out_dir) / "video.mp4"
     playback.make(path, out, mode, size, duration, lambda f: report(_at(bands[0], f), "Preparing playback"))
 
-    scenes, tasks, sprite, poster = _scenes(path, size, duration, bands[1])
+    scenes, tasks, sprite, poster, pictures = _scenes(path, size, duration, bands[1])
 
     speech: Speech | None = None
     if audio is not None:
@@ -113,6 +114,7 @@ def extract_video(path: Path, limits: ExtractLimits) -> ExtractResult:
         renditions=renditions,
         rendition_files={"video.mp4": str(out)},
         vision=tasks,
+        pictures=pictures,
         metadata={
             "duration_ms": duration,
             "speakers": t.speakers,
@@ -137,20 +139,24 @@ def extract_video(path: Path, limits: ExtractLimits) -> ExtractResult:
 
 def _scenes(
     path: Path, size: tuple[int, int], duration: int, band: tuple[float, float]
-) -> tuple[list[Scene], list[VisionTask], Image.Image | None, Image.Image | None]:
+) -> tuple[list[Scene], list[VisionTask], Image.Image | None, Image.Image | None, list[bytes]]:
     """OCR each kept frame into a scene's blocks; frames showing the text of the scene before extend it. Only frames
-    with little text go to the vision model (described whole); ink and figure regions inside frames are not read."""
+    with little text go to the vision model (described whole); ink and figure regions inside frames are not read.
+    Every kept frame is also sampled for screening."""
     w, h = size
     scenes: list[Scene] = []
     tasks: list[VisionTask] = []
     thumbs: list[Image.Image] = []
+    pictures: list[bytes] = []
     section: list[str] = []
     poster: Image.Image | None = None
     th = max(2, round(THUMB_W * h / w))
     label = "Reading what's on screen"
     for t, img in frames.sample(path, size, duration, lambda f: report(_at(band, f), label)):
+        if picture := sample(img):
+            pictures.append(picture)
         if len(scenes) >= MAX_SCENES:
-            break
+            continue  # no more scenes are read, but the rest of the video is still screened
         page = read_image(img)
         if page.blank:
             continue
@@ -189,7 +195,7 @@ def _scenes(
             poster.thumbnail((POSTER_SIDE, POSTER_SIDE))
     for i, sc in enumerate(scenes):
         _close(sc, scenes[i + 1].start_ms if i + 1 < len(scenes) else duration, tasks)
-    return scenes, tasks, _sprite(thumbs) if thumbs else None, poster
+    return scenes, tasks, _sprite(thumbs) if thumbs else None, poster, pictures
 
 
 def _close(scene: Scene, end_ms: int, tasks: list[VisionTask]) -> None:

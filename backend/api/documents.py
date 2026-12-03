@@ -20,6 +20,7 @@ from backend.core.models import AuditLog, Block, Document, DocumentVersion
 from backend.corrections import service as corrections
 from backend.extraction.registry import describe, detect, enabled_handlers, handler_for, upload_limit_mb
 from backend.ingestion.pipeline import set_state
+from backend.moderation.screen import BLOCKED
 from backend.security.auth import Principal, get_principal
 from backend.storage import get_storage
 from backend.workers import queue
@@ -200,6 +201,7 @@ async def list_documents(
             (DocumentVersion.document_id == Document.id) & (DocumentVersion.version == Document.current_version),
         )
         .where(Document.owner_id == p.owner_id, Document.workspace_id == p.workspace_id)
+        .where(DocumentVersion.error_code.is_distinct_from(BLOCKED))
         .order_by(Document.created_at.desc())
         .limit(200)
     )
@@ -226,6 +228,8 @@ async def serve_file(
     v: DocumentVersion, range_header: str | None, download: bool = False, cache: str = _CACHED
 ) -> StreamingResponse:
     """The original upload, streamed from storage with Range; `download` asks the browser to save it."""
+    if v.error_code == BLOCKED:  # a refused file's original is gone
+        raise NotFound()
     # The Range header goes through to Drive, so pdf.js loads large files progressively.
     r = await get_storage().open_range(v.storage_key, None if download else range_header)
     return StreamingResponse(
@@ -320,7 +324,7 @@ async def retry(
     document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DocumentOut:
     d, v = await _load(db, p, document_id)
-    if v.status not in ("failed", "cancelled"):
+    if v.status not in ("failed", "cancelled") or v.error_code == BLOCKED:
         raise Conflict("not_retryable", "Only failed or cancelled documents can be retried.")
     await set_state(
         db, v.id, "queued", progress=0.0, stage_detail="Waiting to start", error_code=None, error_detail=None

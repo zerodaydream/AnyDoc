@@ -26,7 +26,7 @@ from backend.extraction.formats.docx.locate import locate_docx
 from backend.extraction.ooxml import attr as _attr
 from backend.extraction.ooxml import child as _child
 from backend.extraction.ooxml import local as _local
-from backend.extraction.ooxml import open_package
+from backend.extraction.ooxml import media_pictures, open_package
 from backend.extraction.split import MAX_BLOCK_CHARS, cut
 
 MAIN_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
@@ -290,12 +290,15 @@ def extract_docx(path: Path, limits: ExtractLimits) -> ExtractResult:
             emit(content, segments, "table", {"table": tables})
 
     if not blocks:
+        if pictures := media_pictures(path):  # screened before the pipeline finds nothing to index
+            return ExtractResult(page_count=None, blocks=[], pictures=pictures)
         raise InvalidFile("no_text", "This Word file has no text in it.")
     heads_by_level = sorted((b.format_metadata["level"], b.ordinal) for b in blocks if b.type == "heading")
     title = blocks[heads_by_level[0][1]].content if heads_by_level else ""
     return ExtractResult(
         page_count=None,
         blocks=blocks,
+        pictures=media_pictures(path),
         metadata={
             "title": title[:200],
             "paragraph_count": len(walker.paras),

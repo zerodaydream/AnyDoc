@@ -173,6 +173,11 @@
     "VISION_MAX_CALLS": 40,
     "VISION_CONCURRENCY": 2
   },
+  "MODERATION": {
+    "MODERATION_ENABLED": true,
+    "MODERATION_THRESHOLD": 0.85,
+    "MODERATION_MAX_PICTURES": 300
+  },
   "GROQ": {
     "GROQ_ANSWER_MODEL": "qwen/qwen3.8-27b",
     "GROQ_FAST_MODEL": "qwen/qwen3.8-27b",

@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
 
 from backend.core.errors import InvalidFile
+from backend.moderation.samples import MAX_BYTES, from_bytes
 
 MAX_PART_BYTES = 64 * 1024 * 1024  # uncompressed size of one XML part we read
 MAX_RATIO = 200  # uncompressed / compressed, above 1 MB: a decompression bomb, not a document
@@ -136,3 +137,20 @@ def open_package(path: Path, noun: str, ext: str) -> Iterator[Package]:
         raise InvalidFile("parse_failed", f"This {noun} is damaged (it isn't a valid {ext} package).") from None
     with zf:
         yield Package(zf, noun)
+
+
+def media_pictures(path: Path) -> list[bytes]:
+    """Screening samples of the raster pictures in a package's media folders (word/, ppt/, xl/media/). Entries over
+    the size or ratio cap are skipped, never decoded."""
+    out: list[bytes] = []
+    with zipfile.ZipFile(path) as zf:
+        for info in zf.infolist():
+            if "/media/" not in info.filename or info.is_dir() or info.file_size > MAX_BYTES:
+                continue
+            if info.file_size > 1024 * 1024 and info.file_size > MAX_RATIO * max(1, info.compress_size):
+                continue
+            with zf.open(info) as f:
+                data = f.read(MAX_BYTES + 1)
+            if picture := from_bytes(data):
+                out.append(picture)
+    return out

@@ -45,6 +45,36 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Upload screening (2026-12-04, branch `feature/upload-moderation`, committed)
+- Owner decisions: screen every upload first, under the hood (no "checking" stage). A refused file keeps nothing, and
+  the user sees one dialog. Evidence D28.
+- `backend/moderation/`: `samples.py` (format modules make small JPEG samples in the sandbox), `classifier.py`
+  (Falconsai ViT int8 ONNX, pinned and checksummed, fetched on first use), `screen.py` (max score >=
+  `MODERATION_THRESHOLD` 0.85 raises `InvalidFile("content_blocked")`; logs/traces get the verdict and top score
+  only). Config section `MODERATION` (enabled, threshold, max 300 pictures).
+- `ExtractResult.pictures` is filled by: image (each frame), PDF (`pdf/pictures.py`: largest images per page, or a
+  page render), DOCX/PPTX/XLSX (`ooxml.media_pictures`), video (every kept frame).
+- Pipeline: screening runs right after extraction, before vision, renditions and indexing. On block,
+  `forget_blocked` deletes the original (unless an identical upload uses it), blanks filename/title/meta, and writes
+  audit `document.blocked`. The quota is given back.
+- API: blocked documents are hidden from the list, `/file` returns 404, and retry is refused.
+- Frontend: `BlockedFileDialog`. When the document has `content_blocked`, the conversation view shows it, and closing
+  it deletes the conversation and the document.
+- Images-only DOCX/PPTX/XLSX are screened (not refused as empty first). Animated GIF/WebP/APNG: up to 16 later
+  frames screened. Model download verified into a fresh dir (checksum OK).
+- Tests: backend 711 passed + 1 skipped (12 new in `test_moderation.py`; conftest stubs the classifier as clean).
+  Frontend 319 passed. ruff, format, mypy --strict and tsc are clean. Real model checked on benign PDF/DOCX samples
+  (scores <= 0.021).
+- Not done: text moderation, CSAM hash matching (owner/legal), audio, vector pictures, embedded files. Detection on
+  real explicit images is unverified (no int8-vs-reference comparison yet). Threshold calibration is pending. Video
+  is screened only after transcode + speech (~20 min on 60 min). Other failed files keep an unscreened original.
+
+## PDF fix: characters outside the BMP (2026-12-04)
+- arXiv `main.pdf` failed with `UnicodeEncodeError`. PDFium returns math italic letters (𝑥) as UTF-16 surrogate
+  halves. `backend/extraction/pdfium_text.char_at` joins them (a lone half becomes U+FFFD). Used by the PDF extractor
+  and `pptx/align.py`. Tests: `test_pdfium_text.py`. Not checked: viewer highlight offsets on lines with such
+  characters (Python counts 1, JS counts 2).
+
 ## Profile page v1 (2026-12-04, owner: "we will be constructing this slowly")
 - Logo (sidebar and phone header) opens a new conversation, like "New conversation".
 - Pointer cursor on buttons, menu items, tabs, radios, selects and labels (Tailwind v4 removed it); disabled buttons

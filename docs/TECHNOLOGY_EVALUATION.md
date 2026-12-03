@@ -1010,3 +1010,46 @@ OTLP/HTTP receiver that decoded the protobuf (path, auth header, resource, attri
 
 Sources: installed package source (`.venv`), <https://pypi.org/pypi/opentelemetry-sdk/json>,
 <https://pypi.org/pypi/opentelemetry-exporter-otlp-proto-http/json>. Official OTel docs pages were not read this session.
+
+---
+
+## D28. Upload screening: local NSFW image classifier — added 2026-12-04
+
+**Need.** Owner decision (2026-12-04): every upload is screened for explicit content as its first step, under the
+hood. A refused file is not kept, and the user sees one dialog. Must run on CPU within the 8 GB M2 budget, without
+AGPL code (hosted service) and without sending files to a new vendor.
+
+**Chosen.** `Falconsai/nsfw_image_detection` (ViT-base patch16-224, two labels `normal`/`nsfw`, Apache-2.0), as the
+int8 ONNX conversion `onnx-community/nsfw_image_detection-ONNX` (`onnx/model_int8.onnx`, 87,333,629 bytes, revision
+`1ceb3c7f…`, SHA-256 `bdc94149…`; the conversion repo states no licence of its own, base model Apache-2.0). Runs on
+the existing `onnxruntime` + `pillow`: no new dependency. Fetched on first use into the models folder by the
+existing checksummed `transcription.models.ensure`.
+
+**Measured (M2, CPU, 2026-12-04).** About 42–46 ms per image, batch or single. First call with load ~400 ms. Benign
+synthetic images scored 0.0004–0.0206: a text page, a bar chart, a flat skin-tone square, noise, a gradient, a scanned
+invoice page, and a photo-like shape. That is far under the 0.85 threshold (`MODERATION_THRESHOLD`).
+
+**Published, not verified here.** The model card reports eval accuracy 0.980 on a held-out split of its own
+proprietary ~80k-image set (fp32). There is no independent benchmark. int8 vs fp32 agreement was not checked.
+Detection of real explicit images was not tested locally: no such fixtures are kept, by design. False-positive and
+false-negative rates on real uploads are unknown. Calibrate the threshold on an owner-approved eval set before launch.
+
+**Rejected.** NudeNet: secondary sources list AGPL-3.0 (not confirmed on its repo), which the hosted path forbids. An
+informal thesis also reports up to 17.9% false positives. Hosted APIs (Rekognition, Cloud Vision SafeSearch, Hive)
+add cost and send every picture to another vendor. They stay an option if the local model proves too weak.
+
+**Coverage built.** Images: every frame read, plus up to 16 later frames of an animation. PDFs: the largest images per page, plus a page render when an image is
+too large or can't be decoded alone (scans included). DOCX/PPTX/XLSX: raster parts under `*/media/`. Video: every
+kept frame (1 fps scene sampling), past the scene cap too. At most `MODERATION_MAX_PICTURES` (300) samples per file,
+spread evenly.
+
+**Not covered.** Text content (explicit or harmful writing), audio, vector pictures (EMF/WMF/SVG), files embedded
+inside Office files, and files that fail extraction before screening (except images-only Office files, which are
+screened). CSAM hash
+matching (PhotoDNA / Cloudflare CSAM Scanning Tool) is also not covered: it needs vendor sign-up and a legal
+reporting process, an owner decision.
+
+Sources: <https://huggingface.co/Falconsai/nsfw_image_detection>,
+<https://huggingface.co/onnx-community/nsfw_image_detection-ONNX>, the repos' `config.json` /
+`preprocessor_config.json`, <https://dev.to/aiengine/nsfw-detection-api-vs-nudenet-for-content-moderation-3n82>,
+<https://norma.ncirl.ie/7961/1/rohitprasannakumar.pdf>.
