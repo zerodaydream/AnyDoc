@@ -19,7 +19,8 @@ import { useShareThread } from '../share/useShareThread'
 import { canShareDocument } from '../share/canShare'
 import { ShareDocumentConfirm } from '../share/ShareDocumentConfirm'
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+/** `onClose` hides the phone drawer; without it the button collapses the desktop sidebar. */
+export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onClose?: () => void }) {
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
   const { sessionId, openSession, toggleSidebar, theme, toggleTheme, help, openHelp } = useUi()
   const showLinks = useSharedLinks((s) => s.show)
@@ -39,8 +40,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2">
         <Wordmark height={32} halo="var(--sunken)" />
         <button
-          onClick={() => toggleSidebar(false)}
-          className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface hover:text-fg"
+          onClick={() => (onClose ? onClose() : toggleSidebar(false))}
+          className="grid size-10 touch-manipulation place-items-center rounded-md text-muted hover:bg-surface hover:text-fg md:size-8"
           aria-label="Hide sidebar"
           title="Hide sidebar (Ctrl+B)"
         >

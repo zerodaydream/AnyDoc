@@ -57,14 +57,27 @@ export function App() {
           <Wordmark height={26} />
         </header>
         <main className="min-h-0 flex-1">{main}</main>
-        {drawer && (
-          <div className="fixed inset-0 z-40 flex" role="dialog" aria-modal="true" aria-label="Conversations">
-            <div className="w-[84vw] max-w-[300px] border-r border-line shadow-2xl">
-              <Sidebar onNavigate={() => setDrawer(false)} />
-            </div>
-            <button className="flex-1 bg-black/50" onClick={() => setDrawer(false)} aria-label="Close conversations" />
+        {/* Always mounted so it can slide both ways; inert and see-through while closed. */}
+        <div
+          className={`fixed inset-0 z-40 ${drawer ? '' : 'pointer-events-none'}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Conversations"
+          aria-hidden={!drawer}
+          inert={!drawer}
+        >
+          <button
+            tabIndex={-1}
+            className={`absolute inset-0 bg-black/50 transition-opacity duration-300 ease-out motion-reduce:transition-none ${drawer ? 'opacity-100' : 'opacity-0'}`}
+            onClick={() => setDrawer(false)}
+            aria-label="Close conversations"
+          />
+          <div
+            className={`absolute inset-y-0 left-0 w-[84vw] max-w-[300px] border-r border-line shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${drawer ? 'translate-x-0' : '-translate-x-full'}`}
+          >
+            <Sidebar onNavigate={() => setDrawer(false)} onClose={() => setDrawer(false)} />
           </div>
-        )}
+        </div>
       </div>
     )
   }
@@ -72,12 +85,15 @@ export function App() {
   return (
     <div className="flex h-full">
       <aside
-        className={`shrink-0 overflow-hidden ${resizing ? '' : 'transition-[width] duration-200 ease-out motion-reduce:transition-none'}`}
+        className={`shrink-0 overflow-hidden ${resizing ? '' : 'transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'}`}
         style={{ width: sidebarOpen ? sidebarWidth : 0 }}
         aria-hidden={!sidebarOpen}
         inert={!sidebarOpen}
       >
-        <div className="h-full" style={{ width: sidebarWidth }}>
+        <div
+          className={`h-full transition-opacity duration-300 ease-out motion-reduce:transition-none ${sidebarOpen ? 'opacity-100' : 'opacity-0'}`}
+          style={{ width: sidebarWidth }}
+        >
           <Sidebar />
         </div>
       </aside>
