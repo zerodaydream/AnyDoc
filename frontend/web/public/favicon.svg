@@ -1,27 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 320 320" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="52 37 240 240" fill="none">
+  <style>
+    .lens { fill: #292725 } .handle { stroke: #292725 }
+    @media (prefers-color-scheme: dark) { .lens { fill: #EDE7DD } .handle { stroke: #EDE7DD } }
+  </style>
   <defs>
-    <linearGradient id="paper" x1="68" y1="65" x2="215" y2="260" gradientUnits="userSpaceOnUse">
+    <linearGradient id="p" x1="68" y1="65" x2="215" y2="260" gradientUnits="userSpaceOnUse">
       <stop stop-color="#F1844B"/>
       <stop offset="1" stop-color="#C9572F"/>
     </linearGradient>
-    <linearGradient id="fold" x1="175" y1="77" x2="225" y2="145" gradientUnits="userSpaceOnUse">
+    <linearGradient id="f" x1="175" y1="77" x2="225" y2="145" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFA064"/>
       <stop offset="1" stop-color="#E87942"/>
     </linearGradient>
-    <linearGradient id="shade" x1="76" y1="160" x2="198" y2="242" gradientUnits="userSpaceOnUse">
+    <linearGradient id="s" x1="76" y1="160" x2="198" y2="242" gradientUnits="userSpaceOnUse">
       <stop stop-color="#78301F"/>
       <stop offset="1" stop-color="#A74627"/>
     </linearGradient>
+    <!-- the ring around the lens is cut out of the page, so the tab colour shows through -->
+    <mask id="ring" maskUnits="userSpaceOnUse" x="52" y="37" width="240" height="240">
+      <rect x="52" y="37" width="240" height="240" fill="#fff"/>
+      <circle cx="193" cy="199" r="52" fill="#000"/>
+    </mask>
   </defs>
-    <rect x="8" y="8" width="304" height="304" rx="70" fill="#FAF8F2"/>
-  <rect x="8.75" y="8.75" width="302.5" height="302.5" rx="69.25" stroke="#E9E4DA" stroke-width="1.5"/>
-  <path d="M80 96C80 84 88 74 99 70L178 40C189 36 201 39 210 48L250 89C257 96 261 106 261 115V205C261 219 249 231 235 231H106C92 231 80 219 80 205V96Z" fill="url(#paper)"/>
-  <path d="M178 40C189 36 201 39 210 48L250 89C257 96 261 106 261 115H205C190 115 178 103 178 88V40Z" fill="url(#fold)"/>
-  <path d="M80 144L179 108C190 104 202 112 202 124V150L108 185C94 190 80 180 80 165V144Z" fill="#742F20"/>
-  <path d="M80 165L108 185L135 201C146 208 147 224 135 232L119 244C109 251 96 248 88 239C83 233 80 226 80 218V165Z" fill="#A84728"/>
-  <path d="M135 201L202 175V205C202 219 190 231 176 231H119L135 232C147 224 146 208 135 201Z" fill="url(#shade)"/>
-  <path d="M218 224L259 265" stroke="#242321" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="193" cy="199" r="52" fill="#FAF8F2"/>
-  <circle cx="193" cy="199" r="40" fill="#292725"/>
+  <g mask="url(#ring)">
+    <path d="M80 96C80 84 88 74 99 70L178 40C189 36 201 39 210 48L250 89C257 96 261 106 261 115V205C261 219 249 231 235 231H106C92 231 80 219 80 205V96Z" fill="url(#p)"/>
+    <path d="M80 144L179 108C190 104 202 112 202 124V150L108 185C94 190 80 180 80 165V144Z" fill="#742F20"/>
+    <path d="M80 165L108 185L135 201C146 208 147 224 135 232L119 244C109 251 96 248 88 239C83 233 80 226 80 218V165Z" fill="#A84728"/>
+    <path d="M135 201L202 175V205C202 219 190 231 176 231H119L135 232C147 224 146 208 135 201Z" fill="url(#s)"/>
+    <path d="M178 40C189 36 201 39 210 48L250 89C257 96 261 106 261 115H205C190 115 178 103 178 88V40Z" fill="url(#f)"/>
+    <path class="handle" d="M218 224L259 265" stroke-width="20" stroke-linecap="round"/>
+  </g>
+  <circle class="lens" cx="193" cy="199" r="40"/>
   <path d="M175 199L188 212L213 185" stroke="#F1844B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
