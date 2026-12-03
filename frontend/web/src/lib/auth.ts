@@ -1,7 +1,13 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 
 /** GET /api/auth/config: which sign-in this server uses. Supabase values are public (anon key, project URL). */
-export type AuthConfig = { provider: 'local' | 'supabase'; supabase_url: string; supabase_anon_key: string; signup_open: boolean }
+export type AuthConfig = {
+  provider: 'local' | 'supabase'
+  supabase_url: string
+  supabase_anon_key: string
+  signup_open: boolean
+  support_email?: string // from config.json CORE.SUPPORT_EMAIL; empty hides it
+}
 /** The account's plan (backend billing/plans.py); limits null = unlimited. */
 export type Plan = {
   plan: 'free' | 'pro' | 'local'
@@ -11,7 +17,7 @@ export type Plan = {
   usage: Record<string, number>
   models: string[] | null // the only models this plan may pick; null = all
 }
-export type Me = { email: string | null; username: string | null; workspace_id: string; provider: string; plan: Plan }
+export type Me = { email: string | null; username: string | null; workspace_id: string; provider: string; plan: Plan; avatar?: string | null }
 
 /** How the page was opened, read before Supabase consumes the URL: an invite link, or a link that failed. */
 export const arrival = readArrival(typeof location === 'undefined' ? '' : location.hash)

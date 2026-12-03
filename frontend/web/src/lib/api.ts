@@ -315,6 +315,12 @@ export const api = {
   deleteAllShares: () => authFetch('/api/shares', { method: 'DELETE' }).then(json<{ deleted: number }>),
   /** No sign-in: anyone with the token reads the snapshot. */
   publicShare: (token: string) => fetch(`/api/public/shares/${encodeURIComponent(token)}`).then(json<PublicShare>),
+  /** Sends a message from the profile page: product feedback or a support request. */
+  sendFeedback: (kind: 'feedback' | 'support', text: string) =>
+    authFetch('/api/feedback', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ kind, text }) }).then(json<{ ok: true }>),
+  /** Sets the profile picture (already shrunk in the browser); returns its new version. */
+  setAvatar: (picture: Blob) => authFetch('/api/profile/avatar', { method: 'PUT', body: picture }).then(json<{ version: string }>),
+  removeAvatar: () => authFetch('/api/profile/avatar', { method: 'DELETE' }).then((r) => { if (!r.ok) throw new Error('remove') }),
   /** Saves a thumbs up/down on an answer; `{ rating: null }` clears it. */
   rateAnswer: (sessionId: string, messageId: string, f: Feedback | { rating: null }) =>
     authFetch(`/api/sessions/${sessionId}/messages/${messageId}/feedback`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(f) }).then(

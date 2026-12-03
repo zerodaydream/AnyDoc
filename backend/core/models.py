@@ -206,6 +206,26 @@ class User(Base):
     created_at: Mapped[datetime] = _now()
 
 
+class Feedback(Owned, Base):
+    """A message the user sent from their profile: feedback or a support request. Read by the team, never logged."""
+
+    __tablename__ = "feedback"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(16))  # feedback | support
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+
+
+class Profile(Base):
+    """Per-user settings shown on the profile page. Today: the profile picture, stored like any other file."""
+
+    __tablename__ = "profiles"
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    avatar_key: Mapped[str | None] = mapped_column(String(256))
+    avatar_type: Mapped[str | None] = mapped_column(String(32))
+    updated_at: Mapped[datetime] = _now()
+
+
 class Invite(Base):
     """Email allowed to use the app while sign-up is closed. System table, managed by the admin API."""
 

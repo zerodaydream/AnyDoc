@@ -2320,7 +2320,7 @@ button.ad-jt-chev:hover {
 .ad-aud-text {
   max-width: 70ch;
   margin: 0 auto;
-  padding: 20px 28px 40vh;
+  padding: 20px 28px 2vh;
   font-family: var(--font-serif);
   color: var(--text);
 }

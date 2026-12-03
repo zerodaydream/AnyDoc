@@ -312,10 +312,6 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
           />
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-1.5 truncate pl-1 text-[0.75rem] text-muted">
-              <FileIcon format={doc.format} filename={doc.filename} size={16} />
-              <span className="truncate">{doc.title}</span>
-            </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">
               <ModelControls />
               <span

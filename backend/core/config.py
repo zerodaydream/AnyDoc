@@ -85,6 +85,7 @@ class Settings(BaseSettings):
     auth_signup_open: bool = False  # False = only emails in the invites table may use the app
     auth_cookie_secure: bool = True  # the media cookie is Secure; False only for plain-http local testing
     app_url: str = "http://localhost:5173"  # where password-reset emails send people back to
+    support_email: str = ""  # shown on the profile page ("write to us at …"); empty hides the line
     # File storage: "gdrive" (one Drive, local dev) or "r2" (Cloudflare R2, hosted; D24).
     storage_backend: str = "gdrive"
     r2_account_id: str = ""

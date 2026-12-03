@@ -161,6 +161,7 @@ async def test_no_token_is_401_and_config_says_supabase(client: Any, supa: objec
         "supabase_url": URL,
         "supabase_anon_key": "anon-key",
         "signup_open": False,
+        "support_email": "",  # tests run without config.json
     }
 
 

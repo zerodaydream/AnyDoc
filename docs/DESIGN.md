@@ -255,6 +255,13 @@ All text/background pairs are checked to WCAG AA in M1 with an automated contras
   Following the bottom resumes only if the reader scrolls to the end of an answer longer than the panel. Opening a
   conversation lands on its latest turn. Reduced motion: the jump is instant.
 
+## Profile page (2026-12-04, v1)
+- Opened from the sidebar account row (picture + name + usage are one button; sign-out stays a separate icon).
+  Single column, max 640 px, same Back + serif title as Help. Account card: 56 px picture with a clay camera badge
+  (tap to change; "Remove" under it), email, usage meter, Plans/Upgrade. Contact us: Feedback | Support segmented
+  control, textarea, Send (clay). Sign out at the bottom.
+- `Avatar` (components/Avatar.tsx) is the one picture component: photo or the initial on `--surface`.
+
 ## The one bold thing: margin notes
 The evidence jump is the product. Clicking citation *n* paints the clay wash over the exact lines **and pins a
 numbered clay tab in the page margin** beside the first line, the same numeral as the pill in the answer, like an

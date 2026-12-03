@@ -16,7 +16,7 @@ from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.db import session_dep
 from backend.core.errors import AppError, Unauthorized
-from backend.core.models import User
+from backend.core.models import Profile, User
 from backend.security import accounts, supabase
 from backend.security.auth import COOKIE, Principal, get_principal
 
@@ -40,6 +40,7 @@ class AuthConfig(BaseModel):
     supabase_url: str = ""
     supabase_anon_key: str = ""
     signup_open: bool = False
+    support_email: str = ""
 
 
 class SignIn(BaseModel):
@@ -66,6 +67,7 @@ class Me(BaseModel):
     workspace_id: str
     provider: str
     plan: PlanOut
+    avatar: str | None = None  # picture version (changes with the picture); None = show the initial
 
 
 class UsernameIn(BaseModel):
@@ -76,12 +78,13 @@ class UsernameIn(BaseModel):
 async def auth_config() -> AuthConfig:
     s = get_settings()
     if s.auth_provider != "supabase":
-        return AuthConfig(provider="local")
+        return AuthConfig(provider="local", support_email=s.support_email)
     return AuthConfig(
         provider="supabase",
         supabase_url=s.supabase_url,
         supabase_anon_key=s.supabase_anon_key,
         signup_open=s.auth_signup_open,
+        support_email=s.support_email,
     )
 
 
@@ -161,12 +164,14 @@ async def change_username(
 async def _me(db: AsyncSession, p: Principal) -> Me:
     provider = get_settings().auth_provider
     user = await db.get(User, p.owner_id) if provider == "supabase" else None
+    prof = await db.get(Profile, p.owner_id)
     return Me(
         email=user.email if user else None,
         username=user.username if user else None,
         workspace_id=str(p.workspace_id),
         provider=provider,
         plan=await _plan(db, p),
+        avatar=prof.avatar_key[-12:] if prof and prof.avatar_key else None,
     )
 
 

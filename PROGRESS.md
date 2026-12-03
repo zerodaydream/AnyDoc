@@ -45,6 +45,27 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Profile page v1 (2026-12-04, owner: "we will be constructing this slowly")
+- Sidebar account row (picture, name, usage) opens `#/profile` (`features/profile/ProfilePage.tsx`, `ui.profile`);
+  sign-out icon stays beside it. Page: account card (picture, email, plan + usage, Plans/Upgrade), Contact us form
+  (Feedback | Support, 4000 chars), Sign out.
+- Profile picture: browser crops to a 256 px square and re-encodes (WebP, PNG on Safari; drops EXIF) →
+  `PUT /api/profile/avatar` (≤ 1 MB, PNG/JPEG/WebP by magic bytes; SVG/GIF refused) → storage (R2 in the demo);
+  `GET` (cookie auth for `<img>`, nosniff) / `DELETE`; `/api/me.avatar` = version. `Avatar` falls back to the initial.
+- `POST /api/feedback` → `feedback` table (owner-scoped, text never logged, 20/day/user). Read with SQL for now (no
+  admin screen yet). Migration `0015_profile_feedback` (tables `feedback`, `profiles`); applied to dev + demo DBs.
+- Composer no longer shows the file name chip (owner: unnecessary).
+- "You can also write to us at …" under the form: `CORE.SUPPORT_EMAIL` in config.json (everydoc.ai@gmail.com), served by
+  `/api/auth/config`; empty hides the line.
+- Tests: backend 699 + 1 skipped (6 new), frontend 316 (3 new); ruff, mypy --strict, tsc, eslint, build pass.
+  Not tried on a phone: picture upload from iPhone Photos (HEIC decode is Safari's).
+
+## Phone drawer fix (2026-12-04)
+- Sidebar hide button in the phone drawer toggled the desktop setting, so the drawer never closed (owner: iPhone 16 Pro).
+  Now `Sidebar onClose` closes the drawer; 40 px tap target on phones. Drawer slides (300 ms, iOS-style curve) with a
+  fading backdrop; desktop collapse uses the same curve and fades its content. Reduced motion: no animation.
+  2 new tests (`Sidebar.test.tsx`); 313 vitest, tsc, eslint, build pass. Not tried on a real iPhone.
+
 ## Fluid UI scale (2026-12-04)
 - 211 app `text-/leading-[Npx]` classes → rem; root font-size fluid (16 → 21 px with window width, raised once at
   owner request); body 0.875rem. Logo drawn in rem; sidebar wordmark 28 → 32.

@@ -14,6 +14,7 @@ import { deleteNoticeSeen, markDeleteNoticeSeen } from '../legal/notice'
 import { TermsDialog } from '../legal/TermsDialog'
 import { usePlan } from '../plans/plan'
 import { UsageMeter } from '../plans/UsageMeter'
+import { Avatar } from '../../components/Avatar'
 import { useSharedLinks } from '../share/store'
 import { useShareThread } from '../share/useShareThread'
 import { canShareDocument } from '../share/canShare'
@@ -85,7 +86,7 @@ export function Sidebar({ onNavigate, onClose }: { onNavigate?: () => void; onCl
           </section>
         ))}
       </div>
-      <Account />
+      <Account onNavigate={onNavigate} />
       <div className="flex items-center gap-1 border-t border-line px-2 py-2">
         <button
           onClick={toggleTheme}
@@ -290,22 +291,31 @@ function SessionRow({ s, active, onOpen }: { s: SessionOut; active: boolean; onO
   )
 }
 
-/** Who is signed in, and sign out. Hidden in local mode (no account). */
-function Account() {
+/** Who is signed in: picture, name and usage open the profile page; the icon signs out. Hidden in local mode. */
+function Account({ onNavigate }: { onNavigate?: () => void }) {
   const { me, signOut } = useAccount()
   const plan = usePlan()
+  const openProfile = useUi((s) => s.openProfile)
   if (!me || !signOut) return null
   const name = me.username ?? me.email ?? 'Account'
   return (
-    <div className="flex items-center gap-2 border-t border-line px-3 py-2">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-[0.75rem] font-medium text-fg" aria-hidden>
-        {name.slice(0, 1).toUpperCase()}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[0.8125rem] text-fg">{name}</div>
-        {me.username && me.email && <div className="truncate text-[0.75rem] text-muted">{me.email}</div>}
-        {plan && <UsageMeter plan={plan} />}
-      </div>
+    <div className="flex items-center gap-1 border-t border-line px-2 py-2">
+      <button
+        type="button"
+        onClick={() => {
+          openProfile(true)
+          onNavigate?.()
+        }}
+        aria-label="Open profile"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-surface"
+      >
+        <Avatar size={28} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[0.8125rem] text-fg">{name}</div>
+          {me.username && me.email && <div className="truncate text-[0.75rem] text-muted">{me.email}</div>}
+          {plan && <UsageMeter plan={plan} />}
+        </div>
+      </button>
       <Tooltip content="Sign out" side="right">
         <button
           onClick={() => void signOut()}

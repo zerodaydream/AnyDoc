@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels'
 import { ChatPanel } from '../features/chat/ChatPanel'
 import { HelpPage } from '../features/help/HelpPage'
+import { ProfilePage } from '../features/profile/ProfilePage'
 import { Home } from '../features/home/Home'
 import { Sidebar } from '../features/sessions/Sidebar'
 import { FileIcon } from '../components/FileIcon'
@@ -28,7 +29,7 @@ const iconBtn = 'grid size-8 place-items-center rounded-md text-muted hover:bg-s
 
 export function App() {
   const wide = useWide()
-  const { sessionId, help, sidebarOpen, toggleSidebar } = useUi()
+  const { sessionId, help, profile, sidebarOpen, toggleSidebar } = useUi()
   const [drawer, setDrawer] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [resizing, setResizing] = useState(false)
@@ -45,7 +46,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [wide, toggleSidebar])
 
-  const main = help ? <HelpPage /> : sessionId ? <SessionView key={sessionId} sessionId={sessionId} wide={wide} /> : <Home />
+  const main = help ? <HelpPage /> : profile ? <ProfilePage /> : sessionId ? <SessionView key={sessionId} sessionId={sessionId} wide={wide} /> : <Home />
 
   if (!wide) {
     return (
