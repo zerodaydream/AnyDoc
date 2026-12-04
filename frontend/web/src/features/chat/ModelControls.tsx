@@ -73,8 +73,10 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
           </div>
         )}
       </div>
-      {models
-        .filter((m) => m.provider === tab)
+      {/* The list scrolls inside a fixed height, so the menu never runs off a short screen. */}
+      <div className="max-h-[min(22rem,55vh)] overflow-y-auto overscroll-contain">
+        {models
+          .filter((m) => m.provider === tab)
         .map((m) => {
           const locked = !modelAllowed(plan, m.id)
           return (
@@ -89,6 +91,7 @@ function ModelMenu({ models, current, plan, onPick }: { models: ModelInfo[]; cur
             </MenuItem>
           )
         })}
+      </div>
     </>
   )
 }

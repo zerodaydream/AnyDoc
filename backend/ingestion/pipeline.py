@@ -23,9 +23,11 @@ from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.store import write_blocks, write_chunks
+from backend.ingestion import reuse
 from backend.moderation.screen import BLOCKED, screen
 from backend.observability.tracing import trace_metadata, traced
 from backend.storage import get_storage
+from backend.storage.base import read_upload
 from backend.vision.service import fill as fill_vision
 
 log = logging.getLogger(__name__)
@@ -186,6 +188,20 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 minutes = await gates.media_minutes_left(db, owner_id, plan, taken)
                 if minutes == 0:
                     raise InvalidFile("quota_exceeded", "You've used this month's audio and video minutes.")
+            build = reuse.stamp(bool(plan.limits.vision))
+            if (twin := await reuse.find_twin(db, v, build)) is not None:  # the same file, already read: copy it
+                check()
+                meta = await reuse.copy_index(db, twin, version_id)
+                duration_ms = int(meta.get("duration_ms") or 0)
+                if minutes is not None and duration_ms > minutes * 60_000:
+                    raise InvalidFile("too_long", "This recording is longer than your plan allows.")
+                meta |= {"quota": taken} if taken else {}
+                await set_state(db, version_id, "indexing", page_count=twin.page_count, meta=meta)
+                await set_state(db, version_id, "ready", progress=1.0, stage_detail=None)
+                if handler.name in gates.MEDIA and duration_ms:
+                    await gates.media_used(db, owner_id, plan, taken, duration_ms)
+                trace_metadata(reused=True)
+                return
             timeout_s, mem_mb = budget(handler)
             end = read_end(handler)
             index_from = end + 0.1
@@ -198,7 +214,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             storage = get_storage()
             # The extractor may leave large renditions (a video's playback copy) in `work`; removed on any exit.
             with tempfile.TemporaryDirectory(prefix="everydoc-out-") as work:
-                async with storage.local_path(v.storage_key) as path:
+                async with read_upload(v.storage_key) as path:
                     result: ExtractResult = await asyncio.to_thread(
                         run_sandboxed,
                         handler.extract,
@@ -228,7 +244,14 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 # Viewer renditions (e.g. a workbook's sheets) sit next to the original, content-addressed.
                 if result.renditions or result.rendition_files:
                     await set_state(db, version_id, "processing", progress=end, stage_detail="Saving the preview")
-                renditions = {name: (await storage.put_bytes(data)).key for name, data in result.renditions.items()}
+                gate = asyncio.Semaphore(4)  # a few Drive uploads at once, well under its rate limits
+
+                async def put(data: bytes) -> str:
+                    async with gate:
+                        return (await storage.put_bytes(data)).key
+
+                keys = await asyncio.gather(*(put(data) for data in result.renditions.values()))
+                renditions = dict(zip(result.renditions, keys, strict=True))
                 for name, file in result.rendition_files.items():
                     if Path(file).parent != Path(work):  # the sandbox's answer names only files it wrote there
                         raise InvalidFile("parse_failed", "The file couldn't be read (bad rendition).")
@@ -238,6 +261,7 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 **({"renditions": renditions} if renditions else {}),
                 **({"vision": vision} if vision else {}),
                 **({"quota": taken} if taken else {}),  # kept so a later failure can still give it back
+                "build": build,  # lets an identical later upload reuse this index (reuse.py)
             }
 
             owner = {"owner_id": v.owner_id, "workspace_id": v.workspace_id, "version_id": version_id}

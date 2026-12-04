@@ -31,6 +31,26 @@ def memory_storage() -> object:
 
 
 @pytest.fixture(autouse=True)
+def handoff_dir(tmp_path: object, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Upload handoffs go to the test's own folder, never the developer's cache."""
+    from backend.storage import base
+
+    monkeypatch.setattr(base, "HANDOFF", tmp_path / "handoff")  # type: ignore[operator]
+
+
+@pytest.fixture(autouse=True)
+def no_reuse(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests stub the readers differently for the same bytes, so an earlier test's index must not be reused."""
+    from backend.ingestion import reuse
+
+    async def none(*a: object) -> None:
+        return None
+
+    if "reuse" not in request.keywords:
+        monkeypatch.setattr(reuse, "find_twin", none)
+
+
+@pytest.fixture(autouse=True)
 def clean_pictures(monkeypatch: pytest.MonkeyPatch) -> None:
     """The NSFW classifier is never downloaded in tests: every picture scores clean unless a test says otherwise."""
     from backend.moderation import classifier

@@ -149,6 +149,39 @@ async def test_cancel_and_retry(client: Any) -> None:
     assert (await client.post(f"/api/documents/{doc['id']}/cancel")).status_code == 409
 
 
+@pytest.mark.reuse
+async def test_reupload_reuses_the_index_without_reading_again(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.ingestion import pipeline
+
+    first = await _ready_doc(client)
+
+    def read_again(*a: Any, **kw: Any) -> None:
+        raise AssertionError("an identical upload was read again")
+
+    monkeypatch.setattr(pipeline, "run_sandboxed", read_again)
+    second = await _upload(client, sample_report())
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    doc = (await client.get(f"/api/documents/{second['id']}")).json()
+    assert doc["status"] == "ready" and doc["page_count"] == first["page_count"]
+    outline = [(await client.get(f"/api/documents/{d['id']}/outline")).json() for d in (first, second)]
+    assert outline[0] == outline[1] and outline[1]
+    from sqlalchemy import func, select
+
+    from backend.core.db import get_sessionmaker
+    from backend.core.models import Chunk, DocumentVersion
+
+    async with get_sessionmaker()() as db:  # chunks (with their embeddings) came along too
+        counts = [
+            await db.scalar(
+                select(func.count(Chunk.id))
+                .join(DocumentVersion, DocumentVersion.id == Chunk.version_id)
+                .where(DocumentVersion.document_id == uuid.UUID(d["id"]), Chunk.embedding.is_not(None))
+            )
+            for d in (first, second)
+        ]
+    assert counts[0] == counts[1] and counts[1]
+
+
 async def test_abort_while_processing(client: Any) -> None:
     doc = await _upload(client, sample_report())
     await ingest(uuid.UUID(client.enqueued[-1]), should_abort=lambda: True)

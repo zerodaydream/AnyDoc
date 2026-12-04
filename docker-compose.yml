@@ -34,7 +34,7 @@ services:
       <<: *backend_env
       CORS_ORIGINS: http://localhost:8080
     command: ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
-    volumes: [hfcache:/root/.cache/huggingface]
+    volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]  # handoff: uploads, API to worker
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   worker:
@@ -43,7 +43,7 @@ services:
     env_file: .env
     environment: *backend_env
     command: ["python", "-m", "backend.workers"]
-    volumes: [hfcache:/root/.cache/huggingface]
+    volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:
@@ -55,3 +55,4 @@ services:
 volumes:
   pgdata:
   hfcache:
+  handoff:
