@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import uuid
@@ -15,6 +16,7 @@ from backend.core.db import get_engine
 from backend.core.errors import AppError
 from backend.core.logging import request_id, setup_logging
 from backend.extraction.registry import enabled_handlers, unknown_features
+from backend.indexing.embeddings import get_embedder
 from backend.llm.factory import get_llm
 from backend.observability.otel import http_middleware, setup_otel, shutdown_otel
 from backend.observability.tracing import flush_tracing
@@ -39,6 +41,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         log.warning("unknown_enabled_features", extra={"keys": unknown})
     # Fails loudly if a configured model is unavailable or structured output is broken.
     log.info("llm_check", extra={"result": await get_llm().check()})
+    # Load the embedding model in the background (~18 s on the M2), so the first question or correction doesn't wait.
+    warm = asyncio.create_task(get_embedder().embed_documents(["warmup"]))
+    warm.add_done_callback(lambda t: t.cancelled() or t.exception())  # a failure resurfaces on first real use
     async with queue_app.open_async():
         yield
     flush_tracing()

@@ -1,4 +1,4 @@
-import type { AudioRegion, CorrectionEdit, SourceLocation, VideoFrame } from '../../lib/api'
+import type { AudioRegion, CorrectionEdit, Corrections, CorrectionsChange, SourceLocation, VideoFrame } from '../../lib/api'
 
 /** transcript.json, written by backend/extraction/formats/audio/extractor.py. Times are ms; words are numbered in
  * order across paragraphs, as AudioRegion.word_start/word_end count them. */
@@ -150,6 +150,20 @@ export const editFor = (v: View, a: number, b: number, text: string): Correction
   end: v.spans[b - 1][1],
   text: text.trim().replace(/\s+/g, ' '),
 })
+
+/** The corrections a change gives, the way the server merges them (undo, then each edit replaces those it covers),
+ * so the viewer shows it before the save returns. The server's answer replaces this guess. */
+export function predict(c: Corrections, ch: Omit<CorrectionsChange, 'revision'>): Corrections {
+  let edits = ch.revert_all ? [] : c.edits.filter((e) => !ch.revert?.includes(e.start))
+  for (const n of ch.edits ?? []) edits = [...edits.filter((e) => !(e.start < n.end && n.start < e.end)), n]
+  const speakers = ch.revert_all ? {} : { ...c.speakers }
+  for (const [k, name] of Object.entries(ch.speakers ?? {})) {
+    const clean = (name ?? '').trim().replace(/\s+/g, ' ')
+    if (clean) speakers[k] = clean
+    else delete speakers[k]
+  }
+  return { ...c, edits: edits.sort((a, b) => a.start - b.start), speakers }
+}
 
 /** Corrections replacing every whole-word match of `query` with `replacement`, keeping the punctuation around it
  * ("Harker," -> "Parker,"). Matches never cross a paragraph or overlap. */

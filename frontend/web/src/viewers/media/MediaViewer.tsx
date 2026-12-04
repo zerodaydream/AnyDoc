@@ -15,6 +15,7 @@ import {
   index,
   paragraphOf,
   overlay,
+  predict,
   searchWords,
   speakerName,
   SPEEDS,
@@ -66,7 +67,10 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
   const [corrections, setCorrections] = useState<Corrections | null>(null)
   const [mode, setMode] = useState<Mode>('listen')
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false) // saves still in flight; the screen already shows them
+  const saved = useRef(0) // the revision the server last confirmed: each queued save builds on it
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const pending = useRef(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [loadError, setError] = useState<string | null>(null)
   const [frames, setFrames] = useState<FramesDoc | null>(null)
@@ -101,7 +105,11 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
       })
     // Without corrections (none saved, or they can't be read) the recogniser's transcript shows as it is.
     source.corrections().then(
-      (c) => !ctl.signal.aborted && setCorrections(c),
+      (c) => {
+        if (ctl.signal.aborted) return
+        saved.current = c.revision
+        setCorrections(c)
+      },
       () => !ctl.signal.aborted && setCorrections(NO_CORRECTIONS),
     )
     return () => ctl.abort()
@@ -117,24 +125,41 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
     else onStateRef.current({ status: 'ready', scale: zoom, modes, mode })
   }, [view, error, zoom, mode, modes])
 
-  /** Save a change on top of the revision shown; a change made elsewhere meanwhile reloads instead. */
+  /** Show a change at once and save it in the background, one save at a time, each on the last confirmed revision.
+   * A refused save (changed elsewhere, overlap) reloads what the server has. */
   const save = useCallback(
-    async (change: Omit<CorrectionsChange, 'revision'>) => {
-      if (!corrections || !source.correct) return
+    (change: Omit<CorrectionsChange, 'revision'>) => {
+      const correct = source.correct
+      if (!corrections || !correct) return
       setEditing(null) // the view changes under any open editor
-      setBusy(true)
       setNotice(null)
-      try {
-        setCorrections(await source.correct({ ...change, revision: corrections.revision }))
-        void qc?.invalidateQueries({ queryKey: ['document', id] }) // its corrected_at dates earlier answers
-      } catch (e) {
-        if (e instanceof ApiError && e.code === 'stale') {
-          setCorrections(await source.corrections().catch(() => corrections))
-          setNotice('The transcript was changed elsewhere, so it was reloaded. Make your change again.')
-        } else setNotice(e instanceof Error ? e.message : 'The correction could not be saved.')
-      } finally {
-        setBusy(false)
-      }
+      setCorrections((c) => c && predict(c, change))
+      pending.current += 1
+      setBusy(true)
+      queue.current = queue.current.then(async () => {
+        try {
+          const done = await correct({ ...change, revision: saved.current })
+          saved.current = done.revision
+          if (pending.current === 1) setCorrections(done) // later changes are still on screen, ahead of it
+          void qc?.invalidateQueries({ queryKey: ['document', id] }) // its corrected_at dates earlier answers
+        } catch (e) {
+          const fresh = await source.corrections().catch(() => null)
+          if (fresh) {
+            saved.current = fresh.revision
+            setCorrections(fresh)
+          }
+          setNotice(
+            e instanceof ApiError && e.code === 'stale'
+              ? 'The transcript was changed elsewhere, so it was reloaded. Make your change again.'
+              : e instanceof Error
+                ? e.message
+                : 'The correction could not be saved.',
+          )
+        } finally {
+          pending.current -= 1
+          setBusy(pending.current > 0)
+        }
+      })
     },
     [corrections, id, qc, source],
   )
@@ -367,7 +392,6 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
           names={names}
           mode={mode}
           editing={editing}
-          busy={busy}
           marks={marks}
           found={found}
           zoom={zoom * ui}
@@ -532,7 +556,6 @@ const Transcript = memo(function Transcript({
   names,
   mode,
   editing,
-  busy,
   marks,
   found,
   zoom,
@@ -547,7 +570,6 @@ const Transcript = memo(function Transcript({
   names: Names
   mode: Mode
   editing: Editing | null
-  busy: boolean
   marks: Mark[]
   found: [number, number] | null
   zoom: number
@@ -575,7 +597,7 @@ const Transcript = memo(function Transcript({
         seek(view.words[w][1], true)
       }}
       onMouseUp={(e) => {
-        if (!correcting || busy || (e.target as HTMLElement).closest('input, button')) return
+        if (!correcting || (e.target as HTMLElement).closest('input, button')) return
         const sel = window.getSelection()
         const x = sel && !sel.isCollapsed ? unit(sel.anchorNode) : unit(e.target as Node)
         const y = sel && !sel.isCollapsed ? unit(sel.focusNode) : x
@@ -593,7 +615,7 @@ const Transcript = memo(function Transcript({
               <Speaker
                 speaker={p.speaker ?? 0}
                 name={names[p.speaker ?? 0]}
-                editable={correcting && !busy}
+                editable={correcting}
                 editing={!!editing && 'speaker' in editing && editing.speaker === (p.speaker ?? 0)}
                 setEditing={setEditing}
                 onName={onName}

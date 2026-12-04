@@ -30,12 +30,14 @@ const loc = (start: number, end: number, startMs: number, endMs: number): AudioL
 let saved: Corrections
 let posts: CorrectionsChange[]
 let stale: boolean
+let hold: Promise<void> | null // while set, saves wait for it (a slow server)
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 async function server(url: string, init?: RequestInit): Promise<Response> {
   if (!url.endsWith('/corrections')) return reply(doc)
   if (init?.method !== 'POST') return reply(saved)
   const c = JSON.parse(String(init.body)) as CorrectionsChange
   posts.push(c)
+  if (hold) await hold
   if (stale) {
     stale = false
     saved = { ...saved, revision: saved.revision + 1 }
@@ -53,6 +55,7 @@ beforeEach(() => {
   saved = { revision: 0, edits: [], speakers: {}, updated_at: null }
   posts = []
   stale = false
+  hold = null
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('fetch', vi.fn(server))
   play = vi.fn(async () => undefined)
@@ -243,6 +246,29 @@ describe('AudioViewer', () => {
     fireEvent.click(screen.getByRole('button', { name: /Restore/ }))
     await waitFor(() => expect(screen.getByText('deposit')).not.toHaveClass('ad-aud-edited'))
     expect(posts[1]).toEqual({ revision: 1, revert: [5] })
+  })
+
+  it('shows a correction before the save returns, and queues the next one on its revision', async () => {
+    await correcting()
+    let release = () => {}
+    hold = new Promise((r) => (release = r))
+    fireEvent.mouseUp(screen.getByText('deposit'))
+    const field = screen.getByRole('textbox', { name: 'Correct “deposit”' })
+    fireEvent.change(field, { target: { value: 'retainer' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(screen.getByText('retainer')).toHaveClass('ad-aud-edited') // on screen while the save is held
+    fireEvent.mouseUp(screen.getByText('is'))
+    const next = screen.getByRole('textbox', { name: 'Correct “is”' })
+    fireEvent.change(next, { target: { value: 'was' } })
+    fireEvent.keyDown(next, { key: 'Enter' })
+    expect(screen.getByText('was')).toHaveClass('ad-aud-edited')
+    await waitFor(() => expect(posts).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(posts).toHaveLength(1) // the second save waits for the first
+    act(() => release())
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(posts[1].revision).toBe(1)
+    await waitFor(() => expect(screen.getByText('2 corrections')).toBeInTheDocument())
   })
 
   it('corrects several selected words as one, within their paragraph', async () => {
