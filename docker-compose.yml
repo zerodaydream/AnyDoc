@@ -16,6 +16,21 @@ services:
       interval: 3s
       retries: 20
 
+  # Malware scan (D34): clamd + freshclam (daily signature updates). Cisco's docs: 1.2 GiB+ RAM for signatures,
+  # twice that during a concurrent reload (turned off below).
+  # Native dev: `docker compose --profile scan up -d clamav`, then CLAMD_ADDRESS=127.0.0.1:3310 in .env.
+  clamav:
+    profiles: [full, scan]
+    image: clamav/clamav-debian:1.5  # official Cisco Talos image; amd64 + arm64 (clamav/clamav is amd64 only)
+    environment:  # the image's entrypoint writes CLAMD_CONF_<Option> into clamd.conf
+      CLAMD_CONF_StreamMaxLength: 520M  # = CLAMD_STREAM_MAX_MB, above the largest upload (500 MB video)
+      CLAMD_CONF_MaxFileSize: 520M
+      CLAMD_CONF_MaxScanSize: 1500M  # data scanned per file, archive contents included
+      CLAMD_CONF_AlertExceedsMax: "yes"  # a file over a limit is flagged, not passed; the app refuses it
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"  # halves peak RAM; scans wait during a reload, the worker retries
+    ports: ["127.0.0.1:3310:3310"]  # clamd has no authentication: never expose it beyond this host
+    volumes: [clamav_db:/var/lib/clamav]
+
   migrate:
     profiles: [full]
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
@@ -42,7 +57,9 @@ services:
     profiles: [full]
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
     env_file: .env
-    environment: *backend_env
+    environment:
+      <<: *backend_env
+      CLAMD_ADDRESS: clamav:3310  # every upload is scanned; while clamd starts, jobs retry (up to ~13 min)
     command: ["python", "-m", "backend.workers"]
     volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -54,6 +71,7 @@ services:
     depends_on: [api]
 
 volumes:
+  clamav_db:
   pgdata:
   hfcache:
   handoff:

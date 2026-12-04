@@ -25,6 +25,7 @@ from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
 from backend.indexing.store import write_blocks, write_chunks
 from backend.ingestion import reuse
+from backend.moderation import malware
 from backend.moderation.screen import BLOCKED, screen
 from backend.observability.tracing import trace_metadata, traced
 from backend.storage import get_storage
@@ -62,6 +63,7 @@ _ALLOWED: dict[str, set[str]] = {
 # to the format's `read_end` (READ_END unless the format says otherwise). Saving and vision sit at `read_end`,
 # indexing runs from `read_end` + 0.1 to INDEX_END.
 READ_START, READ_END, INDEX_END = 0.1, 0.4, 0.95
+REFUSED = {BLOCKED, malware.MALWARE, malware.UNSCANNABLE}  # nothing of these files is kept
 
 
 def _format_minutes(fmt: str) -> int:
@@ -119,7 +121,7 @@ async def set_state(db: AsyncSession, version_id: uuid.UUID, state: str, **field
     await db.commit()
 
 
-async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
+async def forget_blocked(db: AsyncSession, version_id: uuid.UUID, reason: str = BLOCKED) -> None:
     """A refused file keeps nothing: its original goes (unless an identical upload still uses it) and the names it
     came with are blanked. The row stays only so the open conversation can learn why, then is deleted with it."""
     v = await db.get(DocumentVersion, version_id)
@@ -138,7 +140,7 @@ async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
             actor="system",
             action="document.blocked",
             target=str(v.document_id),
-            details={},
+            details={"reason": reason},
         )
     )
     await db.commit()
@@ -150,7 +152,10 @@ async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
 
 
 @traced("ingest", inputs=lambda version_id, **_: {"document_version_id": str(version_id)})
-async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambda: False) -> None:
+async def ingest(
+    version_id: uuid.UUID, should_abort: Callable[[], bool] = lambda: False, final_attempt: bool = False
+) -> None:
+    """Read, screen and index one version. `final_attempt`: a transient failure now fails it instead of retrying."""
     s = get_settings()
     async with system_session() as sdb:  # the job carries only a version id: find whose it is
         whose = (
@@ -219,6 +224,11 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             # The extractor may leave large renditions (a video's playback copy) in `work`; removed on any exit.
             with tempfile.TemporaryDirectory(prefix="everydoc-out-") as work:
                 async with read_upload(v.storage_key) as path:
+                    if malware.enabled():  # before any parser touches the bytes
+                        await set_state(db, version_id, "processing", stage_detail="Checking for viruses")
+                        await malware.scan(path)
+                        await set_state(db, version_id, "processing", stage_detail="Reading the file")
+                    check()
                     result: ExtractResult = await asyncio.to_thread(
                         run_sandboxed,
                         handler.extract,
@@ -305,8 +315,8 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 message = f"This recording is longer than the {minutes} minutes your plan has left."
             await set_state(db, version_id, "failed", error_code=e.code, error_detail=message, stage_detail=None)
             await _give_back(db, version_id, owner_id, taken)
-            if e.code == BLOCKED:
-                await forget_blocked(db, version_id)
+            if e.code in REFUSED:
+                await forget_blocked(db, version_id, e.code)
         except (Cancelled, asyncio.CancelledError) as e:
             # procrastinate aborts an async job by cancelling its task, so a cancel usually arrives as CancelledError.
             stopped.set()
@@ -317,8 +327,19 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                 raise
         except TransientError:
             await db.rollback()
-            await set_state(db, version_id, "queued", stage_detail="Retrying")
-            raise  # procrastinate retries with backoff
+            if not final_attempt:
+                await set_state(db, version_id, "queued", stage_detail="Retrying")
+                raise  # procrastinate retries with backoff
+            log.warning("ingest_gave_up", extra={"version_id": str(version_id)})
+            await set_state(
+                db,
+                version_id,
+                "failed",
+                error_code="unavailable",
+                error_detail="The file couldn't be processed right now. Try again later.",
+                stage_detail=None,
+            )
+            await _give_back(db, version_id, owner_id, taken)
         except Exception:
             log.exception("ingest_failed", extra={"version_id": str(version_id)})
             await db.rollback()

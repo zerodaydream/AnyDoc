@@ -334,6 +334,7 @@ async def _shared_document(db: AsyncSession, link: SharedLink) -> tuple[Document
             .join(DocumentVersion, DocumentVersion.document_id == Document.id)
             .where(
                 DocumentVersion.id == link.version_id,
+                DocumentVersion.status == "ready",  # never a file still being scanned and read, or a refused one
                 Document.owner_id == link.owner_id,
                 Document.workspace_id == link.workspace_id,
             )

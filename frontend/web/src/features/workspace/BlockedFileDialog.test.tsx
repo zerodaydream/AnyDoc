@@ -3,9 +3,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { useUi } from '../../stores/ui'
-import { BlockedFileDialog } from './BlockedFileDialog'
+import { BlockedFileDialog, REFUSED } from './BlockedFileDialog'
 
 describe('BlockedFileDialog', () => {
+  it('covers every refusal the server deletes: pictures, malware, unscannable', () => {
+    expect([...REFUSED].sort()).toEqual(['content_blocked', 'malware_found', 'scan_incomplete'])
+  })
+
   it('shows the reason and deletes the conversation when closed', async () => {
     const del = vi.spyOn(api, 'deleteSession').mockResolvedValue({ document_deleted: true })
     const open = vi.fn()

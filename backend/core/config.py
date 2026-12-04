@@ -203,6 +203,11 @@ class Settings(BaseSettings):
     moderation_enabled: bool = True
     moderation_threshold: float = Field(0.85, gt=0, le=1)
     moderation_max_pictures: int = 32
+    # Malware scan (backend/moderation/malware.py): every upload is streamed to clamd before it is read. Empty
+    # CLAMD_ADDRESS = off. CLAMD_STREAM_MAX_MB must equal clamd's StreamMaxLength and cover the largest upload.
+    clamd_address: str = ""  # host:port, e.g. clamav:3310
+    clamd_timeout_s: int = Field(300, ge=5)
+    clamd_stream_max_mb: int = Field(520, ge=1, le=2000)  # clamd can't scan files over 2 GB
     # Documents up to this many tokens are sent whole; bigger ones send the best passages that fill it.
     full_context_token_budget: int = 30_000
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)
@@ -272,6 +277,14 @@ class Settings(BaseSettings):
     @classmethod
     def _split_list(cls, v: object) -> object:
         return [o.strip() for o in v.split(",") if o.strip()] if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _scan_covers_uploads(self) -> "Settings":
+        """With scanning on, the largest upload must fit in one clamd stream, or it could never pass."""
+        largest = max(self.max_upload_mb, self.max_video_mb)
+        if self.clamd_address and self.clamd_stream_max_mb < largest:
+            raise ValueError(f"CLAMD_STREAM_MAX_MB {self.clamd_stream_max_mb} is below the largest upload, {largest}")
+        return self
 
     @field_validator("rate_limits")
     @classmethod

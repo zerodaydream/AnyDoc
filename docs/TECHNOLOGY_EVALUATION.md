@@ -1180,3 +1180,61 @@ A 404 means already gone.
 
 **Not verified.** A live Resend send (needs an account, a key and a verified everydocai.com domain). Deleting a real
 Supabase user. Delivery and spam placement of the emails.
+
+## D34. Malware scan with ClamAV clamd over TCP (no new Python dependency) — added 2026-12-04
+**Choice.** Each upload is streamed to `clamd` with the INSTREAM command before any parser reads it
+(`backend/moderation/malware.py`, about 90 lines on asyncio streams). The daemon is the official Cisco Talos image
+`clamav/clamav-debian:1.5`, a compose service in the `full` and `scan` profiles.
+- *Licence*: ClamAV is GPL-2.0. It runs unmodified as a separate service and we speak to it over a socket, so no GPL
+  code is linked into ours. The hosted-path rule (no AGPL/SSPL) is met.
+- *Why our own client*: the PyPI clients (`clamd`, `pyclamd`) are old, synchronous and unmaintained. The protocol
+  fits in a few lines.
+- *Why not a cloud scanner* (VirusTotal and similar): it would send users' private files to a third party. Our
+  promise is that files leave only for the model calls the user asked for.
+
+**Protocol, verified 2026-12-04** (docs.clamav.net/manual/Usage/ClamdProtocol.html and the clamd man page):
+- `zINSTREAM\0`, then chunks, each "a 4-byte unsigned length in network byte order" followed by the data. End
+  "with a zero-length chunk: `00 00 00 00`".
+- Replies use the same terminator (NUL): `stream: OK` or `stream: <name> FOUND`. Over `StreamMaxLength` clamd replies
+  `INSTREAM size limit exceeded` and closes the connection.
+- "clamd does not currently protect or authenticate traffic coming over the TCP socket": the port is published on
+  127.0.0.1 only, and otherwise stays on the compose network.
+
+**Image, verified 2026-12-04.**
+- Docker Hub tag lists: `clamav/clamav:1.5` is amd64 only. `clamav/clamav-debian:1.5` has amd64, arm64 and ppc64le.
+  That covers the M2 and an Oracle Ampere demo host.
+- Its Dockerfile and entrypoint (github.com/Cisco-Talos/clamav-docker, `clamav/1.5/debian`) set `TCPSocket 3310` and
+  write any `CLAMD_CONF_<Option>` env var into clamd.conf. It also runs freshclam, which checks for new signatures
+  once a day (`FRESHCLAM_CHECKS`), and has `HEALTHCHECK --start-period=6m`. The `1.5` tag ships with signatures
+  preloaded.
+- RAM, from Cisco's Docker docs (figures dated 2020): "upwards of 1.2 GiB" to load signatures, doubled briefly
+  during a reload. Minimum 3 GiB, preferred 4 GiB per container. We set `ConcurrentDatabaseReload no`, which keeps
+  RAM at a single copy: scans wait during the reload and the worker retries.
+
+**Configuration** (compose env; defaults from clamd.conf.sample, main branch):
+- `StreamMaxLength` and `MaxFileSize` are both 520M (defaults 100M). `CLAMD_STREAM_MAX_MB=520` must match, and a
+  settings check refuses a value below the largest upload (video, 500 MB).
+- `MaxScanSize 1500M` (default 400M) applies to the data inside archives.
+- `AlertExceedsMax yes`: a file over a limit gets `Heuristics.Limits.Exceeded…`. The docs don't say what clamd
+  returns for an oversized file without this option (the clamscan docs say "skipped and assumed clean"). So we
+  turn it on and refuse such a file (`scan_incomplete`), never pass it. That covers zip bombs and deep nesting.
+  Over 2 GB clamd can't scan at all; uploads stop at 500 MB.
+
+**Behaviour.**
+- Clean: the file is read. FOUND: `malware_found`. Over a limit: `scan_incomplete`. Both refusals keep nothing,
+  like moderation refusals: the original is deleted, the names are blanked, and an audit row records only the
+  reason. The open conversation shows the dialog.
+- Unreachable, timeout (`CLAMD_TIMEOUT_S`, 300 s) or an `… ERROR` reply: `TransientError`, retried 4 times with
+  waits of 5 s, 25 s, ~2 min and ~10 min. On the last attempt the version fails with `unavailable` and the quota is
+  given back. A file is never skipped.
+- Reuse of an identical earlier upload only matches a version built while scanning was on (`reuse.stamp`).
+- Shared document links serve only `ready` versions.
+
+**Measured 2026-12-04** (ClamAV 1.5.5, signatures 28197, arm64 Docker on the M2, 3.8 GiB VM):
+- Ready (PONG) about 30 s after start; about 1.0 GiB RAM.
+- EICAR → `malware_found`, bare (0.64 s) and zipped (0.01 s). Clean text 0.03 s.
+- A random 200 MB file: clean in 7.3 s. attention.pdf (2.2 MB): 10.3 s on its first scan, then 0.06–0.29 s.
+- 243 backend tests (API, moderation, PPTX, XLSX, video, shares) passed with CLAMD_ADDRESS pointing at it.
+
+**Not verified.** Scan time for a real 500 MB video, large real-world Office files hitting
+`Heuristics.Limits.Exceeded`, RAM during a daily reload.

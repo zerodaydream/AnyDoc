@@ -9,7 +9,7 @@ import { Home } from '../features/home/Home'
 import { Sidebar } from '../features/sessions/Sidebar'
 import { FileIcon } from '../components/FileIcon'
 import { Wordmark } from '../components/Logo'
-import { BLOCKED, BlockedFileDialog } from '../features/workspace/BlockedFileDialog'
+import { BlockedFileDialog, REFUSED } from '../features/workspace/BlockedFileDialog'
 import { ProcessingState } from '../features/workspace/ProcessingState'
 import { api, TERMINAL, type SessionOut } from '../lib/api'
 import { useUi } from '../stores/ui'
@@ -135,7 +135,8 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
   }, [sessions.isSuccess, session, openSession])
 
   if (!session || !doc.data) return null
-  if (doc.data.error?.code === BLOCKED) return <BlockedFileDialog sessionId={session.id} message={doc.data.error.message} />
+  const refused = doc.data.error && REFUSED.has(doc.data.error.code) ? doc.data.error : null
+  if (refused) return <BlockedFileDialog sessionId={session.id} message={refused.message} />
   // Both panes enter softly on open: the conversation first, the document a beat later (.ad-enter in index.css).
   const chat = (
     <div className="ad-enter flex h-full flex-col">

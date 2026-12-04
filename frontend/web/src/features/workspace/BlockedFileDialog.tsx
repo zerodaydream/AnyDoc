@@ -3,7 +3,8 @@ import { Dialog } from '../../components/ui/Dialog'
 import { api } from '../../lib/api'
 import { useUi } from '../../stores/ui'
 
-export const BLOCKED = 'content_blocked'
+/** Upload refusals that keep nothing (backend pipeline REFUSED): explicit pictures, malware, a file not scannable. */
+export const REFUSED = new Set(['content_blocked', 'malware_found', 'scan_incomplete'])
 
 /** Shown when the server refused an upload's content; closing it deletes the conversation and its document. */
 export function BlockedFileDialog({ sessionId, message }: { sessionId: string; message: string }) {

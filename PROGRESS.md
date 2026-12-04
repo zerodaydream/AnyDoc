@@ -42,10 +42,46 @@ Read this first every session. Update it last.
   scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
-  (10) load + large-file tests. **Part 4b (tenant isolation + RLS) committed. Parts 6 + 7 built and tested, uncommitted.** **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
-  review.**
+  (10) load + large-file tests. Parts 4b (tenant isolation + RLS), 6 and 7 committed; part 5 (ClamAV) committed. **Part 1 done and pushed. Part 2 (auth) built and tested,
+  uncommitted, awaiting owner review.**
 
-## M-Prod parts 6 + 7 — Rate limits, retention, account deletion (2026-12-04, D33, migration 0019, uncommitted)
+## M-Prod part 5 — Malware scan with ClamAV (2026-12-04, D34, committed)
+- `backend/moderation/malware.py`: each upload is streamed to clamd (INSTREAM over TCP, our own ~90-line asyncio
+  client, no new dependency) in the worker, after it is fetched and before any parser or the sandbox sees it.
+  - Clean: reading goes on.
+  - `stream: <name> FOUND` → `malware_found`.
+  - `Heuristics.Limits.Exceeded…`, a size-limit error, or a file over `CLAMD_STREAM_MAX_MB` → `scan_incomplete`.
+  - Both keep nothing, like the moderation refusals (`pipeline.REFUSED`): original deleted, names blanked, audit
+    `document.blocked` with `{"reason": code}`, quota given back. The conversation shows the refused-file dialog.
+  - Unreachable, timeout or `… ERROR` → retried (`ScannerUnavailable`, a `TransientError`), never skipped.
+- Worker retries: `ingest_task` now tells `ingest` when it's the last attempt (procrastinate `job.attempts` reached
+  `RETRIES`=4). A transient failure then fails the version with `unavailable` and gives the quota back. This fixes a
+  bug: before, an outage that outlasted the retries left the document "queued" forever.
+- Shared document links serve only `ready` versions, so never a file still being scanned, or one refused later.
+- Reuse of an identical upload's index requires a twin built while scanning was on (`reuse.stamp` includes it).
+- Config: `CLAMD_ADDRESS` (empty = off; the worker logs `malware_scan_off` at start), `CLAMD_TIMEOUT_S` 300,
+  `CLAMD_STREAM_MAX_MB` 520. A settings check refuses a stream limit below the largest upload.
+- Compose: a `clamav` service (`clamav/clamav-debian:1.5`, amd64 + arm64) in profiles `full` and `scan`, port
+  127.0.0.1:3310 only, `clamav_db` volume. Its clamd.conf is set through `CLAMD_CONF_*` env: stream and file size
+  520M, scan size 1500M, `AlertExceedsMax yes`, `ConcurrentDatabaseReload no`. The full-stack worker gets
+  `CLAMD_ADDRESS=clamav:3310`. Native dev: `docker compose --profile scan up -d clamav`, then
+  `CLAMD_ADDRESS=127.0.0.1:3310`.
+- Tests: `test_malware.py` (19). Covers protocol framing against a fake clamd (multi-chunk), every reply kind, size
+  pre-check, errors, silence and unreachable all retried, off mode, the config check, the reuse stamp, an infected
+  upload refused before any parsing and keeping nothing, a clean upload scanned then ready, and a scanner outage
+  retried then failed cleanly. Plus a share test (non-ready version not served) and a frontend `REFUSED` test.
+- Live check 2026-12-04 (ClamAV 1.5.5, signatures 28197, Docker on the M2 with 3.8 GiB): clamd answered PONG
+  about 30 s after start, using about 1.0 GiB RAM. The `CLAMD_CONF_*` values were confirmed in the container's
+  clamd.conf.
+  - EICAR → `malware_found`, both bare (0.64 s) and inside a zip.
+  - Clean text, a random 200 MB file (7.3 s, clean) and attention.pdf (2.2 MB) passed. The PDF took 10.3 s on its
+    first scan and 0.06–0.29 s after that.
+  - 243 API, moderation, PPTX, XLSX, video and share tests passed with every upload going through the live clamd.
+    No false refusals.
+- Not verified: scan time for a 500 MB real video, large real-world Office files (only generated test files ran),
+  RAM during a daily signature reload.
+
+## M-Prod parts 6 + 7 — Rate limits, retention, account deletion (2026-12-04, D33, migration 0019, committed e24336b)
 Owner decisions (2026-12-04):
 - Warnings by email: an email provider now (Resend).
 - Account deletion keeps a 7-day grace period with restore.
@@ -111,7 +147,7 @@ Owner decisions (2026-12-04):
 - Another tab open during a deletion request gets 423 errors until reload.
 - Limiter cost under load is untested (part 10).
 
-## M-Prod part 4b — Tenant isolation tests (2026-12-04, branch `feature/dictation-feature`, uncommitted)
+## M-Prod part 4b — Tenant isolation tests (2026-12-04, branch `feature/dictation-feature`, committed e72a0e1 + 0e53b31)
 - `backend/tests/test_isolation.py` (6 tests):
   - **Table guard:** every table has `owner_id` + `workspace_id` unless it is listed in `UNSCOPED` with a reason
     (invites, users, workspaces, profiles, subscriptions, usage).

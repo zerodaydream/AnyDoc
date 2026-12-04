@@ -14,6 +14,8 @@ log = logging.getLogger("backend.worker")
 async def main() -> None:
     setup_logging()
     s = get_settings()
+    if not s.clamd_address:  # fine in dev; a hosted worker must scan (D34)
+        log.warning("malware_scan_off")
     setup_otel(s, "worker")  # ingest jobs are @traced, so each job becomes a trace with its stages as spans
     if s.embed_provider == "local":
         from backend.indexing.embeddings import get_embedder

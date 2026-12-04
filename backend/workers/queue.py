@@ -11,16 +11,20 @@ from backend.core.errors import TransientError
 app = procrastinate.App(connector=procrastinate.PsycopgConnector(conninfo=get_settings().psycopg_dsn))
 
 
+RETRIES = 4  # waits 5 s, 25 s, ~2 min, ~10 min: rides out a scanner or storage restart
+
+
 @app.task(
     name="ingest",
     queue="ingest",
     pass_context=True,
-    retry=RetryStrategy(max_attempts=4, exponential_wait=5, retry_exceptions={TransientError}),
+    retry=RetryStrategy(max_attempts=RETRIES, exponential_wait=5, retry_exceptions={TransientError}),
 )
 async def ingest_task(context: JobContext, version_id: str) -> None:
     from backend.ingestion.pipeline import ingest
 
-    await ingest(uuid.UUID(version_id), should_abort=context.should_abort)
+    final = context.job.attempts >= RETRIES  # procrastinate stops retrying once attempts reach max_attempts
+    await ingest(uuid.UUID(version_id), should_abort=context.should_abort, final_attempt=final)
 
 
 @app.periodic(cron="17 3 * * *")  # daily, 03:17 UTC (off the hour, when the queue is quiet)

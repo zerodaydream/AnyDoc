@@ -180,3 +180,19 @@ async def test_a_link_keeps_the_theme_it_was_shared_in(client: Any) -> None:
     again = (await client.post("/api/shares", json={"session_id": doc["sid"]})).json()
     assert again["token"] == link["token"] and again["theme"] == "dark"  # re-sharing takes the current theme
     assert (await client.post("/api/shares", json={"session_id": doc["sid"], "theme": "blue"})).status_code == 422
+
+
+async def test_a_document_link_never_serves_a_version_that_is_not_ready(client: Any) -> None:
+    from backend.core.models import DocumentVersion
+
+    doc, hist = await _conversation(client)
+    link = (await client.post("/api/shares", json={"session_id": doc["sid"], "access": "document"})).json()
+    base = f"/api/public/shares/{link['token']}"
+    assert (await client.get(f"{base}/file")).status_code == 200
+    async with system_session() as db:  # e.g. refused by a later scan, or a re-read in progress
+        await db.execute(
+            update(DocumentVersion).where(DocumentVersion.document_id == doc["id"]).values(status="failed")
+        )
+        await db.commit()
+    assert (await client.get(f"{base}/file")).status_code == 404
+    assert (await client.get(base)).json()["document"] is None

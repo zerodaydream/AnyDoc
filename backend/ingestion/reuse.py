@@ -34,9 +34,11 @@ def _code() -> str:
 
 
 def stamp(vision: bool) -> str:
-    """Fingerprint of the reading code, the models and the plan's vision setting, kept in the version's meta."""
+    """Fingerprint of the reading code, the models, the plan's vision setting and whether uploads are virus-scanned
+    (an unscanned twin is never reused once scanning is on), kept in the version's meta."""
     s = get_settings()
-    return hashlib.sha256(f"{_code()}|{s.embed_model}|{s.vision_model}|{vision}".encode()).hexdigest()[:16]
+    scanned = bool(s.clamd_address)
+    return hashlib.sha256(f"{_code()}|{s.embed_model}|{s.vision_model}|{vision}|{scanned}".encode()).hexdigest()[:16]
 
 
 async def find_twin(db: AsyncSession, v: DocumentVersion, build: str) -> DocumentVersion | None:
