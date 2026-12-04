@@ -12,12 +12,15 @@ export function loadKatex(): Promise<Katex> {
   return loading
 }
 
+/** Drop `\label{…}`: KaTeX has no cross-references and would print it in red. A half-streamed one goes too. */
+export const stripLabels = (tex: string) => tex.replace(/\\label\s*(\{[^{}]*\}?)?/g, '')
+
 /** KaTeX HTML for `tex`, memoised: answers re-render on every streamed word. */
 export function renderTeX(k: Katex, tex: string, display: boolean): string {
   const key = `${display ? 'D' : 'I'}${tex}`
   let html = cache.get(key)
   if (html === undefined) {
-    html = k.renderToString(tex, { displayMode: display, throwOnError: false, trust: false, strict: 'ignore', output: 'htmlAndMathml' })
+    html = k.renderToString(stripLabels(tex), { displayMode: display, throwOnError: false, trust: false, strict: 'ignore', output: 'htmlAndMathml' })
     if (cache.size > 500) cache.clear()
     cache.set(key, html)
   }
@@ -71,7 +74,7 @@ export function closeTeX(tex: string): string {
 /** KaTeX HTML, or null when the TeX doesn't parse. */
 export function tryTeX(k: Katex, tex: string, display = false): string | null {
   try {
-    return k.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, strict: 'ignore', output: 'html' })
+    return k.renderToString(stripLabels(tex), { displayMode: display, throwOnError: true, trust: false, strict: 'ignore', output: 'html' })
   } catch {
     return null
   }

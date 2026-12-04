@@ -34,16 +34,24 @@ function linkError(code: string | null, text: string): string {
 }
 
 let client: SupabaseClient | null = null
+let clientPromise: Promise<SupabaseClient> | null = null
 let token: string | null = null
 const signedOut = new Set<() => void>()
 
-/** The Supabase client, created once (loaded only when the server uses Supabase, so local builds never fetch it). */
-export async function supabaseClient(cfg: AuthConfig): Promise<SupabaseClient> {
-  if (!client) {
-    const { createClient } = await import('@supabase/supabase-js')
-    client = createClient(cfg.supabase_url, cfg.supabase_anon_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
-  }
-  return client
+/**
+ * The Supabase client, created once (loaded only when the server uses Supabase, so local builds never fetch it).
+ * The promise is shared so concurrent callers can't each create a client that refreshes the same single-use token.
+ */
+export function supabaseClient(cfg: AuthConfig): Promise<SupabaseClient> {
+  clientPromise ??= import('@supabase/supabase-js').then(
+    ({ createClient }) =>
+      (client = createClient(cfg.supabase_url, cfg.supabase_anon_key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })),
+    (err: unknown) => {
+      clientPromise = null // a failed chunk load may succeed next time
+      throw err
+    },
+  )
+  return clientPromise
 }
 
 export function setToken(t: string | null) {

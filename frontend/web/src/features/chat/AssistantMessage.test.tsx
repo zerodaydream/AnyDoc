@@ -29,6 +29,16 @@ describe('AssistantMessage', () => {
     expect(screen.getByText(/third quarter was \$4\.2M/)).toBeInTheDocument()
   })
 
+  it('puts the pill of a sentence ending in a displayed equation inside its box, with the period', async () => {
+    const { container } = render(<AssistantMessage id="eq" status="answered" segments={[{ text: 'It is defined as \\[ L = (a + b) / 2 \\].', citations: [cite] }]} />)
+    await waitFor(() => expect(container.querySelector('.ad-eq .katex')).not.toBeNull())
+    expect(container.querySelector('.ad-eq [aria-label^="Citation 1"]')).not.toBeNull()
+    expect(container.querySelector('.ad-eq .katex')?.textContent).toContain('.')
+    const outside = container.querySelector('article p')!.cloneNode(true) as HTMLElement
+    outside.querySelectorAll('.ad-eq').forEach((e) => e.remove())
+    expect(outside.textContent?.trim()).toBe('It is defined as') // no stray period under the box
+  })
+
   it('keeps the last word and its citation pills together', () => {
     const { container } = render(
       <AssistantMessage id="m5" status="answered" segments={[{ text: 'Adam was used to train it.', citations: [cite, cite] }]} />,
@@ -215,6 +225,20 @@ describe('EveryDoc mark beside the answer', () => {
     expect(container.querySelector('[aria-label^="Citation 1"]')).toBeNull()
     await waitFor(() => expect(shown()).toContain(burst), { timeout: 9000 }) // animation frames are slow under load
     await waitFor(() => expect(container.querySelector('[aria-label^="Citation 1"]')).not.toBeNull())
+  })
+
+  it('stops thinking once the stream ends, and reveals an answer that arrived with the end', { timeout: 20_000 }, async () => {
+    // A fast model (Groq) sends its reasoning, then the whole answer and `done` together, while the reasoning is
+    // still far from shown: the answer used to stay hidden for good and "Thinking" kept animating.
+    const reasoning = Array.from({ length: 30 }, (_, i) => `Reasoning line ${i} about the passage.`).join('\n')
+    const props = { id: 'fast', reasoning, thinkingStartedAt: Date.now() - 3000, thinkingMs: 2500, live: true }
+    const { container, rerender } = render(<AssistantMessage {...props} status="streaming" segments={[]} />)
+    expect(screen.getByText('Thinking')).toBeInTheDocument()
+    rerender(<AssistantMessage {...props} status="answered" segments={[{ text: 'The answer is forty two.', citations: [] }]} />)
+    expect(screen.queryByText('Thinking')).toBeNull()
+    expect(screen.getByText('Thought')).toBeInTheDocument()
+    await waitFor(() => expect(container.querySelector('article')).toHaveTextContent('The answer is forty two.'), { timeout: 9000 })
+    await waitFor(() => expect(container.querySelector('article')).toHaveAttribute('aria-busy', 'false'), { timeout: 9000 })
   })
 
   it('does not replay the arrival for saved answers', () => {

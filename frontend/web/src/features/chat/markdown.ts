@@ -15,6 +15,7 @@ export type Run = {
   href?: string
   math?: 'inline' | 'display' // text is TeX source, without its delimiters (a \begin{env} keeps them)
   open?: boolean // math whose closer hasn't streamed in yet
+  punct?: string // a displayed equation's closing punctuation ("\[ x \]."), typeset inside its box
 }
 export type Align = 'left' | 'center' | 'right' | null
 export type ListItem = { depth: number; ordered: boolean; num: number; runs: Run[] }
@@ -88,6 +89,13 @@ function inlineLines(lines: Line[], partial: boolean): Run[] {
 type MathSpan = { display: boolean; tex: string; texAt: number; end: number; open?: boolean }
 
 /**
+ * A whole equation written inline (`\( L = -\frac{1}{K} \sum ... \)`): a relation plus a fraction, sum, product,
+ * integral or limit. It is shown displayed, in its own box, as the prompt asks; symbols and short terms stay inline.
+ */
+export const isEquation = (tex: string) =>
+  /\\(d?frac|sum|prod|int|oint|lim)(?![a-zA-Z])/.test(tex) && /(^|[^<>!=\\])=(?!=)|\\(approx|equiv|propto|leq?|geq?)(?![a-zA-Z])/.test(tex)
+
+/**
  * A math span starting at `i`, or null. While streaming, an opener whose closer hasn't arrived yet takes the rest
  * of the text (`open`), so the equation builds up as it streams.
  * Single `$` follows Pandoc: a non-space after the opener, a non-space before the closer and no digit after it,
@@ -102,10 +110,13 @@ function mathAt(text: string, i: number, partial: boolean): MathSpan | null {
   for (const [open, close, display] of pairs) {
     if (!text.startsWith(open, i)) continue
     const end = text.indexOf(close, i + open.length)
-    if (end < 0) return partial ? { display, tex: text.slice(i + open.length), texAt: i + open.length, end: text.length, open: true } : null
+    if (end < 0) {
+      const rest = text.slice(i + open.length) // still streaming: boxed as soon as it reads as an equation
+      return partial ? { display: display || isEquation(rest), tex: rest, texAt: i + open.length, end: text.length, open: true } : null
+    }
     const tex = text.slice(i + open.length, end)
     if (!tex.trim()) return null
-    return { display, tex, texAt: i + open.length, end: end + close.length }
+    return { display: display || isEquation(tex), tex, texAt: i + open.length, end: end + close.length }
   }
   const env = /^\\begin\{([a-zA-Z*]+)\}/.exec(text.slice(i))
   if (env) {
@@ -118,7 +129,8 @@ function mathAt(text: string, i: number, partial: boolean): MathSpan | null {
     for (let j = text.indexOf('$', i + 1); j > 0; j = text.indexOf('$', j + 1)) {
       if (/\s/.test(text[j - 1]) || text[j - 1] === '\\') continue
       if (/\d/.test(text[j + 1] ?? '')) return null
-      return { display: false, tex: text.slice(i + 1, j), texAt: i + 1, end: j + 1 }
+      const tex = text.slice(i + 1, j)
+      return { display: isEquation(tex), tex, texAt: i + 1, end: j + 1 }
     }
   }
   return null
@@ -152,8 +164,11 @@ export function inline(text: string, start: number, partial = false, style: Omit
     const m = !style.code && mathAt(text, i, partial)
     if (m) {
       flush(at)
-      runs.push({ ...style, math: m.display ? 'display' : 'inline', text: m.tex, start: start + m.texAt, ...(m.open && { open: true }) })
-      i = m.end
+      // A sentence ending in a displayed equation ("... as \[ x \].") keeps its period with the equation, so the
+      // period and the citation pills don't drop to a line of their own under the box.
+      const punct = m.display && !m.open ? /^[.,;:](?=\s|$)/.exec(text.slice(m.end))?.[0] : undefined
+      runs.push({ ...style, math: m.display ? 'display' : 'inline', text: m.tex, start: start + m.texAt, ...(m.open && { open: true }), ...(punct && { punct }) })
+      i = m.end + (punct?.length ?? 0)
       bufStart = start + i
       continue
     }

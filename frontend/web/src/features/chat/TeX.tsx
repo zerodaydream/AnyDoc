@@ -22,9 +22,10 @@ function useTeXHtml(k: Katex | null, tex: string, display: boolean, open: boolea
  * One LaTeX span or displayed equation in an answer. A displayed one sits in a bordered box with its citation
  * pills (`after`) at the right. Until KaTeX has loaded, space is held instead of flashing the source.
  */
-export function TeX({ tex, display, after, open = false }: { tex: string; display: boolean; after?: ReactNode; open?: boolean }) {
+export function TeX({ tex, display, after, open = false, punct }: { tex: string; display: boolean; after?: ReactNode; open?: boolean; punct?: string }) {
   const k = useKatex()
-  const html = useTeXHtml(k, tex, display, open)
+  // Closing punctuation goes inside the equation, as in print: `\text{.}` keeps the reading font and spacing.
+  const html = useTeXHtml(k, punct ? `${tex}\\,\\text{${punct}}` : tex, display, open)
   if (!display) {
     return html ? <span dangerouslySetInnerHTML={{ __html: html }} /> : <span className="inline-block w-8" aria-hidden />
   }

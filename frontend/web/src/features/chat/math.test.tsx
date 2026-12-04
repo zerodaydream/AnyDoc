@@ -2,12 +2,20 @@ import { render, waitFor } from '@testing-library/react'
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
 import { inline, joinSegments, parse, type Run } from './markdown'
-import { closeTeX, quoteParts, quoteTeX, renderTeX, tryTeX } from './katexRender'
+import { closeTeX, quoteParts, quoteTeX, renderTeX, stripLabels, tryTeX } from './katexRender'
 import { MathText, QuoteText, TeX } from './TeX'
 
 const maths = (runs: Run[]) => runs.filter((r) => r.math).map((r) => [r.math, r.text])
 
 describe('math in answers', () => {
+  it('drops \\label so KaTeX does not print it as an error', () => {
+    expect(stripLabels('x = 1, \\label{eq:generate}')).toBe('x = 1, ')
+    expect(stripLabels('x \\label{eq:gen')).toBe('x ')
+    const html = renderTeX(katex, '\\hat{z}_H = z_L, \\label{eq:generate}', true)
+    expect(html).not.toContain('katex-error')
+    expect(html).not.toContain('label')
+  })
+
   it('reads inline \\( \\), $ and displayed \\[ \\], $$, \\begin{env} with source offsets', () => {
     const src = 'Loss \\(\\mathcal{L}_{ID}\\) and $x^2$ then \\[a+b\\] and $$c$$ and \\begin{aligned} a &= b \\end{aligned}.'
     const runs = inline(src, 0)
@@ -19,6 +27,20 @@ describe('math in answers', () => {
       ['display', '\\begin{aligned} a &= b \\end{aligned}'],
     ])
     for (const r of runs) expect(src.slice(r.start, r.start + r.text.length)).toBe(r.text)
+  })
+
+  it('boxes a whole equation written inline, keeps symbols and short terms inline', () => {
+    const src =
+      'Losses \\( \\mathcal{L}_{\\text{CE}}^{H} = -\\frac{1}{K} \\sum_{i=1}^K y_{i,j} \\log (p_{i,j}^h) \\) and \\( \\mathcal{L}_{\\text{CE}} \\), half \\(\\frac{1}{2}\\), \\(a = b\\), $\\sum_i x_i \\le 1$.'
+    expect(maths(inline(src, 0)).map(([kind]) => kind)).toEqual(['display', 'inline', 'inline', 'inline', 'display'])
+    // While streaming, it is boxed as soon as it reads as an equation.
+    expect(maths(inline('so \\( L = \\frac{1}{K', 0, true))).toEqual([['display', ' L = \\frac{1}{K']])
+  })
+
+  it('keeps the period after a displayed equation, and its citation pill, inside the box', () => {
+    const runs = inline('defined as \\[ L = (a + b) / 2 \\]. Next \\[ c \\].5 and \\[ d \\], so', 0)
+    expect(runs.filter((r) => r.math).map((r) => r.punct)).toEqual(['.', undefined, ','])
+    expect(runs.map((r) => (r.math ? '' : r.text)).join('|')).toBe('defined as || Next ||.5 and || so')
   })
 
   it('leaves prices and escaped dollars as text', () => {

@@ -3,7 +3,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
+import type { Me } from '../../lib/auth'
+import { useAccount } from '../../stores/account'
 import { useUi } from '../../stores/ui'
+import { usePlansDialog } from '../plans/plan'
 import { Sidebar } from './Sidebar'
 
 function show(onClose?: () => void) {
@@ -47,5 +50,31 @@ describe('Sidebar hide button', () => {
     show()
     await userEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
     expect(useUi.getState().sidebarOpen).toBe(false)
+  })
+})
+
+describe('Sidebar account row', () => {
+  const me: Me = {
+    email: 'a@b.co',
+    username: 'ana',
+    workspace_id: 'w',
+    provider: 'supabase',
+    plan: { plan: 'pro', status: 'active', period_end: null, limits: { questions_per_day: 100 }, usage: { questions_day: 0 }, models: null },
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useAccount.setState({ me: null, signOut: null })
+  })
+
+  it('opens plans from the meter and the profile from the rest of the row, never both', async () => {
+    useAccount.setState({ me, signOut: async () => {} })
+    useUi.setState({ profile: false })
+    usePlansDialog.setState({ open: false })
+    show()
+    await userEvent.click(screen.getByTestId('plan'))
+    expect(usePlansDialog.getState().open).toBe(true)
+    expect(useUi.getState().profile).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Open profile' }))
+    expect(useUi.getState().profile).toBe(true)
   })
 })

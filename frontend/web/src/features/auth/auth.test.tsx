@@ -26,7 +26,7 @@ const fake = vi.hoisted(() => {
   }
   return { state, auth }
 })
-vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: fake.auth }) }))
+vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ auth: fake.auth })) }))
 
 const SUPA: AuthConfig = { provider: 'supabase', supabase_url: 'https://p.supabase.co', supabase_anon_key: 'anon', signup_open: false }
 const ME = { email: 'ada@example.com', username: 'ada', workspace_id: 'w1', provider: 'supabase' }
@@ -188,6 +188,17 @@ describe('auth gate', () => {
       }),
     )
     expect(await screen.findByText('new@example.com')).toBeInTheDocument()
+  })
+})
+
+describe('supabaseClient', () => {
+  it('creates one client for concurrent callers (StrictMode runs the gate effect twice)', async () => {
+    vi.resetModules()
+    const { supabaseClient: fresh } = await import('../../lib/auth')
+    const { createClient } = await import('@supabase/supabase-js')
+    const [a, b] = await Promise.all([fresh(SUPA), fresh(SUPA)])
+    expect(a).toBe(b)
+    expect(createClient).toHaveBeenCalledOnce()
   })
 })
 

@@ -311,22 +311,29 @@ function Account({ onNavigate }: { onNavigate?: () => void }) {
   const name = me.username ?? me.email ?? 'Account'
   return (
     <div className="flex items-center gap-1 border-t border-line px-2 py-2">
-      <button
-        type="button"
-        onClick={() => {
-          openProfile(true)
-          onNavigate?.()
-        }}
-        aria-label="Open profile"
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-surface"
-      >
+      {/* The profile button overlays the whole row; the plan meter is its own button stacked above it, never inside
+          it (a button inside a button is invalid HTML and a meter click would open the profile too). */}
+      <div className="relative flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 has-[>button:hover]:bg-surface">
+        <button
+          type="button"
+          onClick={() => {
+            openProfile(true)
+            onNavigate?.()
+          }}
+          aria-label="Open profile"
+          className="absolute inset-0 rounded-lg"
+        />
         <Avatar size={28} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[0.8125rem] text-fg">{name}</div>
           {me.username && me.email && <div className="truncate text-[0.75rem] text-muted">{me.email}</div>}
-          {plan && <UsageMeter plan={plan} />}
+          {plan && (
+            <div className="relative">
+              <UsageMeter plan={plan} />
+            </div>
+          )}
         </div>
-      </button>
+      </div>
       <Tooltip content="Sign out" side="right">
         <button
           onClick={() => void signOut()}

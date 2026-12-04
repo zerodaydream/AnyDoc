@@ -27,6 +27,7 @@ export function useRevealed(id: string, total: number, live: boolean, receiving 
   useEffect(() => {
     target.current = total // read by the animation frame loop
   })
+  const behind = total > shown
 
   useEffect(() => {
     if (!animate) return
@@ -61,7 +62,9 @@ export function useRevealed(id: string, total: number, live: boolean, receiving 
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [id, animate, receiving])
+    // `behind` restarts a loop that stopped once caught up: a held-back answer (target 0) whose text is released
+    // after the stream ended would otherwise never be revealed.
+  }, [id, animate, receiving, behind])
 
   return animate ? Math.min(shown, total) : total
 }

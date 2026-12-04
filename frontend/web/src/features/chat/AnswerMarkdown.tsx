@@ -117,7 +117,7 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
     if (p.math) {
       return (
         <span key={p.start}>
-          {p.math === 'display' ? <TeX tex={p.text} display after={pills} open={p.open} /> : <TeX tex={p.text} display={false} open={p.open} />}
+          {p.math === 'display' ? <TeX tex={p.text} display after={pills} open={p.open} punct={p.punct} /> : <TeX tex={p.text} display={false} open={p.open} />}
           {p.math !== 'display' && pills}
         </span>
       )

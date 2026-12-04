@@ -184,6 +184,9 @@ body {
   background: var(--warn);
 }
 .ad-hl[data-low='true']:not(.ad-pin) {
+  border-left-color: var(--warn);
+  background: rgb(212 165 74 / 0.22);
+}
 
 /* Displayed equations in answers (features/chat/TeX.tsx): a quiet bordered box, citation pills at its right. */
 .ad-eq {
@@ -222,8 +225,6 @@ body {
 .ad-viewer .annotationLayer .linkAnnotation > a:hover {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   border-radius: 2px;
-  border-left-color: var(--warn);
-  background: rgb(212 165 74 / 0.22);
 }
 @keyframes ad-wash {
   from {

@@ -61,9 +61,11 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   // Reasoning first, then the answer: a fast model (Groq) can send both within a few hundred ms, so the answer waits
   // until the reasoning is on screen, but never longer than HOLD_MS after it arrived (long summaries never stall it).
   const reasoningLen = reasoning?.length ?? 0
-  const thoughtShown = useRevealed(`thinking:${id}`, reasoningLen, live, live && received && thinkingMs == null)
+  const thoughtRevealed = useRevealed(`thinking:${id}`, reasoningLen, live, live && received && thinkingMs == null)
+  // Once the stream has ended the reasoning is shown whole: pacing it after the fact would fake a model still thinking.
+  const thoughtShown = received ? thoughtRevealed : reasoningLen
   const answered = segments.some((s) => s.text)
-  const catchingUp = live && reasoningLen > 0 && thoughtShown < reasoningLen
+  const catchingUp = live && received && reasoningLen > 0 && thoughtShown < reasoningLen
   const [heldLongEnough, setHeldLongEnough] = useState(false)
   useEffect(() => {
     if (!answered || !catchingUp || heldLongEnough) return
@@ -83,7 +85,7 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   // The server only searches the web after the document answer is final, so an empty answer then is an abstention.
   const abstained = status === 'insufficient_evidence' || (webStarted && !hasText)
   const waiting = streaming && !segments.some((s) => s.text) && !webStarted // nothing received yet (not: nothing shown yet)
-  const thinkingLive = streaming && !!reasoning && (thinkingMs == null || holding)
+  const thinkingLive = received && !!reasoning && (thinkingMs == null || holding) // "Thinking" only while the server streams
   const answering = segments.some((s) => s.text) && !webSearching // text received, even if not on screen yet
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
 

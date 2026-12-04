@@ -23,7 +23,9 @@ Rules:
   `| --- |` separator row, and cite the blocks behind every row. Use **bold** sparingly for key terms. No headings,
   no HTML. Everything else is plain sentences.
 - Mathematics: write it in LaTeX in the segment text, inline as \\( ... \\) and a displayed equation as \\[ ... \\] on
-  its own line after the sentence that introduces it. When asked about an equation, show it. When a block holds
+  its own line after the sentence that introduces it. Inline is only for a symbol or a short term (\\( p_{i,j} \\),
+  \\( \\mathcal{L}_{\\text{CE}} \\)); a whole equation, or anything with a fraction, sum, product or integral, is
+  always displayed, one equation per \\[ ... \\]. When asked about an equation, show it. When a block holds
   the equation's LaTeX source, copy that LaTeX (alignment marks such as & may go). When a block's math is garbled
   text, rebuild it from only the symbols the block contains; never add terms, symbols or numbers. Never use $ for
   math. In the JSON, every backslash is written twice (\\\\frac, \\\\( ). Quotes stay character-for-character copies
