@@ -28,6 +28,7 @@ from backend.core.config import get_settings
 from backend.core.db import get_engine
 from backend.core.errors import AppError
 from backend.core.logging import request_id, setup_logging
+from backend.core.prod_checks import enforce
 from backend.extraction.registry import enabled_handlers, unknown_features
 from backend.indexing.embeddings import get_embedder
 from backend.llm.factory import get_llm
@@ -48,6 +49,7 @@ def _hardware() -> dict[str, object]:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     setup_logging()
     s = get_settings()
+    enforce(s, "api")  # APP_ENV=production refuses dev defaults before serving anything
     setup_otel(s, "api")  # after logging: it adds trace ids to the log handlers
     setup_errors(s, "api")
     log.info("startup", extra={"env": s.app_env, **_hardware(), "embed": s.embed_model, "llm": get_llm().model_id})

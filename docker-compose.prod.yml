@@ -1,0 +1,117 @@
+# Production stack on one host (docs/runbooks/first-deploy.md). Reached only through Cloudflare Tunnel: no port is
+# published on the host. Settings come from env/prod/.env (template: env/prod/.env.example).
+#   docker compose -f docker-compose.prod.yml --env-file env/prod/.env up -d --build   (IMAGE_TAG is set in env/prod/.env)
+name: everydoc-prod
+
+x-logging: &logging  # Docker's default json-file log grows without limit; this caps it at 100 MB per container
+  driver: json-file
+  options: { max-size: 20m, max-file: "5" }
+
+x-backend: &backend
+  build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+  image: everydoc-backend:${IMAGE_TAG:?set IMAGE_TAG to the git commit}  # kept per tag: rolling back = old tag
+  env_file: env/prod/.env
+  restart: unless-stopped
+  logging: *logging
+  volumes:  # the image runs as `app`: these are its folders (backend.Dockerfile makes them)
+    - hfcache:/home/app/.cache/huggingface      # embedding + moderation models
+    - models:/data/models                       # speech models (ASR_MODEL_DIR), ~520 MB
+    - handoff:/home/app/.cache/everydoc/handoff # uploads passed from the API to the worker on this host
+
+x-backend-env: &backend_env  # fixed by this stack's shape; secrets and choices stay in env/prod/.env
+  APP_ENV: production
+  DATABASE_URL: postgresql+psycopg://everydoc:${POSTGRES_PASSWORD:?}@postgres:5432/everydoc
+  APP_URL: https://${PUBLIC_HOST:?set PUBLIC_HOST, e.g. everydocai.com}
+  CORS_ORIGINS: https://${PUBLIC_HOST}
+  AUTH_PROVIDER: supabase
+  STORAGE_BACKEND: r2
+  CLAMD_ADDRESS: clamav:3310
+  CLIENT_IP_HEADER: cf-connecting-ip  # Cloudflare sets it at the edge; the tunnel is the only way in
+  EMBED_DEVICE: cpu
+  SENTRY_RELEASE: ${IMAGE_TAG}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: everydoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate one with openssl rand -hex 24}
+      POSTGRES_DB: everydoc
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U everydoc"]
+      interval: 5s
+      retries: 20
+
+  # Malware scan (D34). See docker-compose.yml for the memory notes; clamd has no authentication and no port here.
+  clamav:
+    image: clamav/clamav-debian:1.5
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      CLAMD_CONF_StreamMaxLength: 520M
+      CLAMD_CONF_MaxFileSize: 520M
+      CLAMD_CONF_MaxScanSize: 1500M
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes: [clamav_db:/var/lib/clamav]
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    environment: *backend_env
+    command: ["python", "-m", "backend.migrate"]  # also runs the production checks first
+    depends_on: { postgres: { condition: service_healthy } }
+
+  api:
+    <<: *backend
+    environment: *backend_env
+    command: ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s  # model check and embedding warm-up
+      retries: 3
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *backend
+    environment: *backend_env  # BACKUP_ENABLED and BACKUP_R2_* come from env/prod/.env
+    command: ["python", "-m", "backend.workers"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      clamav: { condition: service_started }
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+        VITE_SENTRY_ENVIRONMENT: production
+        VITE_SENTRY_RELEASE: ${IMAGE_TAG}
+    image: everydoc-web:${IMAGE_TAG}
+    restart: unless-stopped
+    logging: *logging
+    depends_on: { api: { condition: service_healthy } }
+
+  # Cloudflare Tunnel: an outbound connection to Cloudflare, so the host opens no inbound port. The public hostname
+  # (PUBLIC_HOST -> http://web:80) is set on the tunnel in the Cloudflare dashboard.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    logging: *logging
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?the tunnel token from the Cloudflare dashboard}  # env, not argv: hidden from ps
+    depends_on: [web]
+
+volumes:
+  pgdata:
+  clamav_db:
+  hfcache:
+  models:
+  handoff:

@@ -13,6 +13,10 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 # Linux resolves torch from the PyTorch CPU index (pyproject [tool.uv.sources]), so amd64 images carry no CUDA.
 RUN uv sync --frozen --no-dev --extra ml --no-install-project
+# Backups (backend/backup): pg_dump/pg_restore. Debian 13's client is PostgreSQL 17, the server's major version. Its own
+# layer after the dependencies, so changing it doesn't rebuild them.
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY backend ./backend

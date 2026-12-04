@@ -4,7 +4,9 @@ var
 **/node_modules
 **/dist
 **/__pycache__
+env
 .env
+.env.*
 eval/data
 backend/tests
 **/*.test.ts

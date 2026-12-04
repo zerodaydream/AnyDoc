@@ -1,5 +1,6 @@
 """JobQueue boundary: procrastinate on the same Postgres (ADR-0003). Callers use enqueue/cancel only."""
 
+import logging
 import uuid
 
 import procrastinate
@@ -8,6 +9,7 @@ from procrastinate import JobContext, RetryStrategy
 from backend.core.config import get_settings
 from backend.core.errors import TransientError
 
+log = logging.getLogger(__name__)
 app = procrastinate.App(connector=procrastinate.PsycopgConnector(conninfo=get_settings().psycopg_dsn))
 
 
@@ -33,6 +35,20 @@ async def maintenance_task(timestamp: int) -> None:
     from backend.lifecycle.maintenance import run_daily
 
     await run_daily()
+
+
+@app.periodic(cron="47 2 * * *")  # daily, 02:47 UTC: before maintenance deletes anything, so it can be undone
+@app.task(name="backup", queue="maintenance", queueing_lock="backup")
+async def backup_task(timestamp: int) -> None:
+    if not get_settings().backup_enabled:
+        return
+    from backend.backup.service import run_backup
+
+    try:
+        await run_backup()
+    except Exception:
+        log.exception("backup_failed")  # reported to Sentry; the next run tries again tomorrow
+        raise
 
 
 async def enqueue_ingest(version_id: uuid.UUID) -> int:

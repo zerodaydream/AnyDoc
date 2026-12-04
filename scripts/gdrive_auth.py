@@ -1,7 +1,7 @@
 """One-time Google Drive consent: opens the browser, catches the redirect on 127.0.0.1 and prints GOOGLE_REFRESH_TOKEN.
 The OAuth client is a Web application with `http://127.0.0.1:<GDRIVE_AUTH_PORT>` as an authorized redirect URI.
 
-From the repo root, with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env: `uv run python -m scripts.gdrive_auth`.
+From the repo root, with GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in env/dev/.env: `uv run python -m scripts.gdrive_auth`.
 """
 
 import base64
@@ -23,7 +23,7 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 def main() -> int:
     s = get_settings()
     if not (s.google_client_id and s.google_client_secret):
-        print("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env first (OAuth client type: Web application).")
+        print("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in env/dev/.env first (OAuth client type: Web application).")
         return 1
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
@@ -89,7 +89,7 @@ def main() -> int:
     if not token:
         print(f"Token exchange failed (HTTP {r.status_code}).")
         return 1
-    print("Add this line to .env (keep it secret, never commit it):\n")
+    print("Add this line to env/dev/.env (keep it secret, never commit it):\n")
     print(f"GOOGLE_REFRESH_TOKEN={token}")
     return 0
 

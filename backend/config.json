@@ -11,7 +11,8 @@
     "AUTH_AUDIENCE": "authenticated",
     "AUTH_SIGNUP_OPEN": false,
     "AUTH_COOKIE_SECURE": true,
-    "APP_URL": "http://localhost:5173"
+    "APP_URL": "http://localhost:5173",
+    "SUPABASE_URL": ""
   },
   "PLANS": {
     "PLANS_ENABLED": true,
@@ -85,7 +86,8 @@
     "LANGSMITH_ENDPOINT": "https://api.smith.langchain.com",
     "LANGSMITH_AGENT_ID": "everydoc-{APP_ENV}",
     "LANGSMITH_AGENT_ENVIRONMENT": "{APP_ENV}",
-    "TRACE_CONTENT": true
+    "TRACE_CONTENT": true,
+    "LANGSMITH_PROJECT": "everydoc-{APP_ENV}"
   },
   "OTEL": {
     "OTEL_ENABLED": false,
@@ -94,7 +96,8 @@
     "OTEL_TRACES_SAMPLER_RATIO": 1.0
   },
   "SENTRY": {
-    "SENTRY_SAMPLE_RATE": 1.0
+    "SENTRY_SAMPLE_RATE": 1.0,
+    "SENTRY_RELEASE": ""
   },
   "LIMITS": {
     "MAX_UPLOAD_MB": 100,
@@ -126,7 +129,8 @@
       "share_page": "60/m",
       "share_file": "600/m",
       "share_download": "20/h"
-    }
+    },
+    "CLIENT_IP_HEADER": ""
   },
   "LIFECYCLE": {
     "RETENTION_ENABLED": false,
@@ -134,6 +138,16 @@
     "RETENTION_WARN_DAYS": 14,
     "RETENTION_GRACE_DAYS": 30,
     "ACCOUNT_DELETION_GRACE_DAYS": 7
+  },
+  "BACKUP": {
+    "BACKUP_ENABLED": false,
+    "BACKUP_R2_BUCKET": "",
+    "BACKUP_DIR": "",
+    "BACKUP_KEEP_DAYS": 14,
+    "BACKUP_KEEP_MIN": 3,
+    "BACKUP_TIMEOUT_S": 3600,
+    "PG_DUMP_PATH": "",
+    "PG_RESTORE_PATH": ""
   },
   "EMAIL": {
     "EMAIL_PROVIDER": "auto",
@@ -198,7 +212,9 @@
       "gemini-3-flash-preview": "minimal,low,medium*,high",
       "gemini-3.5-flash-lite": "minimal*,low,medium,high",
       "gemini-3.1-flash-lite": "minimal*,low,medium,high"
-    }
+    },
+    "LLM_TIMEOUT_S": 120.0,
+    "HISTORY_TURNS": 6
   },
   "VISION": {
     "VISION_ENABLED": true,
@@ -211,7 +227,8 @@
     "MODERATION_THRESHOLD": 0.85,
     "MODERATION_MAX_PICTURES": 32,
     "CLAMD_TIMEOUT_S": 300,
-    "CLAMD_STREAM_MAX_MB": 520
+    "CLAMD_STREAM_MAX_MB": 520,
+    "CLAMD_ADDRESS": ""
   },
   "GROQ": {
     "GROQ_ANSWER_MODEL": "qwen/qwen3.8-27b",
@@ -220,7 +237,8 @@
       "qwen/qwen3.8-27b": "off*,low,medium,high",
       "openai/gpt-oss-120b": "low,medium*,high",
       "openai/gpt-oss-20b": "low,medium*,high"
-    }
+    },
+    "GROQ_CONTEXT_TOKEN_BUDGET": 4000
   },
   "WEB_SEARCH": {
     "WEB_SEARCH_ENABLED": true,

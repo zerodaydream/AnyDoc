@@ -5,6 +5,7 @@ import logging
 
 from backend.core.config import get_settings
 from backend.core.logging import setup_logging
+from backend.core.prod_checks import enforce
 from backend.observability.errors import flush_errors, setup_errors
 from backend.observability.otel import setup_otel, shutdown_otel
 from backend.workers.queue import app
@@ -15,6 +16,7 @@ log = logging.getLogger("backend.worker")
 async def main() -> None:
     setup_logging()
     s = get_settings()
+    enforce(s, "worker")
     if not s.clamd_address:  # fine in dev; a hosted worker must scan (D34)
         log.warning("malware_scan_off")
     setup_errors(s, "worker")  # failed jobs log at ERROR (ingest_failed), which Sentry reports

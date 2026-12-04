@@ -1305,3 +1305,50 @@ redaction policy"). The policy is `docs/OBSERVABILITY.md`.
   installed.
 - Readable production browser stack traces. Source maps aren't uploaded, which would need `@sentry/vite-plugin`
   and a build-time auth token.
+
+## D36. Deploy: one-host compose behind Cloudflare Tunnel, pg_dump backups to R2 (no new Python dependency) — added 2026-12-05
+**Choice.** `docker-compose.prod.yml` runs the whole stack on one host (the owner's demo target: Oracle Ampere A1 plus
+Cloudflare Tunnel, decided 2026-12-03). The host publishes no port: `cloudflared` (image
+`cloudflare/cloudflared:2026.12.0`) connects outwards, and the tunnel's public hostname points at `web:80`. Backups
+are `pg_dump --format=custom`, run by the worker each day (a procrastinate periodic task, like maintenance). Each
+dump is uploaded to a separate R2 bucket by `backend/backup/store.py`, which reuses the SigV4 signer from D24 for
+PUT, ListObjectsV2, GET and DELETE. New in the image: Debian's `postgresql-client` (PostgreSQL licence) for
+`pg_dump` and `pg_restore`. With `APP_ENV=production`, `backend/core/prod_checks.py` stops migrate, api and worker on
+dev defaults.
+
+**Why.**
+- *Postgres in the stack, not managed:* the brief names managed Postgres, but the owner chose a free demo host, and
+  the app needs pgvector and a role switch (D32) that managed hosts may restrict. `DATABASE_URL` can point at a
+  managed server later with no code change.
+- *Backups:* `pg_dump` beats volume snapshots because it is consistent while the app writes, portable across
+  hosts and Postgres minor versions, and restorable table by table.
+- *A separate bucket with its own token:* a leaked app token can't delete backups, unless the operator leaves the
+  `BACKUP_R2_*` keys empty and reuses it.
+- *No boto3:* one dump a day is a single PutObject (R2 takes up to 5 GiB per request, per D24), so the existing
+  signer is enough.
+- *The worker, not cron:* there is no extra container or host crontab, and a failure logs `backup_failed` to
+  Sentry.
+- *Tunnel:* free TLS, no inbound firewall rule, and `CF-Connecting-IP` is set by Cloudflare's edge, so it is safe
+  for `CLIENT_IP_HEADER` because the tunnel is the only way in.
+
+**Checked 2026-12-05.**
+- `python:3.13-slim` is Debian 13.8, and its `postgresql-client` is 17.12, matching the server's major version.
+- A real round trip with the built image: the dev database was dumped (2.1 MB) and restored into a fresh database.
+  Row counts, 16 forced RLS policies, `everydoc_app` grants and pgvector 0.8.7 were the same, and an unscoped
+  transaction still saw 0 rows. A restore onto an existing schema was refused without `--clean`, and replaced it
+  with `--clean`.
+- `test_backup.py` passed in the image, the real round trip included (8/8).
+- `docker compose config` resolves the prod file. A missing `IMAGE_TAG`, `POSTGRES_PASSWORD` or `TUNNEL_TOKEN`
+  stops it with a message.
+- Migrate in the image with `APP_ENV=production` and dev settings refused to start, listing 9 problems by setting
+  name with no values.
+- Found by the real run, not by the tests: `name` in a log `extra` is a reserved `LogRecord` key and crashed the
+  backup log call. Renamed to `dump`, and the test now logs at INFO.
+
+**Not verified.**
+- Upload to a real R2 bucket (tested against an in-process S3 fake only).
+- The prod stack started end to end on the Oracle host.
+- The cloudflared tunnel with this compose file.
+- Dumps over 5 GiB would need a multipart upload; they are refused with a clear error for now.
+- Cloudflare's request-body cap is 100 MB on the Free and Pro plans (Workers limits page, read 2026-12-05). Tunnel
+  traffic is proxied, so videos over 100 MB will very likely be refused at the edge. Not tried.

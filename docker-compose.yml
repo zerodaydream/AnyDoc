@@ -18,7 +18,7 @@ services:
 
   # Malware scan (D34): clamd + freshclam (daily signature updates). Cisco's docs: 1.2 GiB+ RAM for signatures,
   # twice that during a concurrent reload (turned off below).
-  # Native dev: `docker compose --profile scan up -d clamav`, then CLAMD_ADDRESS=127.0.0.1:3310 in .env.
+  # Native dev: `docker compose --profile scan up -d clamav`, then CLAMD_ADDRESS=127.0.0.1:3310 in env/dev/.env.
   clamav:
     profiles: [full, scan]
     image: clamav/clamav-debian:1.5  # official Cisco Talos image; amd64 + arm64 (clamav/clamav is amd64 only)
@@ -34,7 +34,7 @@ services:
   migrate:
     profiles: [full]
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
-    env_file: .env
+    env_file: env/dev/.env
     environment: &backend_env
       DATABASE_URL: postgresql+psycopg://everydoc:everydoc@postgres:5432/everydoc
       EMBED_DEVICE: cpu
@@ -44,7 +44,7 @@ services:
   api:
     profiles: [full]
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
-    env_file: .env
+    env_file: env/dev/.env
     environment:
       <<: *backend_env
       CORS_ORIGINS: http://localhost:8080
@@ -59,7 +59,7 @@ services:
   worker:
     profiles: [full]
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
-    env_file: .env
+    env_file: env/dev/.env
     environment:
       <<: *backend_env
       CLAMD_ADDRESS: clamav:3310  # every upload is scanned; while clamd starts, jobs retry (up to ~13 min)

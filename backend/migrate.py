@@ -7,6 +7,8 @@ from alembic import command
 from alembic.config import Config
 
 from backend.core.config import get_settings
+from backend.core.logging import setup_logging
+from backend.core.prod_checks import enforce
 from backend.workers.queue import app
 
 
@@ -19,6 +21,8 @@ async def _queue_schema() -> None:
 
 
 def main() -> None:
+    setup_logging()
+    enforce(get_settings(), "migrate")  # first service to start: a bad production config stops the stack here
     command.upgrade(Config("alembic.ini"), "head")  # alembic env runs its own event loop
     asyncio.run(_queue_schema())
 

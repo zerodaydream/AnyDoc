@@ -10,7 +10,7 @@ Prerequisites: Docker Desktop running, `uv` ≥ 0.13, Python 3.13, Node 22, and 
 set `FFMPEG_PATH`/`FFPROBE_PATH` in `config.json` if it isn't on `PATH`).
 
 ```bash
-cp .env.example .env                 # set GEMINI_API_KEY (empty => offline fake model)
+cp env/dev/.env.example env/dev/.env  # set GEMINI_API_KEY (empty => offline fake model)
 docker compose up -d postgres
 uv sync --all-extras
 uv run python -m backend.migrate     # app schema + job-queue schema (idempotent)
@@ -23,14 +23,15 @@ uv run python -m scripts.fetch_models
 cd frontend/web && npm install && npm run dev   # http://localhost:5173
 ```
 
-Configuration: secrets and machine-specific values (`GEMINI_API_KEY`, `GROQ_API_KEY`, `LANGSMITH_API_KEY`, `DATABASE_URL`, …) go in
-`.env`; product settings live in `backend/config.json`. That includes `MODELS_ENABLED` (model →
+Configuration: every setting is required, and a missing one stops startup with its name. Secrets (`GEMINI_API_KEY`,
+`DATABASE_URL`, … every key in `env/dev/.env.example`) go in `env/<env>/.env`. Everything else lives in
+`backend/config.json`. `EVERYDOC_ENV=dev|demo|prod` picks `env/dev/.env`, `env/demo/.env` or `env/prod/.env` (default `dev`). That includes `MODELS_ENABLED` (model →
 `"low,medium*,high"`, where `*` marks the default thinking level), `LLM_ANSWER_MODEL` (the default model),
 `WEB_SEARCH_ENABLED`, limits, tracing on/off, and `ENABLED_FEATURES` (uploads per format by name, e.g.
-`"xml": false`; unlisted formats stay on, stored documents keep working). A key set in `.env` or the environment overrides `config.json`.
+`"xml": false`; unlisted formats stay on, stored documents keep working). A key set in the env file or the environment overrides `config.json`.
 Restart the API and worker after editing.
 
-Groq: set `GROQ_API_KEY` in `.env` and the model picker gets a Groq tab next to Gemini (`LLM_PROVIDER=groq` makes it
+Groq: set `GROQ_API_KEY` in `env/dev/.env` and the model picker gets a Groq tab next to Gemini (`LLM_PROVIDER=groq` makes it
 the default). Each request goes to the provider of the model picked. Groq models and their thinking levels come from
 `GROQ_MODELS_ENABLED` in `config.json` (`"off*"` makes answering directly the default). Each Groq answer is one
 JSON-mode call, so it appears at once rather than streamed. `GROQ_CONTEXT_TOKEN_BUDGET`
@@ -67,6 +68,12 @@ docker compose --profile full up --build     # http://localhost:8080
 ```
 
 Containers cannot use the Apple GPU, so embeddings run on CPU there (about 15× slower; see `docs/TECHNOLOGY_EVALUATION.md`).
+
+## Production
+
+`docker-compose.prod.yml` runs the full stack on one host behind Cloudflare Tunnel, with daily database backups to
+R2. Settings come from `env/prod/.env` (template `env/prod/.env.example`). With `APP_ENV=production` the services refuse dev
+defaults. Runbooks: `docs/runbooks/` (first deploy, update and rollback, restore, key rotation, incidents).
 
 ## Tests
 
