@@ -132,6 +132,11 @@ class Settings(BaseSettings):
     asr_threads: int = 2
     asr_language: str = "en"  # English only for now; stored on each transcript so more languages add a model
     asr_model_dir: str = ""  # empty = ~/.cache/everydoc/models; models are fetched there on first use (~520 MB)
+    # Live dictation in the composer (transcription/live.py, api/dictation.py): Parakeet in the API process.
+    dictation_enabled: bool = True
+    dictation_max_s: int = Field(120, ge=5, le=600)  # one dictation's audio
+    dictation_concurrency: int = Field(2, ge=1)  # decodes at once per process (each uses ASR_THREADS)
+    dictation_max_sessions: int = Field(8, ge=1)  # open dictations per process; more are told to retry
     max_audio_minutes: int = 60
     # Video (ADR-0016): its own upload cap (documents keep MAX_UPLOAD_MB) and length limit.
     max_video_mb: int = 500

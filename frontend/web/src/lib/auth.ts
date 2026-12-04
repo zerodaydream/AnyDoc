@@ -58,6 +58,11 @@ export function setToken(t: string | null) {
   token = t
 }
 
+/** The signed-in user's access token (null when signed out or running locally), for a WebSocket's first message. */
+export function currentToken(): string | null {
+  return token
+}
+
 export function onSignedOut(cb: () => void): () => void {
   signedOut.add(cb)
   return () => signedOut.delete(cb)

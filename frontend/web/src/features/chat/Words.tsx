@@ -30,7 +30,19 @@ function breakableUrl(word: string, tail: ReactNode): ReactNode {
   )
 }
 
-export function Words({ text, tail, animate, stillBefore = 0 }: { text: string; tail?: ReactNode; animate: boolean; stillBefore?: number }) {
+export function Words({
+  text,
+  tail,
+  animate,
+  stillBefore = 0,
+  refade = false,
+}: {
+  text: string
+  tail?: ReactNode
+  animate: boolean
+  stillBefore?: number
+  refade?: boolean // a word that changes in place fades in again (live dictation revises its draft)
+}) {
   // stillBefore: words starting before this offset were already on screen when the message mounted (the saved
   // message taking over from the live one): they don't fade in again.
   const parts = text.split(/(\s+)/)
@@ -44,7 +56,7 @@ export function Words({ text, tail, animate, stillBefore = 0 }: { text: string; 
         i % 2 ? (
           p // whitespace between words
         ) : p || (i === last && tail) ? (
-          <span key={i} className={`${animate && starts[i] >= stillBefore ? 'ad-word' : ''}${i === last && tail && !isUrl(p) ? ' whitespace-nowrap' : ''}`}>
+          <span key={refade ? `${i}:${p}` : i} className={`${animate && starts[i] >= stillBefore ? 'ad-word' : ''}${i === last && tail && !isUrl(p) ? ' whitespace-nowrap' : ''}`}>
             {isUrl(p) ? breakableUrl(p, i === last && tail) : p}
             {i === last && !isUrl(p) && tail}
           </span>

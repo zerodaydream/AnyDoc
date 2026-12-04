@@ -164,6 +164,12 @@ not change. The original and the renditions are never rewritten; the viewer lays
 4. **Table queries (CSV ADR-0006, XLSX ADR-0007, JSON ADR-0008).** Formats with a `QueryTool` get one planning call (on the provider's fast model) when `wanted(meta)` (schema + question → declarative `TablePlan`; for workbooks each query names its sheet, for JSON its array path), run over the whole original file in the parsing sandbox; results become extra evidence blocks ("Computed from the whole table by EveryDoc") that cite the cells read. Failure degrades to row blocks only.
 5. Reranker, contextual enrichment, query decomposition, hierarchical summaries: **not in M1**. Each is added in M2 only if it wins on the eval set.
 
+**Live dictation (composer mic, D31).** The browser sends 16 kHz int16 PCM over `WS /api/dictation` (token in the
+first message, never the cookie). `transcription/live.py`: Silero VAD seals phrases at 0.5 s pauses; Parakeet (one per
+API process, ~0.9 GB) re-decodes the phrase being spoken every 0.3 s, and the whole clip again on stop (≤ 30 s).
+Limits per process: `DICTATION_CONCURRENCY` decodes, `DICTATION_MAX_SESSIONS` open dictations, one per person,
+`DICTATION_MAX_S` audio. Transcripts are never logged or stored; the text goes into the composer for the user to send.
+
 ## 8. Citation and grounding protocol
 
 Model output schema (Gemini structured output, validated by Pydantic):

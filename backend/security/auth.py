@@ -92,6 +92,21 @@ class SupabaseAuth:
         return await accounts.principal_for(db, claims)
 
 
+async def principal_from_token(token: str | None) -> Principal:
+    """For a WebSocket, which can't send headers: the token arrives in its first message, never from the cookie."""
+    s = get_settings()
+    if s.auth_provider != "supabase":
+        return Principal(s.local_owner_id, s.local_workspace_id, "local-user")
+    if not token:
+        raise Unauthorized()
+    from backend.core.db import get_sessionmaker
+    from backend.security import accounts
+
+    claims = await asyncio.to_thread(verify, token)
+    async with get_sessionmaker()() as db:
+        return await accounts.principal_for(db, claims)
+
+
 def provider() -> AuthProvider:
     return SupabaseAuth() if get_settings().auth_provider == "supabase" else LocalSingleUserAuth()
 

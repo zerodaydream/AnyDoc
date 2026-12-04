@@ -1095,3 +1095,24 @@ over the budget, while documents under it were sent whole: a cliff at the budget
 
 **Not verified.** `EXPLAIN ANALYZE` on production-size data; answer quality at 30k vs 120k (M2 eval set still
 blocked). The budget stays config, so it can be raised without code changes.
+
+## D31. Live dictation on Parakeet (no new dependency) — added 2026-12-04
+**Choice.** Parakeet TDT 0.6B v2 (already used for audio files, D20) through sherpa-onnx's offline recogniser, made
+live by re-decoding the phrase being spoken; Silero VAD (also already used) seals phrases at pauses.
+
+**Why not a streaming model.** sherpa-onnx runs Parakeet only offline. Moonshine v2 streaming (`moonshine-voice`,
+alpha) and sherpa-onnx's Nemotron streaming 0.6B are true streaming but not downloaded; the owner chose Parakeet
+(2026-12-04) for its measured accuracy (3.8% clean WER here vs 11.4% for Moonshine base, D20). The engine sits behind
+`LiveDictation`, so a streaming model can replace it without touching the socket or the UI.
+
+**Measured (M2, 2 threads, macOS TTS speech fed at real time).** Decode ≈ 70 ms per second of audio (1 s 93 ms,
+4 s 290 ms, 6.8 s 473 ms); load 3.2 s; RSS 0.9 GB. Text trails speech by 0.1–0.5 s; final whole-clip decode
+0.5–0.7 s for 6–7 s clips. Two dictations at once: same lag, correct text for both.
+
+**Cost.** Re-decoding costs ≈ 0.7 core per person while they speak, so one 4-core box serves about 5 at once
+(`DICTATION_CONCURRENCY` queues the rest). Scale out by moving `/api/dictation` to its own service, or swap in a
+streaming model if CPU per person becomes the limit.
+
+**Not verified.** Real microphones, accents and noisy rooms; browsers other than Chromium (AudioWorklet resampling
+was written for any input rate but not run on Safari/Firefox).
+

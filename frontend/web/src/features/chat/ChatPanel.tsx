@@ -14,6 +14,8 @@ import { askPlaceholder } from './askLabel'
 import { useAnswering } from '../../stores/answering'
 import { UserTurn } from './MessageActions'
 import { starterQuestions } from './starters'
+import { DictationBar, DictationText, MicButton } from './dictation/DictationBar'
+import { dictationSupported, useDictation } from './dictation/useDictation'
 
 const TOP_GAP = 24 // the question's distance from the top of the panel when it opens there (= the list's top padding)
 const BOTTOM_PAD = 32 // the list's bottom padding
@@ -31,6 +33,9 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const [draft, setDraft] = useState('')
   const abort = useRef<AbortController | null>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const dictation = useDictation()
+  const dictating = dictation.phase !== 'idle'
+  const [dictateBase, setDictateBase] = useState('') // the draft when dictation started; speech goes after it
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const stick = useRef(true) // follow the bottom as content grows (on open; or once the reader scrolls down there)
@@ -157,6 +162,37 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
     const saved = qc.getQueryData<MessageOut[]>(['messages', session.id]) ?? []
     setLive((a) => (!a || saved.some((m) => m.id === a.id) ? null : a.status === 'error' || a.status === 'stopped' ? a : null))
   }
+
+  const withSpoken = (spoken: string) =>
+    spoken ? (dictateBase.trim() ? `${dictateBase.replace(/\s*$/, ' ')}${spoken}` : spoken) : dictateBase
+  const startDictation = () => {
+    setDictateBase(draft)
+    void dictation.start()
+  }
+  const stopDictation = async () => {
+    const shown = dictation.text
+    const final = await dictation.stop()
+    setDraft(withSpoken(final ?? shown))
+    input.current?.focus()
+  }
+  const cancelDictation = () => {
+    dictation.cancel()
+    input.current?.focus()
+  }
+  // While dictating: Enter keeps the text, Esc throws it away (wherever focus is).
+  useEffect(() => {
+    if (!dictating) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelDictation()
+      else if (e.key === 'Enter') {
+        e.preventDefault()
+        void stopDictation()
+      } else return
+      e.stopPropagation()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  })
 
   // Keyboard: "/" focuses the composer, "[" / "]" step through the latest answer's citations.
   useEffect(() => {
@@ -295,10 +331,16 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         }}
       >
         <div className="rounded-2xl border border-line bg-surface px-3 pb-2.5 pt-3 transition-colors">
+          {dictating ? (
+            <DictationText base={dictateBase} spoken={dictation.text} />
+          ) : (
           <textarea
             ref={input}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              if (dictation.error) dictation.clearError()
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
@@ -312,6 +354,23 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             aria-label={askPlaceholder(doc.format, true)}
             className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
           />
+          )}
+          {dictation.error && !dictating && (
+            <p role="alert" className="px-1 pt-1 text-[0.8125rem] text-warn">
+              {dictation.error}
+            </p>
+          )}
+          {dictating ? (
+            <div className="mt-2">
+              <DictationBar
+                phase={dictation.phase}
+                analyser={dictation.analyser}
+                startedAt={dictation.startedAt}
+                onCancel={cancelDictation}
+                onStop={() => void stopDictation()}
+              />
+            </div>
+          ) : (
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="ml-auto flex shrink-0 items-center gap-1">
               <ModelControls />
@@ -322,6 +381,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               >
                 {draft.length.toLocaleString()} / {choice.maxChars.toLocaleString()}
               </span>
+              {dictationSupported() && <MicButton onClick={startDictation} disabled={!ready || busy} />}
             </span>
             {busy ? (
               <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop answering" className="grid size-8 shrink-0 place-items-center rounded-lg bg-line text-fg hover:bg-muted/30">
@@ -338,6 +398,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               </button>
             )}
           </div>
+          )}
         </div>
         <p className="mt-2 text-center text-[0.75rem] leading-4 text-muted/80">
           EveryDoc may make mistakes. Verify important information.

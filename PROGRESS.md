@@ -45,6 +45,17 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Live dictation in the composer (2026-12-04, branch `feature/new-chat-redesign`, uncommitted)
+- Mic button beside send. While dictating, the composer shows the live text (read-only), and its bottom row becomes
+  a waveform, a timer, ✕ cancel (Esc) and ✓ done (Enter). Done puts the text in the draft without sending it.
+- Backend: `WS /api/dictation` (`api/dictation.py`), `transcription/live.py` (Parakeet re-decodes the current phrase
+  every 0.3 s; VAD seals phrases; short dictations decoded again whole on stop). Config `DICTATION_*` (AUDIO section).
+  Evidence D31. nginx has a WebSocket block; the Vite proxy has `ws: true`.
+- Tests: `test_dictation.py` (fake VAD + decoder: phrases, limits, socket protocol, one per person, auth, flag) and
+  `DictationBar.test.tsx`. Real-model run measured in D31.
+- **Not tried yet:** a real microphone in a browser (owner to try), Safari/Firefox. The design image sent was the
+  follow-ups screenshot, so the bar follows the composer's existing style.
+
 ## Retrieval + web search review fixes (2026-12-04, branch `feature/new-chat-redesign`, uncommitted)
 - **Web search only on the model's own `web_query`:** the raw-question fallback is gone (it sent "what does section 4
   say?" to the web). Prompt narrows `web_query` to general knowledge the document lacks. The web answer model gets
