@@ -22,6 +22,7 @@ import {
   visibleRows,
   type JDoc,
 } from './json'
+import './json.css'
 
 const ROW = 26 // px at 100%
 const INDENT = 18

@@ -29,6 +29,7 @@ import {
 import { fetchFrames, type FrameMark, type FramesDoc } from '../video/video'
 import { SceneStrip, VideoStage } from '../video/VideoStage'
 import { useUiScale } from '../core/useUiScale'
+import './media.css'
 
 type Mark = { n: number; label?: string; low: boolean; start: number; end: number; startMs: number; endMs: number }
 type Band = { startMs: number; endMs: number; low: boolean }

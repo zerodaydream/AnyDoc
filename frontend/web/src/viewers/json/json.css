@@ -1,0 +1,235 @@
+/* Loaded with the viewer (Vite splits it with the viewer's chunk). Tokens and shared marks: src/index.css. */
+
+/* JSON viewer (M7): a tree on the sunken canvas. Every row says where it is (line number, member name or element
+   position) and what it holds (value coloured by type, or a container's size and a preview). Only rows in view are
+   rendered; rows are fixed-height so citations and finds can scroll to any of them. */
+.ad-json {
+  background: var(--sunken);
+}
+.ad-json-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  min-width: 0;
+}
+.ad-json-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl; /* a long path keeps its end (the value's own name) in view */
+  text-align: left;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font: 400 12px var(--font-mono);
+}
+.ad-json-type {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.ad-json-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 12px var(--font-mono);
+}
+.ad-json-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.ad-json-syntax {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: help;
+}
+.ad-json-tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+.ad-json-tool:hover {
+  background: var(--sunken);
+  color: var(--text);
+}
+.ad-jt {
+  position: relative;
+  min-width: 100%;
+  background: var(--bg);
+  font: 400 calc(13px * var(--ad-scale, 1)) / 1 var(--font-mono);
+  font-variant-ligatures: none;
+}
+.ad-jt-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--ad-scale, 1));
+  padding-right: 16px;
+  white-space: nowrap;
+  cursor: default;
+}
+.ad-jt-row:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.ad-jt-row[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--text-muted);
+}
+.ad-jt-row[data-hit='evidence'] {
+  background: var(--evidence);
+  box-shadow: inset 2px 0 0 var(--accent);
+  animation: ad-wash 240ms ease-out;
+}
+.ad-jt-row[data-hit='low'] {
+  background: rgb(212 165 74 / 0.22);
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+.ad-jt-row[data-find='match'] {
+  background: rgb(212 165 74 / 0.18);
+}
+.ad-jt-row[data-find='current'] {
+  background: rgb(212 165 74 / 0.45);
+}
+.ad-jt-no {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: stretch;
+  width: calc(var(--ad-gutter) + 24px);
+  padding-right: 12px;
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ad-jt-row:has(.ad-jt-pin) .ad-jt-no {
+  opacity: 1;
+}
+.ad-jt-indent {
+  flex: none;
+  align-self: stretch;
+  /* one hairline per level, so siblings line up visibly */
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(8px * var(--ad-scale, 1)),
+    color-mix(in srgb, var(--line) 80%, transparent) calc(8px * var(--ad-scale, 1)) calc(9px * var(--ad-scale, 1)),
+    transparent calc(9px * var(--ad-scale, 1)) calc(18px * var(--ad-scale, 1))
+  );
+}
+.ad-jt-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(16px * var(--ad-scale, 1));
+  height: calc(16px * var(--ad-scale, 1));
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.ad-jt-chev svg {
+  transition: rotate 120ms ease-out;
+}
+.ad-jt-chev[data-open='true'] svg {
+  rotate: 90deg;
+}
+button.ad-jt-chev:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.ad-jt-key {
+  color: var(--text);
+  font-weight: 500;
+}
+.ad-jt-index {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ad-jt-name {
+  flex: none;
+  margin-right: calc(6px * var(--ad-scale, 1));
+}
+.ad-jt-colon {
+  color: var(--text-muted);
+}
+.ad-jt-val {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--ad-scale, 1));
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ad-jt-val[data-type='string'] {
+  color: var(--text);
+}
+.ad-jt-val[data-type='number'] {
+  color: var(--accent-strong);
+}
+.ad-jt-val[data-type='bool'] {
+  color: var(--warn);
+}
+.ad-jt-val[data-type='null'] {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.ad-jt-brace {
+  color: var(--text-muted);
+}
+.ad-jt-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font: 400 calc(11px * var(--ad-scale, 1)) / calc(17px * var(--ad-scale, 1)) var(--font-sans);
+}
+.ad-jt-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 0.92em;
+}
+.ad-jt-pin {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-jt-row[data-hit] {
+    animation: none;
+  }
+  .ad-jt-chev svg {
+    transition: none;
+  }
+}

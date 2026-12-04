@@ -33,6 +33,9 @@ import {
   type ReadingBlock,
   type XDoc,
 } from './xml'
+import '../text/prose.css'
+import '../json/json.css'
+import './xml.css'
 
 const ROW = 26 // px at 100%
 const INDENT = 18

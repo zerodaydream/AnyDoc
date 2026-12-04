@@ -1,0 +1,116 @@
+/* Loaded with the viewer (Vite splits it with the viewer's chunk). Tokens and shared marks: src/index.css. */
+
+/* Text viewer: the source itself on a sheet, numbered lines, nothing reflowed (citations are offsets). */
+.ad-sheet {
+  --ad-line: 22px;
+  position: relative;
+  max-width: 980px;
+  /* Flush under the toolbar and at least as tall as the panel: no strip of canvas above it or empty band below. */
+  margin: 0 auto;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 28px 20px 48px 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-block: 0;
+  color: var(--text);
+  font: 400 calc(13px * var(--ad-scale, 1)) / calc(var(--ad-line) * var(--ad-scale, 1)) var(--font-mono);
+  font-variant-ligatures: none; /* show the source's exact characters: "=>" must not become an arrow */
+  tab-size: 4;
+}
+.ad-sheet[data-format='markdown'] {
+  --ad-line: 27px;
+  max-width: 860px;
+  font-family: var(--font-serif);
+  font-size: calc(16px * var(--ad-scale, 1));
+}
+.ad-tl {
+  display: grid;
+  grid-template-columns: calc(var(--ad-gutter) + 24px) minmax(0, 1fr);
+  position: relative;
+}
+.ad-tl-no {
+  position: relative;
+  padding-right: 16px;
+  text-align: right;
+  color: var(--text-muted);
+  opacity: 0.55;
+  font: 400 calc(11px * var(--ad-scale, 1)) / inherit var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.ad-tl-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ad-tl-pin {
+  position: absolute;
+  right: 10px;
+  top: calc((var(--ad-line) * var(--ad-scale, 1) - 22px) / 2);
+  opacity: 1;
+}
+.ad-tl:has(.ad-tl-pin) .ad-tl-no {
+  opacity: 1;
+}
+.ad-tl[data-kind='h1'] .ad-tl-text {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.4;
+  padding-top: 0.35em;
+}
+.ad-tl[data-kind='h2'] .ad-tl-text {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.45;
+  padding-top: 0.3em;
+}
+.ad-tl[data-kind='h3'] .ad-tl-text {
+  font-weight: 600;
+}
+.ad-tl:is([data-kind='code'], [data-kind='table'], [data-kind='meta']) .ad-tl-text {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--surface);
+  padding-inline: 12px;
+}
+.ad-tl[data-kind='meta'] .ad-tl-text {
+  color: var(--text-muted);
+}
+.ad-tl[data-kind='quote'] .ad-tl-text {
+  color: var(--text-muted);
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+}
+.ad-mark {
+  color: inherit;
+  background: transparent;
+  border-radius: 2px;
+}
+.ad-mark[data-kinds~='evidence'] {
+  background: var(--evidence);
+  box-shadow: 0 1px 0 var(--accent);
+  animation: ad-wash 240ms ease-out;
+}
+.ad-mark[data-kinds~='low'] {
+  background: rgb(212 165 74 / 0.22);
+  box-shadow: 0 1px 0 var(--warn);
+}
+.ad-mark[data-kinds~='find'] {
+  background: rgb(212 165 74 / 0.18);
+}
+.ad-mark[data-kinds~='find-current'] {
+  background: rgb(212 165 74 / 0.45);
+  outline: 1px solid var(--warn);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-mark {
+    animation: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .ad-sheet {
+    margin: 0;
+    padding: 16px 12px 32px 0;
+    border-inline: 0;
+  }
+}

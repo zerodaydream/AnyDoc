@@ -4,6 +4,7 @@ import type { SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
 import { findRanges, paintRanges } from '../text/preview'
 import { paragraphAnchors, rangeForOffsets, RENDER_OPTIONS, sanitise } from './docx'
+import './docx.css'
 
 const docxRegions = (l: SourceLocation) => (l.kind === 'docx' ? l.regions : [])
 const MIN_SCALE = 0.5

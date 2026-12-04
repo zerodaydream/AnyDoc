@@ -16,6 +16,8 @@ import {
   type LineMark,
   type Mark,
 } from './text'
+import './text.css'
+import './prose.css'
 
 const GROUP = 200 // lines per lazily rendered group
 const EAGER_GROUPS = 10 // documents up to 2,000 lines render at once

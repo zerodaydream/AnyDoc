@@ -50,7 +50,10 @@ services:
       CORS_ORIGINS: http://localhost:8080
       CLIENT_IP_HEADER: x-real-ip  # set by the bundled nginx, the only way in
     command: ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
-    volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]  # handoff: uploads, API to worker
+    volumes: &backend_volumes  # the image runs as `app`: these are its folders (backend.Dockerfile makes them)
+      - hfcache:/home/app/.cache/huggingface      # embedding + moderation models
+      - models:/data/models                       # speech models (ASR_MODEL_DIR), ~520 MB
+      - handoff:/home/app/.cache/everydoc/handoff # uploads passed from the API to the worker on this host
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   worker:
@@ -61,7 +64,7 @@ services:
       <<: *backend_env
       CLAMD_ADDRESS: clamav:3310  # every upload is scanned; while clamd starts, jobs retry (up to ~13 min)
     command: ["python", "-m", "backend.workers"]
-    volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]
+    volumes: *backend_volumes
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:
@@ -80,4 +83,5 @@ volumes:
   clamav_db:
   pgdata:
   hfcache:
+  models:
   handoff:

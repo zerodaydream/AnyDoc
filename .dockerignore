@@ -6,3 +6,8 @@ var
 **/__pycache__
 .env
 eval/data
+backend/tests
+**/*.test.ts
+**/*.test.tsx
+frontend/web/e2e
+graphify-out

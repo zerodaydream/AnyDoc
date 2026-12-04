@@ -19,5 +19,9 @@ COPY backend ./backend
 ENV PATH="/app/.venv/bin:$PATH"
 # Speech models are fetched on first use into ASR_MODEL_DIR; mount a volume there to keep them across restarts.
 ENV ASR_MODEL_DIR=/data/models
-RUN useradd --create-home --uid 10001 app && mkdir -p /data && chown app /data
+# Folders the compose volumes mount over: made here, owned by `app`, so a fresh named volume is writable (Docker
+# copies the image folder's owner into an empty volume). Embedding and moderation models live in the HF cache.
+RUN useradd --create-home --uid 10001 app \
+    && mkdir -p /data/models /home/app/.cache/huggingface /home/app/.cache/everydoc/handoff \
+    && chown -R app /data /home/app/.cache
 USER app

@@ -5,6 +5,7 @@ import type { Highlight, ViewerProps } from '../core/contract'
 import { Grid, type GridHandle, type GridModel } from '../grid/Grid'
 import { useGridMarks } from '../grid/marks'
 import { cellInfo, columnLetter, fetchJson, findCells, readSheet, type Sheet, type SheetJson, type WorkbookIndex } from './xlsx'
+import './xlsx.css'
 
 const MIN_SCALE = 0.6
 const MAX_SCALE = 2

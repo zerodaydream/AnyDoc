@@ -1,0 +1,113 @@
+/* Loaded with the viewer (Vite splits it with the viewer's chunk). Tokens and shared marks: src/index.css. */
+
+/* A result EveryDoc computed (the file had none): a small clay corner. Not computed: a warn corner. */
+.ad-grid-cell[data-status]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 calc(7px * var(--ad-scale, 1)) calc(7px * var(--ad-scale, 1)) 0;
+  border-color: transparent var(--accent) transparent transparent;
+}
+.ad-grid-cell[data-status='uncomputed']::after {
+  border-right-color: var(--warn);
+}
+.ad-grid-cell[data-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx {
+  background: var(--sunken);
+}
+.ad-xlsx-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--text);
+  min-width: 0;
+}
+.ad-xlsx-ref {
+  flex: none;
+  min-width: 52px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ad-xlsx-fx {
+  flex: none;
+  color: var(--text-muted);
+}
+.ad-xlsx-content {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.ad-xlsx-hint {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+.ad-xlsx-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--evidence);
+  color: var(--text);
+  font-size: 12px;
+}
+.ad-xlsx-badge[data-tone='warn'] {
+  background: rgb(212 165 74 / 0.22);
+}
+.ad-xlsx-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ad-xlsx-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-top: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ad-xlsx-tabs [role='tab']:hover {
+  color: var(--text);
+}
+.ad-xlsx-tabs [role='tab'][aria-selected='true'] {
+  border-top-color: var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.ad-xlsx-tabs [role='tab'][data-hidden='true'] {
+  font-style: italic;
+}
+.ad-xlsx-tabs [role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ad-xlsx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}

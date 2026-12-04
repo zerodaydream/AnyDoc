@@ -25,6 +25,7 @@ import {
   type Mode,
   type Tab,
 } from './pptx'
+import './pptx.css'
 
 /**
  * A deck one slide at a time: the LibreOffice render (slides.pdf) drawn by pdf.js, or slides laid out from deck.json

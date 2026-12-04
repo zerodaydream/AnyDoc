@@ -1,4 +1,5 @@
 import type { DocumentOut } from '../../lib/api'
+import './preparing.css'
 
 const STAGE: Record<string, string> = {
   pending: 'Uploading',

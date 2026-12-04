@@ -1,0 +1,91 @@
+/* Loaded with the viewer (Vite splits it with the viewer's chunk). Tokens and shared marks: src/index.css. */
+
+/* XML viewer (M8) reuses the JSON tree and bar. Tree rows read like tags: <name attr="value"> then the text or the
+   size. Reading view reuses the Markdown page: headings, paragraphs with inline markup, short fields as label + value. */
+.ad-xt-name {
+  white-space: pre;
+}
+.ad-xt-br {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+.ad-xt-attr {
+  border-radius: 3px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ad-xt-attr:hover {
+  background: var(--surface);
+}
+.ad-xt-attr[aria-selected='true'] {
+  outline: 1px solid var(--text-muted);
+}
+.ad-xt-attr[data-hit='evidence'] {
+  background: var(--evidence);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.ad-xt-attr[data-hit='low'] {
+  background: rgb(212 165 74 / 0.3);
+}
+.ad-xt-aname {
+  color: var(--text-muted);
+}
+.ad-xt-aval {
+  color: var(--accent-strong);
+}
+.ad-xt-text {
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+.ad-xr .ad-xr-block {
+  position: relative;
+  cursor: default;
+}
+/* Off-screen paragraphs skip layout; a cited one keeps its pin and wash, which sit outside its box. */
+.ad-xr .ad-xr-block:not(.ad-md-hit) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+}
+.ad-xr .ad-xr-block[data-find='match'] {
+  background: rgb(212 165 74 / 0.18);
+}
+.ad-xr .ad-xr-block[data-find='current'] {
+  background: rgb(212 165 74 / 0.42);
+}
+.ad-xr .ad-xr-field {
+  display: flex;
+  gap: 0.75em;
+  margin-bottom: 0.35em;
+  font-family: var(--font-sans);
+  font-size: 0.9em;
+}
+.ad-xr .ad-xr-label {
+  flex: none;
+  min-width: 7em;
+  color: var(--text-muted);
+  font: 400 0.9em var(--font-mono);
+}
+.ad-xr .ad-xr-link {
+  text-decoration: underline;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 2px;
+}
+.ad-xr .ad-xr-block > .ad-md-pin {
+  left: -42px; /* in the page's left margin, where Markdown pins sit */
+  top: 0.15em;
+}
+@media (max-width: 640px) {
+  .ad-xr .ad-xr-block > .ad-md-pin {
+    left: -34px;
+  }
+}
+.ad-xr .ad-xr-empty {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-xt-attr[data-hit] {
+    animation: none;
+  }
+}

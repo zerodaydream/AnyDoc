@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import type { CellRegion } from '../../lib/api'
+import './grid.css'
 
 /**
  * A virtualised grid of cells, shared by the table viewers (CSV, XLSX). Only the rows and columns in view are in the
