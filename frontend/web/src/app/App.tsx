@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Menu, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef } from 'react-resizable-panels'
 import { ChatPanel } from '../features/chat/ChatPanel'
 import { HelpPage } from '../features/help/HelpPage'
@@ -192,9 +192,14 @@ function SplitView({ chat, viewer }: { chat: ReactNode; viewer: ReactNode }) {
   const layout = useDefaultLayout({ id: 'everydoc.workspace', storage: safeStorage })
   const viewerPanel = usePanelRef()
   const [collapsed, setCollapsed] = useState(false)
+  const [gliding, setGliding] = useState(false) // only a toggle animates: dragging the divider follows the pointer
+  const glideEnd = useRef<number | undefined>(undefined)
   const toggle = () => {
     const p = viewerPanel.current
     if (!p) return
+    setGliding(true)
+    window.clearTimeout(glideEnd.current)
+    glideEnd.current = window.setTimeout(() => setGliding(false), 320)
     if (p.isCollapsed()) p.expand()
     else p.collapse()
   }
@@ -210,7 +215,7 @@ function SplitView({ chat, viewer }: { chat: ReactNode; viewer: ReactNode }) {
   })
 
   return (
-    <Group orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className="h-full">
+    <Group orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className={`h-full ${gliding ? 'ad-split-glide' : ''}`}>
       <Panel id="chat" defaultSize="42" minSize={360}>
         {chat}
       </Panel>
@@ -218,7 +223,10 @@ function SplitView({ chat, viewer }: { chat: ReactNode; viewer: ReactNode }) {
         <span className="absolute inset-y-0 -left-1.5 -right-1.5" aria-hidden />
         <button
           onClick={toggle}
-          className="absolute left-1/2 top-3.5 z-10 grid size-7 -translate-x-1/2 place-items-center rounded-md border border-line bg-bg text-muted opacity-0 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100"
+          // Collapsed, the separator is the window's right edge: the button sits just inside it, always shown.
+          className={`absolute top-3.5 z-10 grid size-7 place-items-center rounded-md border border-line bg-bg text-muted hover:text-fg ${
+            collapsed ? 'right-3' : 'left-1/2 -translate-x-1/2 opacity-0 focus-visible:opacity-100 group-hover:opacity-100'
+          }`}
           aria-label={collapsed ? 'Show document (Ctrl+\\)' : 'Hide document (Ctrl+\\)'}
         >
           {collapsed ? <PanelRightOpen size={14} /> : <PanelRightClose size={14} />}
@@ -233,7 +241,9 @@ function SplitView({ chat, viewer }: { chat: ReactNode; viewer: ReactNode }) {
         panelRef={viewerPanel}
         onResize={() => setCollapsed(viewerPanel.current?.isCollapsed() ?? false)}
       >
-        {viewer}
+        <div className={`h-full transition-opacity duration-300 ease-out motion-reduce:transition-none ${collapsed ? 'opacity-0' : 'opacity-100'}`}>
+          {viewer}
+        </div>
       </Panel>
     </Group>
   )

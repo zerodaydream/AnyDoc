@@ -221,6 +221,17 @@ body {
   margin-top: 4px;
 }
 
+/* Showing or hiding the document pane (app/App.tsx SplitView): the panes glide like the sidebar does. Only while a
+   toggle runs, so dragging the divider still follows the pointer exactly. */
+.ad-split-glide > [data-panel] {
+  transition: flex-grow 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-split-glide > [data-panel] {
+    transition: none;
+  }
+}
+
 /* Follow-up questions (features/chat/Followups.tsx): one stem under the answer's mark, a rounded branch and arrow
    tip to each question. The list hangs in the answer's gutter (--ad-gutter, set by AssistantMessage). */
 .ad-followups {
