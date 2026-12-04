@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!-- Local page for scripts/provision_env.py --ui. Served on 127.0.0.1 only; the token is sent once and never stored. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EveryDoc · provision an environment</title>
+<style>
+  :root { --bg:#262624; --surface:#30302E; --line:#45443F; --text:#F5F4EE; --muted:#A6A39A; --accent:#D97757;
+          --accent-strong:#E08A6D; --ok:#7FB77E; --err:#E5806B; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, -apple-system, sans-serif; }
+  main { max-width:560px; margin:48px auto; padding:0 20px; }
+  h1 { font:500 24px/1.3 Georgia, serif; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 28px; }
+  .presets { display:flex; gap:8px; margin-bottom:24px; }
+  .presets button { flex:1; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px;
+                    padding:10px; cursor:pointer; font:inherit; }
+  .presets button.on { border-color:var(--accent); }
+  label { display:block; margin:0 0 16px; font-size:13px; color:var(--muted); }
+  input[type=text], input[type=password], select { display:block; width:100%; margin-top:6px; padding:9px 11px;
+         background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; }
+  input:focus, select:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:flex; gap:12px; } .row label { flex:1; }
+  .check { display:flex; align-items:center; gap:8px; color:var(--text); font-size:14px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; }
+  .go { width:100%; padding:11px; margin-top:8px; border:0; border-radius:8px; background:var(--accent); color:#1F1E1D;
+        font:600 15px system-ui, sans-serif; cursor:pointer; }
+  .go:hover { background:var(--accent-strong); } .go:disabled { opacity:.6; cursor:wait; }
+  .buckets { font:13px ui-monospace, Menlo, monospace; color:var(--muted); margin:-4px 0 20px; }
+  pre { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px; min-height:3em;
+        white-space:pre-wrap; font:13px/1.6 ui-monospace, Menlo, monospace; margin-top:24px; }
+  pre .ok { color:var(--ok); } pre .err { color:var(--err); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Provision an environment</h1>
+  <p class="lead">Creates the R2 buckets, one key per bucket, and writes <code>env/&lt;name&gt;/.env</code>.</p>
+
+  <div class="presets" id="presets"></div>
+
+  <form id="f">
+    <label>Environment name
+      <input type="text" name="env" required pattern="[a-z][a-z0-9-]{0,30}" placeholder="staging" autocomplete="off">
+    </label>
+    <div class="buckets" id="buckets"></div>
+    <div class="row">
+      <label>New file from template
+        <select name="template"></select>
+      </label>
+      <label>Copy Sentry DSNs from
+        <select name="share_from"><option value="">none</option></select>
+      </label>
+    </div>
+    <label>APP_ENV (Sentry environment tag)
+      <input type="text" name="app_env" placeholder="keep the file's value, else the name" autocomplete="off">
+    </label>
+    <label>Cloudflare API token
+      <input type="password" name="token" required autocomplete="off">
+      <div class="hint">Account token with "Workers R2 Storage: Edit" and "Account API Tokens: Edit". Never saved.</div>
+    </label>
+    <label class="check"><input type="checkbox" name="rotate"> Rotate: create new keys even if the file has them</label>
+    <button class="go" type="submit">Provision</button>
+  </form>
+
+  <pre id="log">Ready.</pre>
+</main>
+<script>
+  const KEY = "__SECRET__", ENVS = __ENVS__;
+  const PRESETS = {
+    dev:  { template: "dev",  share_from: "",    app_env: "local" },
+    demo: { template: "prod", share_from: "dev", app_env: "demo" },
+    prod: { template: "prod", share_from: "dev", app_env: "production" },
+  };
+  const f = document.getElementById("f"), log = document.getElementById("log");
+
+  for (const name of ENVS) {
+    f.template.add(new Option(name, name, false, name === "prod"));
+    f.share_from.add(new Option(name, name));
+  }
+  const presets = document.getElementById("presets");
+  for (const [name, p] of Object.entries(PRESETS)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = name;
+    b.onclick = () => {
+      f.env.value = name; f.template.value = p.template; f.share_from.value = p.share_from; f.app_env.value = p.app_env;
+      presets.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+      showBuckets();
+    };
+    presets.append(b);
+  }
+  function showBuckets() {
+    const n = f.env.value.trim();
+    document.getElementById("buckets").textContent = n ? `buckets: everydoc-${n}  ·  everydoc-${n}-backups` : "";
+  }
+  // Typing a name applies that env's preset, or clears APP_ENV, so a preset's values never leak into another env.
+  f.env.addEventListener("input", () => {
+    const p = PRESETS[f.env.value.trim()];
+    f.app_env.value = p ? p.app_env : "";
+    if (p) { f.template.value = p.template; f.share_from.value = p.share_from; }
+    presets.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.textContent === f.env.value.trim()));
+    showBuckets();
+  });
+
+  function write(lines, ok) {
+    log.replaceChildren(...lines.map(l => {
+      const s = document.createElement("div");
+      s.textContent = l;
+      if (l.startsWith("error")) s.className = "err";
+      return s;
+    }));
+    const end = document.createElement("div");
+    end.className = ok ? "ok" : "err";
+    end.textContent = ok ? "Done." : "Stopped. New keys are saved to the env file only when every step passes.";
+    log.append(end);
+  }
+
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const go = f.querySelector(".go");
+    go.disabled = true; log.textContent = "Working… (new keys are checked, this can take ~30 s)";
+    try {
+      const r = await fetch("/run", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Key": KEY },
+        body: JSON.stringify({ env: f.env.value.trim(), template: f.template.value, share_from: f.share_from.value,
+                               app_env: f.app_env.value.trim(), rotate: f.rotate.checked, token: f.token.value }),
+      });
+      const data = await r.json();
+      write(data.log, data.ok);
+    } catch (err) {
+      write([`error: ${err}`], false);
+    } finally {
+      go.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
