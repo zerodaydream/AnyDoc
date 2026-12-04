@@ -15,13 +15,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import get_settings
-from backend.core.db import session_dep
+from backend.core.db import system_session_dep
 from backend.core.errors import NotFound
 from backend.core.models import Document, Invite, Subscription, User
 from backend.core.purge import ensure_not_busy, purge_document
 from backend.security import supabase
 from backend.security.admin import require_admin
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -47,12 +47,12 @@ class InviteIn(BaseModel):
 
 
 @router.get("/invites")
-async def list_invites(db: AsyncSession = Depends(session_dep)) -> list[str]:
+async def list_invites(db: AsyncSession = Depends(system_session_dep)) -> list[str]:
     return list(await db.scalars(select(Invite.email).order_by(Invite.email)))
 
 
 @router.post("/invites")
-async def add_invite(body: InviteIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+async def add_invite(body: InviteIn, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     """Put the email on the list; with Supabase and a secret key, also email the invite link."""
     email = body.email.strip().lower()
     if await db.get(Invite, email) is None:
@@ -67,7 +67,7 @@ async def add_invite(body: InviteIn, db: AsyncSession = Depends(session_dep)) ->
 
 
 @router.delete("/invites/{email}", status_code=204)
-async def remove_invite(email: str, db: AsyncSession = Depends(session_dep)) -> Response:
+async def remove_invite(email: str, db: AsyncSession = Depends(system_session_dep)) -> Response:
     """Stops new sign-ins for this email; an account already created keeps working."""
     invite = await db.get(Invite, email.lower())
     if invite is not None:
@@ -83,7 +83,7 @@ class PlanIn(BaseModel):
 
 
 @router.post("/plans")
-async def set_plan(body: PlanIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+async def set_plan(body: PlanIn, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     """Pro for `days` from now, or Free (ends the current plan). Replaces whatever the account had."""
     user = await db.scalar(select(User).where(User.email == body.email.strip().lower()))
     if user is None:

@@ -110,9 +110,9 @@ async def _run_name() -> str | None:
     try:
         from sqlalchemy import text
 
-        from backend.core.db import get_sessionmaker
+        from backend.core.db import system_session
 
-        async with get_sessionmaker()() as db:
+        async with system_session() as db:  # a shared sequence, no owner rows
             n = await db.scalar(text("SELECT nextval('trace_runs')"))
         return f"run_{n}"
     except Exception:  # no number: the trace keeps its operation name

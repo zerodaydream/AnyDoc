@@ -19,12 +19,12 @@ from backend.answering.engine import session_title
 from backend.api.documents import DocumentOut, OutlineItem, document_out, outline_items, serve_file, serve_rendition
 from backend.billing.plans import ProRequired, plan_for
 from backend.core.config import get_settings
-from backend.core.db import session_dep
+from backend.core.db import system_session_dep
 from backend.core.errors import NotFound
 from backend.core.models import AuditLog, Block, ChatSession, Document, DocumentVersion, Message, SharedLink
 from backend.corrections import service as corrections
 from backend.security import ratelimit
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 
 router = APIRouter(prefix="/api/shares", tags=["shares"])
 public_router = APIRouter(prefix="/api/public/shares", tags=["shares"])
@@ -345,7 +345,7 @@ async def open_share(
     request: Request,
     response: Response,
     token: str = _TOKEN,
-    db: AsyncSession = Depends(session_dep),
+    db: AsyncSession = Depends(system_session_dep),
 ) -> PublicShareOut:
     """Anyone with the token reads the snapshot, until it expires or the owner deletes it. Not cached or indexed,
     so a deleted link stops at once."""
@@ -374,7 +374,7 @@ async def shared_file(
     request: Request,
     token: str = _TOKEN,
     download: bool = Query(False),
-    db: AsyncSession = Depends(session_dep),
+    db: AsyncSession = Depends(system_session_dep),
 ) -> StreamingResponse:
     """The shared original (document links only), with Range; `download` saves it under its uploaded name."""
     v, _ = await _document_or_404(db, request, token)
@@ -385,7 +385,7 @@ async def shared_file(
 
 @public_router.get("/{token}/renditions/{name}")
 async def shared_rendition(
-    name: str, request: Request, token: str = _TOKEN, db: AsyncSession = Depends(session_dep)
+    name: str, request: Request, token: str = _TOKEN, db: AsyncSession = Depends(system_session_dep)
 ) -> StreamingResponse:
     """A viewer file of the shared version (document links only)."""
     v, _ = await _document_or_404(db, request, token)
@@ -394,7 +394,7 @@ async def shared_rendition(
 
 @public_router.get("/{token}/outline")
 async def shared_outline(
-    request: Request, token: str = _TOKEN, db: AsyncSession = Depends(session_dep)
+    request: Request, token: str = _TOKEN, db: AsyncSession = Depends(system_session_dep)
 ) -> list[OutlineItem]:
     """Section headings of the shared version (document links only)."""
     v, p = await _document_or_404(db, request, token)
@@ -403,7 +403,7 @@ async def shared_outline(
 
 @public_router.get("/{token}/corrections")
 async def shared_corrections(
-    request: Request, token: str = _TOKEN, db: AsyncSession = Depends(session_dep)
+    request: Request, token: str = _TOKEN, db: AsyncSession = Depends(system_session_dep)
 ) -> corrections.CorrectionsOut:
     """The owner's transcript corrections, read-only (document links only)."""
     v, p = await _document_or_404(db, request, token)

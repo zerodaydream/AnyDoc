@@ -181,10 +181,10 @@ async def test_reupload_reuses_the_index_without_reading_again(client: Any, monk
     assert outline[0] == outline[1] and outline[1]
     from sqlalchemy import func, select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import Chunk, DocumentVersion
 
-    async with get_sessionmaker()() as db:  # chunks (with their embeddings) came along too
+    async with system_session() as db:  # chunks (with their embeddings) came along too
         counts = [
             await db.scalar(
                 select(func.count(Chunk.id))
@@ -358,14 +358,14 @@ async def test_rename_and_delete_session(client: Any) -> None:
 async def test_deleting_the_last_conversation_erases_the_document(client: Any) -> None:
     from sqlalchemy import func, select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import AuditLog, Block, Chunk, DocumentVersion, Message
     from backend.storage import get_storage
 
     data = f"Region,Revenue\nWest,120\nEast,{uuid.uuid4().int % 1000}\n".encode()  # bytes no other test stores
     doc = await _ready_csv(client, data, "erase.csv")
     await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "What is the Revenue for West?"})
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         key, vid = (
             await db.execute(
                 select(DocumentVersion.storage_key, DocumentVersion.id).where(DocumentVersion.document_id == doc["id"])
@@ -376,7 +376,7 @@ async def test_deleting_the_last_conversation_erases_the_document(client: Any) -
     assert r.status_code == 200 and r.json() == {"document_deleted": True}
     assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 404
     assert doc["id"] not in [d["id"] for d in (await client.get("/api/documents")).json()]
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         for model in (Block, Chunk, Message):
             assert await db.scalar(select(func.count()).select_from(model).where(model.version_id == vid)) == 0
         actions = list(await db.scalars(select(AuditLog.action).where(AuditLog.target == doc["id"])))
@@ -772,7 +772,7 @@ async def test_xlsx_upload_renditions_ask_cites_computed_formula_result(client: 
 async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
     from sqlalchemy import select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import DocumentVersion
     from backend.storage import get_storage
     from backend.tests.xlsxgen import XSheet, build
@@ -785,7 +785,7 @@ async def test_deleting_an_xlsx_removes_its_renditions(client: Any) -> None:
     doc = await _upload(client, build([s]), "erase.xlsx")
     await ingest(uuid.UUID(client.enqueued[-1]))
     sid = await _session(client, doc["id"])
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         meta = await db.scalar(select(DocumentVersion.meta).where(DocumentVersion.document_id == doc["id"]))
     assert meta is not None
     keys = list(meta["renditions"].values())
@@ -964,7 +964,7 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
     from sqlalchemy import func, select
 
     from backend.core.config import get_settings
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import Block, ChatSession, Chunk, DocumentVersion, Message
     from backend.storage import get_storage
 
@@ -980,7 +980,7 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
     assert (await client.delete(url, headers={"X-Admin-Token": "wrong"})).status_code == 403
     assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 200
 
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         key, vid = (
             await db.execute(
                 select(DocumentVersion.storage_key, DocumentVersion.id).where(DocumentVersion.document_id == doc["id"])
@@ -994,7 +994,7 @@ async def test_admin_delete_document_removes_everything(client: Any, monkeypatch
     assert (await client.delete(url, headers=admin)).status_code == 204
     assert (await client.get(f"/api/documents/{doc['id']}")).status_code == 404
     assert (await client.delete(url, headers=admin)).status_code == 404
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         assert not await db.scalar(select(func.count()).where(DocumentVersion.document_id == doc["id"]))
         assert not await db.scalar(select(func.count()).where(ChatSession.document_id == doc["id"]))
         for model in (Block, Chunk, Message):

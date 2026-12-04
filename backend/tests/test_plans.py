@@ -12,7 +12,7 @@ from backend.billing import usage
 from backend.billing.gates import pick
 from backend.billing.plans import PlanState, ProRequired, limits_of
 from backend.core.config import get_settings
-from backend.core.db import get_sessionmaker
+from backend.core.db import system_session
 from backend.core.errors import InvalidFile
 from backend.core.models import ChatSession, Document, Subscription, Usage
 from backend.ingestion import pipeline
@@ -31,14 +31,14 @@ async def free(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "plans_enabled", True)
     monkeypatch.setattr(get_settings(), "free_models", ["gemini-3.5-flash-lite"])
     monkeypatch.setattr(get_settings(), "large_models", ["big-model"])
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         for table in (Usage, Subscription, ChatSession, Document):
             await db.execute(delete(table).where(table.owner_id == OWNER))
         await db.commit()
 
 
 async def _pro(days: int = 30, status: str = "active") -> None:
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         db.add(
             Subscription(
                 owner_id=OWNER, plan="pro", status=status, current_period_end=datetime.now(UTC) + timedelta(days=days)
@@ -74,7 +74,7 @@ def test_config_overrides_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_take_never_passes_the_limit(database: str) -> None:
     owner = uuid.uuid4()
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         assert [await usage.take(db, owner, "x", "day", 2) for _ in range(3)] == [True, True, False]
         assert await usage.used(db, owner, "x", "day") == 2
         await usage.give_back(db, owner, "x", usage.period("day"))
@@ -171,7 +171,7 @@ async def test_pro_and_trial_lift_free_limits_and_lapse_back(client: Any, free: 
     wav = tones([(0.2, 0.6)], 1.0)
     assert (await _upload(client, wav, "a.wav")).status_code == 201
     assert (await _upload(client, wav, "b.wav")).status_code == 201  # no one-file try on Pro
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         sub = await db.get(Subscription, OWNER)
         assert sub is not None
         sub.current_period_end = datetime.now(UTC) - timedelta(seconds=1)
@@ -185,7 +185,7 @@ async def test_admin_grants_and_ends_pro(client: Any, free: None, monkeypatch: p
 
     monkeypatch.setattr(get_settings(), "admin_token", "t")
     uid, email = uuid.uuid4(), f"plan-{uuid.uuid4().hex[:8]}@example.com"
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         ws = Workspace(id=uuid.uuid4(), owner_id=uid, name="Personal")
         db.add(ws)
         await db.flush()
@@ -194,12 +194,12 @@ async def test_admin_grants_and_ends_pro(client: Any, free: None, monkeypatch: p
     h = {"X-Admin-Token": "t"}
     r = await client.post("/api/admin/plans", json={"email": email, "plan": "pro", "days": 30}, headers=h)
     assert r.status_code == 200
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         from backend.billing.plans import plan_for
 
         assert (await plan_for(db, uid)).plan == "pro"
     await client.post("/api/admin/plans", json={"email": email, "plan": "free"}, headers=h)
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         assert (await plan_for(db, uid)).plan == "free"
 
 

@@ -5,11 +5,10 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.db import session_dep
 from backend.core.errors import AppError, NotFound
 from backend.core.models import Profile
 from backend.core.purge import key_in_use
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 from backend.storage.base import get_storage
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
@@ -33,7 +32,7 @@ def picture_type(data: bytes) -> str | None:
 
 async def _forget(db: AsyncSession, key: str | None) -> None:
     """Delete a replaced picture unless anything else uses the same bytes (storage keys are content hashes)."""
-    if key and not await key_in_use(db, key):
+    if key and not await key_in_use(key):
         await get_storage().delete(key)
 
 

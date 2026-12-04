@@ -166,13 +166,13 @@ async def test_no_token_is_401_and_config_says_supabase(client: Any, supa: objec
 
 
 async def test_uninvited_email_is_refused_and_no_account_is_made(client: Any, supa: object) -> None:
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import User
 
     sub = uuid.uuid4()
     r = await client.get("/api/documents", headers=_bearer(token(sub, "stranger@example.com")))
     assert r.status_code == 403 and r.json()["error"]["code"] == "not_invited"
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         assert await db.get(User, sub) is None
 
 

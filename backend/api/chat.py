@@ -16,11 +16,11 @@ from backend.answering.engine import Rewrite, answer_stream
 from backend.billing import gates
 from backend.billing.plans import plan_for
 from backend.core.config import clamp_level, get_settings
-from backend.core.db import get_sessionmaker, session_dep
+from backend.core.db import tenant_session
 from backend.core.errors import Conflict, NotFound
 from backend.core.models import AuditLog, ChatSession, Document, DocumentVersion, Message
 from backend.core.purge import ensure_not_busy, purge_document
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 
 router = APIRouter(prefix="/api/sessions", tags=["chat"])
 
@@ -364,7 +364,7 @@ async def ask(
 
     # The stream outlives this request's DB session, so later counting opens its own.
     async def web_allowed() -> bool:
-        async with get_sessionmaker()() as own:
+        async with tenant_session(p.owner_id, p.workspace_id) as own:
             return await gates.web_search(own, p.owner_id, plan)
 
     async def sse() -> AsyncIterator[str]:
@@ -381,7 +381,7 @@ async def ask(
                 yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
         finally:
             if failed:
-                async with get_sessionmaker()() as own:
+                async with tenant_session(p.owner_id, p.workspace_id) as own:
                     await gates.give_back_all(own, p.owner_id, taken)
 
     return StreamingResponse(

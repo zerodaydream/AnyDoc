@@ -70,7 +70,7 @@ def test_scanned_pdf_reports_each_scanned_page(tmp_path: Path, sink: list[tuple[
 
 @pytest.mark.usefixtures("database")
 async def test_progress_shows_only_while_reading(client: Any) -> None:
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import DocumentVersion
     from backend.ingestion.pipeline import set_state, show_progress
     from backend.tests.pdfgen import sample_report
@@ -79,14 +79,14 @@ async def test_progress_shows_only_while_reading(client: Any) -> None:
     vid = uuid.UUID(client.enqueued[-1])
 
     async def row() -> tuple[str, float, str | None]:
-        async with get_sessionmaker()() as db:
+        async with system_session() as db:
             v = await db.get(DocumentVersion, vid)
             assert v is not None
             return v.status, round(v.progress, 3), v.stage_detail
 
     await show_progress(vid, 0.5, "Reading page 1 of 2")
     assert (await row())[2] != "Reading page 1 of 2"  # queued: not being read yet
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         await set_state(db, vid, "processing", progress=0.1, stage_detail="Reading the file")
     await show_progress(vid, 0.5, "Reading page 1 of 2")
     assert await row() == ("processing", 0.25, "Reading page 1 of 2")  # 0.1 + 0.3 * 0.5
@@ -94,7 +94,7 @@ async def test_progress_shows_only_while_reading(client: Any) -> None:
     assert (await row())[1] == 0.625  # a format with a wider reading band: 0.1 + 0.7 * 0.75
     await show_progress(vid, 0.2, "Reading page 0 of 2")
     assert (await row())[1] == 0.625  # never moves backwards
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         await set_state(db, vid, "indexing", progress=0.5, stage_detail="Indexing")
     await show_progress(vid, 1.0, "Read 2 pages")
     assert await row() == ("indexing", 0.5, "Indexing")  # a late report can't overwrite a later stage

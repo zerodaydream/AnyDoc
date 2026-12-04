@@ -109,7 +109,7 @@ async def test_corrections_api_reindexes_cites_names_and_refuses_stale(
     if not shutil.which("ffmpeg"):
         pytest.skip("needs ffmpeg")
     import backend.ingestion.pipeline as pipeline
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import Block
     from backend.indexing import embeddings
     from backend.tests.audiogen import FakeDiarizer, FakeRecogniser, energy_spans, tones
@@ -138,7 +138,7 @@ async def test_corrections_api_reindexes_cites_names_and_refuses_stale(
 
     after = (await client.get(f"/api/documents/{doc['id']}")).json()
     assert after["corrected_at"] and after["ingested_at"] == doc["ingested_at"]  # correcting isn't re-ingesting
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         texts = list(await db.scalars(select(Block.content).where(Block.version_id == uuid.UUID(client.enqueued[-1]))))
     assert any(t.startswith("Speaker 1: Parker Scarves") for t in texts) and any(t.startswith("Anna: ") for t in texts)
 

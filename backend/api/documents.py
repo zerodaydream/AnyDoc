@@ -14,14 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.billing import gates
 from backend.billing.plans import plan_for
 from backend.core.config import get_settings
-from backend.core.db import session_dep
 from backend.core.errors import Conflict, InvalidFile, NotFound
 from backend.core.models import AuditLog, Block, Document, DocumentVersion
 from backend.corrections import service as corrections
 from backend.extraction.registry import describe, detect, enabled_handlers, handler_for, upload_limit_mb
 from backend.ingestion.pipeline import set_state
 from backend.moderation.screen import BLOCKED
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 from backend.storage import get_storage
 from backend.workers import queue
 

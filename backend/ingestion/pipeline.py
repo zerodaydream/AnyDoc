@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.billing import gates, usage
 from backend.billing.plans import plan_for
 from backend.core.config import get_settings
-from backend.core.db import get_sessionmaker
+from backend.core.db import system_session, tenant_session
 from backend.core.errors import InvalidFile, TransientError
 from backend.core.models import AuditLog, Block, Chunk, Document, DocumentVersion
 from backend.core.purge import key_in_use
@@ -89,7 +89,7 @@ async def show_progress(version_id: uuid.UUID, fraction: float, label: str, end:
     """Extraction progress on the document. Only while it is still being read: a late report never overwrites a
     later stage, a cancel, or a higher value."""
     value = READ_START + (end - READ_START) * fraction
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:  # worker job keyed by version id; only this row's progress changes
         await db.execute(
             update(DocumentVersion)
             .where(
@@ -142,7 +142,7 @@ async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
         )
     )
     await db.commit()
-    if not await key_in_use(db, key, except_version=version_id):
+    if not await key_in_use(key, except_version=version_id):
         try:
             await get_storage().delete(key)
         except Exception:  # noqa: BLE001 - an orphan file is the safe failure; the row no longer points users to it
@@ -152,7 +152,15 @@ async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
 @traced("ingest", inputs=lambda version_id, **_: {"document_version_id": str(version_id)})
 async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambda: False) -> None:
     s = get_settings()
-    async with get_sessionmaker()() as db:
+    async with system_session() as sdb:  # the job carries only a version id: find whose it is
+        whose = (
+            await sdb.execute(
+                select(DocumentVersion.owner_id, DocumentVersion.workspace_id).where(DocumentVersion.id == version_id)
+            )
+        ).first()
+    if whose is None:
+        return
+    async with tenant_session(whose[0], whose[1]) as db:  # everything after runs as that owner, under RLS
         v = await db.get(DocumentVersion, version_id)
         if v is None or v.status in TERMINAL:
             return  # idempotent: duplicate or late job

@@ -5,14 +5,14 @@ from typing import Any
 from sqlalchemy import select
 
 from backend.api import feedback
-from backend.core.db import get_sessionmaker
+from backend.core.db import system_session
 from backend.core.models import Feedback
 
 
 async def test_feedback_is_stored_for_its_owner(client: Any) -> None:
     r = await client.post("/api/feedback", json={"kind": "support", "text": "  Upload stuck at 90%  "})
     assert r.status_code == 200 and r.json() == {"ok": True}
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         rows = list(await db.scalars(select(Feedback).where(Feedback.text == "Upload stuck at 90%")))
     assert len(rows) == 1 and rows[0].kind == "support" and rows[0].owner_id and rows[0].workspace_id
 

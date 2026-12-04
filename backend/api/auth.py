@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.billing import gates
 from backend.billing.plans import plan_for
 from backend.core.config import get_settings
-from backend.core.db import session_dep
+from backend.core.db import system_session_dep
 from backend.core.errors import AppError, Unauthorized
 from backend.core.models import Profile, User
 from backend.security import accounts, supabase
-from backend.security.auth import COOKIE, Principal, get_principal
+from backend.security.auth import COOKIE, Principal, get_principal, session_dep
 
 router = APIRouter(tags=["auth"])
 
@@ -120,7 +120,7 @@ async def end_session(response: Response) -> Response:
 
 
 @router.post("/api/auth/login", dependencies=[Depends(_require_supabase)])
-async def username_sign_in(body: SignIn, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+async def username_sign_in(body: SignIn, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     """Username + password: look up the email here (never sent to the browser) and sign in with Supabase."""
     email = await accounts.email_for(db, body.identifier)
     if email is None:
@@ -129,7 +129,7 @@ async def username_sign_in(body: SignIn, db: AsyncSession = Depends(session_dep)
 
 
 @router.post("/api/auth/recover", status_code=204, dependencies=[Depends(_require_supabase)])
-async def recover(body: Recover, db: AsyncSession = Depends(session_dep)) -> Response:
+async def recover(body: Recover, db: AsyncSession = Depends(system_session_dep)) -> Response:
     """Send a reset email for a username or email. Always 204: the answer never says whether the account exists."""
     ident = body.identifier.strip()
     email = ident.lower() if "@" in ident else await accounts.email_for(db, ident)
@@ -139,7 +139,7 @@ async def recover(body: Recover, db: AsyncSession = Depends(session_dep)) -> Res
 
 
 @router.get("/api/auth/username-available", dependencies=[Depends(_require_supabase)])
-async def username_available(name: str, db: AsyncSession = Depends(session_dep)) -> dict[str, object]:
+async def username_available(name: str, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     try:
         norm = accounts.normalise_username(name)
     except accounts.BadUsername as e:

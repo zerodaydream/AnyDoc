@@ -8,10 +8,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.db import session_dep
 from backend.core.errors import Conflict, RateLimited
 from backend.core.models import Feedback
-from backend.security.auth import Principal, get_principal
+from backend.security.auth import Principal, get_principal, session_dep
 
 router = APIRouter(prefix="/api/feedback", tags=["feedback"])
 DAILY_LIMIT = 20  # per user, so the form can't be used to flood the table

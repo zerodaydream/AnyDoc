@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import update
 
 from backend.api.app import app
-from backend.core.db import get_sessionmaker
+from backend.core.db import system_session
 from backend.core.models import SharedLink
 from backend.security.auth import Principal, get_principal
 from backend.tests.test_api import _ready_doc
@@ -71,7 +71,7 @@ async def test_links_stop_on_delete_expiry_or_when_the_conversation_goes(client:
     assert (await client.get(f"/api/public/shares/{a['token']}")).status_code == 404
     assert (await client.delete(f"/api/shares/{a['id']}")).status_code == 404
 
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         await db.execute(update(SharedLink).where(SharedLink.id == uuid.UUID(b["id"])).values(expires_at="2000-01-01"))
         await db.commit()
     assert (await client.get(f"/api/public/shares/{b['token']}")).status_code == 404

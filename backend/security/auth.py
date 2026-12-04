@@ -6,6 +6,7 @@ GET/HEAD only from the httpOnly session cookie, which is how <img>, <audio>, <vi
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol
@@ -16,7 +17,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import get_settings
-from backend.core.db import session_dep
+from backend.core.db import system_session, tenant_session
 from backend.core.errors import Unauthorized
 
 COOKIE = "everydoc_session"
@@ -32,11 +33,11 @@ class Principal:
 
 
 class AuthProvider(Protocol):
-    async def authenticate(self, request: Request, db: AsyncSession) -> Principal: ...
+    async def authenticate(self, request: Request) -> Principal: ...
 
 
 class LocalSingleUserAuth:
-    async def authenticate(self, request: Request, db: AsyncSession) -> Principal:
+    async def authenticate(self, request: Request) -> Principal:
         s = get_settings()
         return Principal(s.local_owner_id, s.local_workspace_id, "local-user")
 
@@ -82,13 +83,18 @@ def verify(token: str) -> dict[str, Any]:
 
 
 class SupabaseAuth:
-    async def authenticate(self, request: Request, db: AsyncSession) -> Principal:
-        from backend.security import accounts
-
+    async def authenticate(self, request: Request) -> Principal:
         token = token_from(request)
         if not token:
             raise Unauthorized()
-        claims = await asyncio.to_thread(verify, token)
+        return await _account(await asyncio.to_thread(verify, token))
+
+
+async def _account(claims: dict[str, Any]) -> Principal:
+    """The account behind verified claims. System scope: the owner isn't known until the lookup ends."""
+    from backend.security import accounts
+
+    async with system_session() as db:
         return await accounts.principal_for(db, claims)
 
 
@@ -99,17 +105,18 @@ async def principal_from_token(token: str | None) -> Principal:
         return Principal(s.local_owner_id, s.local_workspace_id, "local-user")
     if not token:
         raise Unauthorized()
-    from backend.core.db import get_sessionmaker
-    from backend.security import accounts
-
-    claims = await asyncio.to_thread(verify, token)
-    async with get_sessionmaker()() as db:
-        return await accounts.principal_for(db, claims)
+    return await _account(await asyncio.to_thread(verify, token))
 
 
 def provider() -> AuthProvider:
     return SupabaseAuth() if get_settings().auth_provider == "supabase" else LocalSingleUserAuth()
 
 
-async def get_principal(request: Request, db: AsyncSession = Depends(session_dep)) -> Principal:
-    return await provider().authenticate(request, db)
+async def get_principal(request: Request) -> Principal:
+    return await provider().authenticate(request)
+
+
+async def session_dep(p: Principal = Depends(get_principal)) -> AsyncIterator[AsyncSession]:
+    """The request's DB session, bound to the caller's owner and workspace: RLS refuses every other row."""
+    async with tenant_session(p.owner_id, p.workspace_id) as session:
+        yield session

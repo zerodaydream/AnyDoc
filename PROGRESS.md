@@ -66,8 +66,26 @@ Read this first every session. Update it last.
   three. The test fails without the fix (verified). A mutation check that drops the owner filter in
   `api/documents.py:_load` is caught by the matrix.
 - Backend 736 passed + 1 skipped; ruff clean; mypy --strict clean apart from 2 errors already in `test_dictation.py`.
-- Not done: Postgres Row Level Security as a second layer (isolation is app-level `WHERE owner_id` only), the
-  dictation socket (per-person, holds no stored resources), cross-owner checks on the arq worker beyond `ingest`.
+- Committed as `e72a0e1`.
+- **Then RLS (D32, migration 0018, uncommitted):** the database enforces isolation too.
+  - Every owner table has RLS enabled and forced. Each transaction runs as `everydoc_app` with the owner's scope.
+    No scope sees no rows.
+  - `core/db.py` provides `tenant_session` and `system_session`. `session_dep` moved to `security/auth.py` and is
+    bound to the caller's principal.
+  - Routes with no user (public shares, login, recover, username check, admin invites and plans) use
+    `system_session_dep`.
+  - Cross-owner work uses `system_session`, allowed only in the modules listed in `test_isolation.py:SYSTEM_SCOPE`.
+  - The worker runs `ingest` as the version's owner. `key_in_use` opens its own system session, so it sees every
+    owner's references.
+  - New tests: RLS is forced on every table; raw SQL without an owner filter sees, changes and deletes nothing, and
+    cannot insert in another owner's name; an unscoped session sees nothing; system scope stays inside the allowlist.
+  - The `_load` mutation still returns 404 with RLS in place.
+  - Migration round trip (downgrade, then upgrade) verified on the test DB.
+- **Run `uv run alembic upgrade head`** (0016–0018) on the dev DB. Production: the migration user needs CREATEROLE,
+  or an admin creates `everydoc_app` first (D32).
+- Backend 739 passed + 1 skipped; ruff clean; mypy --strict clean apart from 2 errors already in `test_dictation.py`.
+- Not done: the dictation socket (per-person, stores nothing), `EXPLAIN` of policies on production-size data,
+  CREATE ROLE on the real production Postgres.
 
 ## Live dictation in the composer (2026-12-04, branch `feature/new-chat-redesign`, uncommitted)
 - Mic button beside send. While dictating, the composer shows the live text (read-only), and its bottom row becomes

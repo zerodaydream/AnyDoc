@@ -30,7 +30,7 @@ from backend.answering.intent import Intent, route_intent
 from backend.answering.tex import repair_escapes
 from backend.answering.web import web_lookup
 from backend.core.config import get_settings
-from backend.core.db import get_sessionmaker
+from backend.core.db import tenant_session
 from backend.core.errors import TransientError
 from backend.core.models import AuditLog, Block, ChatSession, Document, DocumentVersion, Message
 from backend.extraction.registry import describe, handler_for, query_tool
@@ -236,7 +236,7 @@ async def answer_stream(
     s = get_settings()
     llm = get_llm()
     started = time.perf_counter()
-    async with get_sessionmaker()() as db:
+    async with tenant_session(principal.owner_id, principal.workspace_id) as db:
         row = (
             await db.execute(
                 select(ChatSession, Document)
@@ -315,7 +315,7 @@ async def answer_stream(
 
         async def search(q: str) -> Retrieved:
             # Its own DB session: it runs alongside routing and may be cancelled without touching `db`.
-            async with get_sessionmaker()() as rdb:
+            async with tenant_session(principal.owner_id, principal.workspace_id) as rdb:
                 return await retrieve(
                     rdb,
                     principal,
@@ -342,7 +342,7 @@ async def answer_stream(
             )
             if cited and r.style != "detail":
                 return Retrieved(sorted(cited, key=lambda b: b.ordinal), "cited")
-            async with get_sessionmaker()() as rdb:
+            async with tenant_session(principal.owner_id, principal.workspace_id) as rdb:
                 found = await retrieve(
                     rdb,
                     principal,

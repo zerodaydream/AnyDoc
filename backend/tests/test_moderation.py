@@ -130,7 +130,7 @@ async def _blocked_upload(client: Any, data: bytes, monkeypatch: pytest.MonkeyPa
 async def test_refused_file_keeps_nothing(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     from sqlalchemy import func, select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import AuditLog, Block, DocumentVersion
     from backend.storage import get_storage
     from backend.tests.docxgen import sample_agreement
@@ -143,7 +143,7 @@ async def test_refused_file_keeps_nothing(client: Any, monkeypatch: pytest.Monke
     assert doc["id"] not in [d["id"] for d in (await client.get("/api/documents")).json()]
     assert (await client.get(f"/api/documents/{doc['id']}/file")).status_code == 404
     assert (await client.post(f"/api/documents/{doc['id']}/retry")).status_code == 409
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         v = (await db.scalars(select(DocumentVersion).where(DocumentVersion.document_id == doc["id"]))).one()
         assert v.filename == "blocked" and v.meta == {}
         assert await db.scalar(select(func.count()).select_from(Block).where(Block.version_id == v.id)) == 0
@@ -171,10 +171,10 @@ async def test_refused_copy_of_a_kept_file_leaves_the_original(client: Any, monk
     assert (await client.get(f"/api/documents/{kept['id']}/file")).status_code == 200
     from sqlalchemy import select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import DocumentVersion
 
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         key = await db.scalar(select(DocumentVersion.storage_key).where(DocumentVersion.document_id == kept["id"]))
     assert key and await get_storage().exists(key)
 
@@ -226,9 +226,9 @@ async def test_pictures_only_word_file_is_screened_not_refused_as_empty(
     assert got["error"]["code"] == BLOCKED
     from sqlalchemy import select
 
-    from backend.core.db import get_sessionmaker
+    from backend.core.db import system_session
     from backend.core.models import DocumentVersion
 
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         key = await db.scalar(select(DocumentVersion.storage_key).where(DocumentVersion.document_id == doc["id"]))
     assert key and not await get_storage().exists(key)

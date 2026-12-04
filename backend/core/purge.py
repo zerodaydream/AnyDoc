@@ -12,6 +12,7 @@ import uuid
 from sqlalchemy import Text, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.db import system_session
 from backend.core.errors import Conflict
 from backend.core.models import AuditLog, Document, DocumentVersion, Profile
 from backend.security.auth import Principal
@@ -21,14 +22,16 @@ log = logging.getLogger(__name__)
 BUSY = ("queued", "processing", "indexing")
 
 
-async def key_in_use(db: AsyncSession, key: str, except_version: uuid.UUID | None = None) -> bool:
+async def key_in_use(key: str, except_version: uuid.UUID | None = None) -> bool:
     """Whether any owner still refers to a stored file: an original, a rendition or a profile picture. Storage is
-    content-addressed across owners, so every delete path must ask this before removing bytes."""
+    content-addressed across owners, so every delete path asks this (system scope: it must see all owners)."""
     versions = (DocumentVersion.storage_key == key) | cast(DocumentVersion.meta, Text).contains(key)
     if except_version is not None:
         versions &= DocumentVersion.id != except_version
-    n = await db.scalar(select(func.count()).select_from(DocumentVersion).where(versions))
-    return bool(n) or bool(await db.scalar(select(func.count()).select_from(Profile).where(Profile.avatar_key == key)))
+    async with system_session() as db:
+        n = await db.scalar(select(func.count()).select_from(DocumentVersion).where(versions))
+        pictures = await db.scalar(select(func.count()).select_from(Profile).where(Profile.avatar_key == key))
+    return bool(n or pictures)
 
 
 async def ensure_not_busy(db: AsyncSession, p: Principal, document_id: uuid.UUID) -> None:
@@ -74,7 +77,7 @@ async def purge_document(db: AsyncSession, p: Principal, document_id: uuid.UUID,
     # Files go after the rows are gone, so a failure here leaves an orphan file, never a document without its file.
     for key in keys | derived:
         # Storage-level reference check across all owners: the bytes are shared, nothing about them is returned.
-        if not await key_in_use(db, key):
+        if not await key_in_use(key):
             try:
                 await get_storage().delete(key)
             except Exception:  # noqa: BLE001 - rows are gone; an orphan file is the safe failure

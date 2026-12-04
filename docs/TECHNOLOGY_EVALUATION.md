@@ -1116,3 +1116,30 @@ streaming model if CPU per person becomes the limit.
 **Not verified.** Real microphones, accents and noisy rooms; browsers other than Chromium (AudioWorklet resampling
 was written for any input rate but not run on Safari/Firefox).
 
+
+## D32. Postgres Row Level Security as the second isolation layer (no new dependency) — added 2026-12-04
+**Choice.** RLS policies (migration 0018) on every owner-held table, `ENABLE` + `FORCE`. Every app transaction sets,
+in one statement, `role = everydoc_app` (NOLOGIN, NOBYPASSRLS) and `everydoc.owner_id` / `everydoc.workspace_id`
+(or `everydoc.scope = 'system'`) with `set_config(..., true)`, so all of it ends with the transaction and pooled
+connections never carry a scope over. A session with no scope sees no rows (fail closed). `invites` has no owner and
+no RLS.
+
+**Why.** App-level `WHERE owner_id` alone fails open: one forgotten filter leaks another owner's rows. With RLS, a
+mutation test that drops the owner filter from `api/documents.py:_load` still returns 404 to an intruder.
+
+**Why switch role.** Superusers bypass RLS, even `FORCE`d, and the local Docker login role is a superuser. Running
+each transaction as a non-superuser role makes the policies apply to every login role. PostgREST sets the role the
+same way (`set_config('role', ..., true)`). `test_isolation.py` checks `current_user` is `everydoc_app` inside a
+scoped session.
+
+**Measured (M2, local Docker Postgres 17, 500 transactions each).** Plain 2.4–2.8 ms per transaction vs scoped
+2.7–2.9 ms. That is about 0.1–0.3 ms per transaction for the extra `set_config` round trip.
+
+**Cross-owner paths** use `system_session()`, allowed only in the modules listed in `test_isolation.py:SYSTEM_SCOPE`
+(auth lookup, public share tokens, admin, shared-storage reference count, the worker's first lookup, the trace
+sequence). The worker switches to the version owner's scope before it reads or writes anything.
+
+**Not verified.** That the production Postgres lets the migration user `CREATE ROLE` and `GRANT everydoc_app TO
+CURRENT_USER` (managed hosts differ; Supabase not tried). If it doesn't, create the role once as an admin before
+`alembic upgrade head`. Not measured: `EXPLAIN` of policy predicates on production-size data. The policies compare
+against `current_setting`, which is stable, so the existing `owner_id` indexes should still be usable.

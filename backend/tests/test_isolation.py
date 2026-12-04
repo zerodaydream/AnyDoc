@@ -1,7 +1,7 @@
 """Tenant isolation (M-Prod part 4b): one owner can never read, change or break another owner's data.
 
-Guards fail when a new table or route skips scoping. The matrix tries every id route as an intruder, and shared
-content-addressed storage is checked across owners."""
+Guards fail when a new table or route skips scoping. The matrix tries every id route as an intruder, the database's
+own Row Level Security is tried with raw SQL, and shared content-addressed storage is checked across owners."""
 
 import hashlib
 import io
@@ -9,15 +9,17 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import pytest
 from PIL import Image
-from sqlalchemy import Select, select
+from sqlalchemy import Select, select, text
+from sqlalchemy.exc import DBAPIError
 
 from backend.api.app import app
 from backend.core.config import get_settings
-from backend.core.db import Base, get_sessionmaker
+from backend.core.db import APP_ROLE, Base, get_sessionmaker, system_session, tenant_session
 from backend.core.models import DocumentVersion
 from backend.indexing.embeddings import get_embedder
 from backend.ingestion import reuse
@@ -37,6 +39,18 @@ UNSCOPED = {
     "profiles": "keyed by owner_id (one per account)",
     "subscriptions": "keyed by owner_id (one per account)",
     "usage": "keyed by owner_id (account-wide counters)",
+}
+
+# The only modules allowed to open a cross-owner (system) session, and why. Adding one needs review.
+SYSTEM_SCOPE = {
+    "core/db.py": "defines it",
+    "security/auth.py": "account lookup before the owner is known",
+    "api/auth.py": "username sign-in, recovery, availability: no owner yet",
+    "api/admin.py": "invites and plans for any account (admin token)",
+    "api/shares.py": "public share links, resolved by token",
+    "core/purge.py": "shared-storage reference count across owners",
+    "ingestion/pipeline.py": "worker job carries only a version id; progress updates",
+    "observability/tracing.py": "shared trace-run sequence",
 }
 
 # Routes that take no other-owner id: they act on the caller's own account, are public or are global by design.
@@ -141,6 +155,61 @@ def test_every_table_is_owner_scoped() -> None:
     assert set(UNSCOPED) <= set(Base.metadata.tables), "stale UNSCOPED entry"
 
 
+async def test_row_level_security_is_forced_on_every_owner_table(database: str) -> None:
+    async with system_session() as db:
+        rows = (
+            await db.execute(
+                text(
+                    "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class "
+                    "WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'"
+                )
+            )
+        ).all()
+    flags = {name: (on, forced) for name, on, forced in rows}
+    for name in set(Base.metadata.tables) - {"invites"}:
+        assert flags[name] == (True, True), f"{name}: RLS not enabled and forced"
+
+
+async def test_the_database_refuses_another_owners_rows_without_any_app_filter(client: Any) -> None:
+    doc = await _ready_doc(client)
+    count = text(
+        "SELECT count(*) FROM blocks b JOIN document_versions v ON v.id = b.version_id WHERE v.document_id = :d"
+    )  # no owner filter: only RLS stands in the way
+    async with system_session() as db:
+        v = await db.scalar(select_version(doc["id"]))
+        assert v is not None and await db.scalar(count, {"d": doc["id"]})
+    other = _intruder()
+    async with tenant_session(other.owner_id, other.workspace_id) as db:
+        assert await db.scalar(text("SELECT current_user")) == APP_ROLE  # even when the login role is a superuser
+        assert await db.scalar(count, {"d": doc["id"]}) == 0
+        changed = text("UPDATE documents SET title = 'x' WHERE id = :d RETURNING id")
+        assert (await db.execute(changed, {"d": doc["id"]})).first() is None
+        removed = text("DELETE FROM chunks WHERE version_id = :v RETURNING id")
+        assert (await db.execute(removed, {"v": v.id})).first() is None
+        with pytest.raises(DBAPIError, match="row-level security"):  # can't write rows in someone else's name
+            await db.execute(
+                text(
+                    "INSERT INTO feedback (id, owner_id, workspace_id, kind, text, created_at) "
+                    "VALUES (:i, :o, :w, 'feedback', 'x', now())"
+                ),
+                {"i": uuid.uuid4(), "o": v.owner_id, "w": v.workspace_id},
+            )
+    async with get_sessionmaker()() as db:  # no scope at all: fail closed
+        assert await db.scalar(count, {"d": doc["id"]}) == 0
+    async with tenant_session(v.owner_id, v.workspace_id) as db:
+        assert await db.scalar(count, {"d": doc["id"]})
+
+
+def test_system_scope_is_used_only_where_reviewed() -> None:
+    root = Path(__file__).parents[1]
+    users = {
+        str(f.relative_to(root))
+        for f in root.rglob("*.py")
+        if "tests" not in f.parts and "system_session" in f.read_text()
+    }
+    assert users == set(SYSTEM_SCOPE), "a new system_session use needs review and an entry in SYSTEM_SCOPE"
+
+
 def test_every_route_is_classified() -> None:
     routes = {f"{m.upper()} {p}" for p, ops in app.openapi()["paths"].items() for m in ops}
     assert not set(FOREIGN_ID) & NO_FOREIGN_ID
@@ -180,7 +249,7 @@ async def test_an_intruder_reaches_nothing_and_changes_nothing(client: Any, monk
 
 async def test_retrieval_returns_nothing_for_another_owners_version(client: Any) -> None:
     doc = await _ready_doc(client)
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         version = await db.scalar(select_version(doc["id"]))
         assert version is not None
         q, embedder, other = "third quarter revenue", get_embedder(), _intruder()
@@ -201,13 +270,13 @@ async def test_same_bytes_from_two_owners_stay_two_documents(client: Any) -> Non
 
     data = sample_report()
     mine = await _ready_doc(client)
-    async with get_sessionmaker()() as db:
+    async with system_session() as db:
         mine_v = await db.scalar(select_version(mine["id"]))
     assert mine_v is not None and mine_v.sha256 == hashlib.sha256(data).hexdigest()
 
     with _as(_intruder()):
         theirs = await _upload(client, data)
-        async with get_sessionmaker()() as db:
+        async with system_session() as db:
             theirs_v = await db.scalar(select_version(theirs["id"]))
             assert theirs_v is not None and theirs_v.storage_key == mine_v.storage_key  # one stored file
             assert await reuse.find_twin(db, theirs_v, (mine_v.meta or {}).get("build", "")) is None  # no index
