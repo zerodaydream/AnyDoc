@@ -86,6 +86,15 @@ function inlineLines(lines: Line[], partial: boolean): Run[] {
   return runs
 }
 
+/**
+ * A line of LaTeX written with no delimiters at all (models copy a block's source as is): it starts with a command,
+ * holds a relation, and has no prose word outside \text{…} and command names.
+ */
+export const isBareTeX = (line: string) =>
+  /^\\[a-zA-Z]/.test(line) &&
+  /[=<>]|\\(le|ge|approx|equiv)(?![a-zA-Z])/.test(line) &&
+  !/[a-zA-Z]{4,}/.test(line.replace(/\\(text|mathrm|operatorname|mbox)\s*\{[^{}]*\}/g, '').replace(/\\[a-zA-Z]+/g, ''))
+
 type MathSpan = { display: boolean; tex: string; texAt: number; end: number; open?: boolean }
 
 /**
@@ -125,6 +134,20 @@ function mathAt(text: string, i: number, partial: boolean): MathSpan | null {
     if (end < 0) return partial ? { display: true, tex: text.slice(i), texAt: i, end: text.length, open: true } : null
     return { display: true, tex: text.slice(i, end + closer.length), texAt: i, end: end + closer.length }
   }
+  if ((i === 0 || text[i - 1] === '\n') && text[i] === '\\') {
+    const nl = text.indexOf('\n', i)
+    const line = text.slice(i, nl < 0 ? text.length : nl)
+    if (isBareTeX(line.trimEnd())) return { display: true, tex: line, texAt: i, end: i + line.length, ...(partial && nl < 0 && { open: true }) }
+  }
+  // "\[ … \]" whose backslashes were lost on the way ("[ \mathcal{L} = … ]"): a "[" then space and a command.
+  // Its closer is the "]" that balances it ("\left[ … \right]" inside stays balanced).
+  if (text[i] === '[' && text[i - 1] !== '\\' && /^\[\s+\\[a-zA-Z]/.test(text.slice(i))) {
+    for (let j = i + 1, depth = 0; j <= text.length; j++) {
+      if (j === text.length) return partial ? { display: true, tex: text.slice(i + 1), texAt: i + 1, end: j, open: true } : null
+      if (text[j] === '[') depth++
+      else if (text[j] === ']' && depth-- === 0) return { display: true, tex: text.slice(i + 1, j), texAt: i + 1, end: j + 1 }
+    }
+  }
   if (text[i] === '$' && /\S/.test(text[i + 1] ?? '') && text[i - 1] !== '\\') {
     for (let j = text.indexOf('$', i + 1); j > 0; j = text.indexOf('$', j + 1)) {
       if (/\s/.test(text[j - 1]) || text[j - 1] === '\\') continue
@@ -137,6 +160,20 @@ function mathAt(text: string, i: number, partial: boolean): MathSpan | null {
 }
 
 const SAFE_HREF = /^(https?:|mailto:)/i
+
+/** A bare web address at the start of `s` ("https://github.com/a/b."), without the sentence punctuation after it;
+ * a closing bracket stays only when the address opened one (wiki-style "Foo_(bar)"). */
+export function bareUrl(s: string): string | null {
+  let url = /^https?:\/\/[^\s<>"'`]+/i.exec(s)?.[0]
+  if (!url) return null
+  for (let cut = true; cut && url; ) {
+    const last = url[url.length - 1]
+    const opener = ({ ')': '(', ']': '[', '}': '{' } as Record<string, string>)[last]
+    cut = /[.,;:!?'"*_~]/.test(last) || (!!opener && url.split(opener).length <= url.split(last).length - 1)
+    if (cut) url = url.slice(0, -1)
+  }
+  return /^https?:\/\/[^/?#]+\.[^/?#]/i.test(url) ? url : null // a host with a dot, or it isn't a link
+}
 
 /**
  * Inline spans. `partial`: the text is still arriving, so an opened `**` or backtick with no closer yet styles the
@@ -188,6 +225,15 @@ export function inline(text: string, start: number, partial = false, style: Omit
         bufStart = start + i
         continue
       }
+    }
+    // A bare address in the text becomes a link (models and documents write them without Markdown).
+    const url = !style.href && !style.code && (c === 'h' || c === 'H') && !/\w/.test(text[i - 1] ?? '') ? bareUrl(text.slice(i)) : null
+    if (url) {
+      flush(at)
+      runs.push({ ...style, href: url, text: url, start: at })
+      i += url.length
+      bufStart = start + i
+      continue
     }
     if (c === '[' && !style.href) {
       const m = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(text.slice(i))

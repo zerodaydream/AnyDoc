@@ -13,6 +13,8 @@ MIN_FUZZY_QUOTE = 12
 LOW_CONFIDENCE = 0.8
 _NUM = re.compile(r"(?<![\w.])[-−]?\d[\d,]*(?:\.\d+)?%?")
 _WORD = re.compile(r"[^\W_]{3,}")
+_LETTER = re.compile(r"[^\W\d_]")  # a prose quote with no letter ("(7)", "42%") shows the reader nothing
+_DATA = frozenset(["csv", "xlsx", "json", "xml"])  # data formats: a bare value ("42") is real evidence
 _STOP = frozenset(
     [
         "the",
@@ -117,8 +119,24 @@ class SegmentVerdict:
     reason: str | None = None
 
 
+def _snap(content: str, start: int, end: int) -> tuple[int, int]:
+    """Widen a span cut inside a word or LaTeX command: "mathcal {L}…p_{i,j}^" becomes "\\mathcal {L}…p_{i,j}^h"."""
+    while start > 0 and content[start].isalpha() and (content[start - 1].isalpha() or content[start - 1] == "\\"):
+        start -= 1
+    while end < len(content) and (
+        content[end - 1] in "\\^_" or (content[end - 1].isalpha() and content[end].isalpha())
+    ):
+        end += 1
+    return start, end
+
+
 def match_quote(quote: str, content: str, fuzzy_min: float) -> tuple[int, int, str, float] | None:
-    """Find quote in content. Returns raw (start, end, method, score) or None."""
+    """Find quote in content. Returns raw (start, end, method, score) or None; the span never cuts a word in two."""
+    m = _match(quote, content, fuzzy_min)
+    return None if m is None else (*_snap(content, m[0], m[1]), m[2], m[3])
+
+
+def _match(quote: str, content: str, fuzzy_min: float) -> tuple[int, int, str, float] | None:
     q = quote.strip()
     if not q:
         return None
@@ -159,6 +177,9 @@ def validate_segment(
         block = blocks.get(bid)
         if block is None:
             rejected.append({"block_id": bid, "reason": "unknown_block"})
+            continue
+        if block.kind not in _DATA and not _LETTER.search(quote):
+            rejected.append({"block_id": bid, "reason": "quote_without_words"})
             continue
         m = match_quote(quote, block.content, fuzzy_min)
         if m is None:

@@ -125,7 +125,7 @@ class FakeProvider:
                         "evidence": [{"block_id": best[0], "quote": quote}],
                     }
                 ],
-                "suggestion": "You could ask what else this part of the document covers.",
+                "followups": ["What else does this part of the document cover?"],
             }
         raw = json.dumps(out)
         for i in range(0, len(raw), 24):

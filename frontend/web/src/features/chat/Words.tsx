@@ -5,6 +5,31 @@ import type { ReactNode } from 'react'
  * new words animate. `tail` (citation pills) is kept on the same line as the last word, so a pill can't wrap away
  * from the sentence it belongs to. Whitespace is kept as given.
  */
+const isUrl = (word: string) => /^https?:\/\//i.test(word)
+
+/** A web address with break points after each path slash (as in print), so a long one wraps along its path instead
+ * of jumping whole to the next line. Its last segment stays on one line with `tail` (the citation pills). */
+function breakableUrl(word: string, tail: ReactNode): ReactNode {
+  const cut = word.indexOf('//') + 2
+  const bits = word.slice(cut).split(/(?<=\/)/).filter(Boolean)
+  bits[0] = word.slice(0, cut) + (bits[0] ?? '') // never break right after "https://"
+  const end = bits.pop()
+  return (
+    <>
+      {bits.map((b, i) => (
+        <span key={i}>
+          {b}
+          <wbr />
+        </span>
+      ))}
+      <span className={tail ? 'whitespace-nowrap' : undefined}>
+        {end}
+        {tail}
+      </span>
+    </>
+  )
+}
+
 export function Words({ text, tail, animate, stillBefore = 0 }: { text: string; tail?: ReactNode; animate: boolean; stillBefore?: number }) {
   // stillBefore: words starting before this offset were already on screen when the message mounted (the saved
   // message taking over from the live one): they don't fade in again.
@@ -19,9 +44,9 @@ export function Words({ text, tail, animate, stillBefore = 0 }: { text: string; 
         i % 2 ? (
           p // whitespace between words
         ) : p || (i === last && tail) ? (
-          <span key={i} className={`${animate && starts[i] >= stillBefore ? 'ad-word' : ''}${i === last && tail ? ' whitespace-nowrap' : ''}`}>
-            {p}
-            {i === last && tail}
+          <span key={i} className={`${animate && starts[i] >= stillBefore ? 'ad-word' : ''}${i === last && tail && !isUrl(p) ? ' whitespace-nowrap' : ''}`}>
+            {isUrl(p) ? breakableUrl(p, i === last && tail) : p}
+            {i === last && !isUrl(p) && tail}
           </span>
         ) : null,
       )}

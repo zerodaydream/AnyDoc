@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Citation } from '../../lib/api'
@@ -39,6 +39,16 @@ describe('AssistantMessage', () => {
     expect(outside.textContent?.trim()).toBe('It is defined as') // no stray period under the box
   })
 
+  it('lets a long web address wrap after its slashes, never right after https://', () => {
+    const { container } = render(<AssistantMessage id="u1" status="answered" segments={[{ text: 'Code at https://github.com/jkwang28/OSDFace', citations: [cite] }]} />)
+    const link = container.querySelector('a[href="https://github.com/jkwang28/OSDFace"]')!
+    expect(link.textContent).toBe('https://github.com/jkwang28/OSDFace')
+    expect(link.querySelectorAll('wbr')).toHaveLength(2) // after "github.com/" and "jkwang28/"
+    expect(link.querySelector('wbr')?.parentElement?.textContent).toBe('https://github.com/')
+    expect(link.querySelector('button')).toBeNull() // its citation pill follows the link, never inside it
+    expect(container.querySelector('[aria-label^="Citation 1"]')).not.toBeNull()
+  })
+
   it('keeps the last word and its citation pills together', () => {
     const { container } = render(
       <AssistantMessage id="m5" status="answered" segments={[{ text: 'Adam was used to train it.', citations: [cite, cite] }]} />,
@@ -74,7 +84,24 @@ describe('AssistantMessage', () => {
     expect(container.querySelector('.ad-caret')).toBeNull()
   })
 
-  it('shows the suggestion under a finished answer, not while streaming', () => {
+  it('offers follow-up questions under the latest finished answer, and asks one when clicked', async () => {
+    const segs = [{ text: 'Revenue was $4.2M.', citations: [cite] }]
+    const asks = ['How did costs change?', 'Who audited the figures?', 'What was Q2 revenue?']
+    const onAsk = vi.fn()
+    const { rerender } = render(<AssistantMessage id="f1" status="streaming" segments={segs} followups={asks} onAsk={onAsk} />)
+    expect(screen.queryByRole('navigation', { name: 'Follow-up questions' })).toBeNull() // not while streaming
+    rerender(<AssistantMessage id="f1" status="answered" segments={segs} followups={asks} onAsk={onAsk} />)
+    const nav = screen.getByRole('navigation', { name: 'Follow-up questions' })
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(asks)
+    expect(within(nav).getAllByRole('button')[0]).toHaveClass('hover:underline', 'decoration-dotted')
+    await userEvent.click(screen.getByRole('button', { name: 'Who audited the figures?' }))
+    expect(onAsk).toHaveBeenCalledWith('Who audited the figures?')
+    // An older answer (no onAsk) keeps its follow-ups out of the way.
+    rerender(<AssistantMessage id="f1" status="answered" segments={segs} followups={asks} />)
+    expect(screen.queryByRole('navigation', { name: 'Follow-up questions' })).toBeNull()
+  })
+
+  it('shows an older answer’s saved suggestion under it, not while streaming', () => {
     const segs = [{ text: 'Q3 revenue was $4.2M.', citations: [cite] }]
     const { rerender } = render(<AssistantMessage id="m6" status="streaming" segments={segs} suggestion="Ask how costs changed." />)
     expect(screen.queryByText('Ask how costs changed.')).toBeNull()

@@ -1,9 +1,9 @@
 """Streamed answers with per-segment citation validation (ADR-0002).
 
-Events: meta, text_delta, citation, segment_retracted, suggestion, web_searching, web, done, error.
+Events: meta, text_delta, citation, segment_retracted, followups, web_searching, web, done, error.
 Every message is first routed (answering/intent.py) while retrieval already runs: small talk gets the router's short
 uncited reply (route "small_talk"); a follow-up is searched as its standalone restatement.
-The suggestion is an uncited next-step hint, sent only for answers that cite something.
+Follow-ups are uncited next questions for the reader, sent only for answers that cite something.
 When the document can't answer (or the model asks for a web query) and WEB_SEARCH_ENABLED is on, the web search
 tool runs (answering/web.py), except for questions the table planner turned into queries over the file's rows.
 Its result is a separate `web` event, never mixed into the document answer or its citations.
@@ -54,7 +54,8 @@ def session_title(question: str, limit: int = 80) -> str:
     return q if len(q) <= limit else q[:limit].rsplit(" ", 1)[0] + "…"
 
 
-_MAX_SUGGESTION = 400
+_MAX_FOLLOWUP = 160  # characters in one follow-up question
+_FOLLOWUPS = 3
 _MAX_WEB_QUERY = 300
 _ALIAS_REF = re.compile(r"\b[Bb]lock\s+b(\d+)\b")
 
@@ -84,6 +85,16 @@ class Rewrite:
     cited: list[str]
 
 
+def _followups(raw: list[str]) -> list[str]:
+    """The model's follow-up questions, tidied: whitespace collapsed, empty and repeated ones dropped, at most 3."""
+    out: list[str] = []
+    for q in raw:
+        q = " ".join(str(q).split())[:_MAX_FOLLOWUP]
+        if q and q.casefold() not in {o.casefold() for o in out}:
+            out.append(q)
+    return out[:_FOLLOWUPS]
+
+
 def _evidence_block(b: Block) -> EvidenceBlock:
     return EvidenceBlock(b.block_id, b.source_location["kind"], b.content, b.page, b.format_metadata, b.confidence)
 
@@ -96,7 +107,7 @@ class _State:
     streamed: list[int] = field(default_factory=list)  # chars of text emitted per segment
     verdicts: dict[int, dict[str, Any]] = field(default_factory=dict)  # idx -> {text, citations} | {retracted}
     rejected: int = 0
-    suggestion: str | None = None  # uncited next-step hint; kept only for answers that cite something
+    followups: list[str] = field(default_factory=list)  # uncited next questions; only for answers that cite
     web_query: str = ""  # model's search query for what the blocks couldn't answer
 
 
@@ -140,8 +151,8 @@ class AnswerSession:
             if len(text) > self.s.streamed[i]:
                 out.append(_ev("text_delta", segment=i, text=text[self.s.streamed[i] :]))
                 self.s.streamed[i] = len(text)
-            # A segment is complete once the next one (or the suggestion after the list) has started.
-            if (i < len(segs) - 1 or "suggestion" in obj) and i not in self.s.verdicts:
+            # A segment is complete once the next one (or the follow-ups after the list) has started.
+            if (i < len(segs) - 1 or "followups" in obj) and i not in self.s.verdicts:
                 out += self._close(i, seg)
         return out
 
@@ -165,10 +176,9 @@ class AnswerSession:
         else:
             status = answer.status
         self.s.web_query = " ".join(answer.web_query.split())[:_MAX_WEB_QUERY]
-        tip = " ".join(answer.suggestion.split())[:_MAX_SUGGESTION]
-        if tip and status != "insufficient_evidence":
-            self.s.suggestion = tip
-            out.append(_ev("suggestion", text=tip))
+        if status != "insufficient_evidence" and (asks := _followups(answer.followups)):
+            self.s.followups = asks
+            out.append(_ev("followups", questions=asks))
         return status, out
 
 
@@ -520,7 +530,7 @@ async def answer_stream(
                     segments=segments,
                     usage=usage,
                     reasoning="".join(reasoning) or None,
-                    suggestion=session.s.suggestion if error is None and status != "stopped" else None,
+                    followups=(session.s.followups or None) if error is None and status != "stopped" else None,
                     web=web.model_dump() if web is not None and status != "stopped" else None,
                 )
             )

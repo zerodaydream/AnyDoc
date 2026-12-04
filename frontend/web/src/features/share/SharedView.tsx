@@ -191,6 +191,20 @@ function SharedAnswer({ m, noun }: { m: Extract<SharedMessage, { role: 'assistan
   )
 }
 
+/** A passage whose quote was cut inside a word or command ("\\" | "mathcal … p^" | "h), …", from older answers):
+ * the cut pieces move into the quote, so each formula is typeset whole. */
+function wholeWords(p: { before: string; quote: string; after: string }) {
+  const head = /(?:\\?[\p{L}]*)$/u.exec(p.before)![0]
+  const tail = /^\p{L}+/u.exec(p.after)?.[0] ?? ''
+  const cutStart = head && /^\p{L}/u.test(p.quote)
+  const cutEnd = tail && (/[\p{L}^_\\]$/u.test(p.quote))
+  return {
+    before: cutStart ? p.before.slice(0, -head.length) : p.before,
+    quote: (cutStart ? head : '') + p.quote + (cutEnd ? tail : ''),
+    after: cutEnd ? p.after.slice(tail.length) : p.after,
+  }
+}
+
 /** A cited source, always open: its number, where it is, and the passage around the quote with the quote marked.
  * Selecting it or its [n] rings it; on a document link the viewer also jumps to it. */
 function Source({ id, n, c }: { id: string; n: number; c: SharedCitation }) {
@@ -198,6 +212,7 @@ function Source({ id, n, c }: { id: string; n: number; c: SharedCitation }) {
   const seq = useUi((s) => (s.active?.key === `${id}:${n}` ? s.active.seq : 0))
   const activate = useUi((s) => s.activate)
   const card = useRef<HTMLButtonElement>(null)
+  const passage = c.passage && wholeWords(c.passage)
   useEffect(() => {
     if (active) card.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }, [active, seq])
@@ -220,10 +235,11 @@ function Source({ id, n, c }: { id: string; n: number; c: SharedCitation }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="mb-1 text-[0.75rem] font-medium text-muted">{whereLabel(c, true)}</p>
-        <p className={`font-serif text-[0.9062rem] leading-[1.5625rem] text-fg/85 ${c.passage ? '' : 'italic'}`}>
-          {c.passage?.before}
-          <mark className="rounded-[3px] bg-[var(--evidence)] px-0.5 text-fg"><QuoteText quote={c.passage?.quote ?? c.quote} /></mark>
-          {c.passage?.after}
+        <p className={`font-serif text-[0.9062rem] leading-[1.5625rem] text-fg/85 ${passage ? '' : 'italic'}`}>
+          {/* The passage around the quote is raw block text too, so its LaTeX is typeset like the quote's. */}
+          {passage?.before && <QuoteText quote={passage.before} />}
+          <mark className="rounded-[3px] bg-[var(--evidence)] px-0.5 text-fg"><QuoteText quote={passage?.quote ?? c.quote} /></mark>
+          {passage?.after && <QuoteText quote={passage.after} />}
         </p>
       </div>
     </button>

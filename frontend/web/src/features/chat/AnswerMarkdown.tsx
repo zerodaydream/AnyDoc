@@ -122,7 +122,10 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
         </span>
       )
     }
-    let node: ReactNode = <Words text={p.text} animate={animate} stillBefore={stillBefore - p.start} tail={p.code ? undefined : pills} />
+    // Pills (buttons) never go inside a link or code: interactive content can't nest in <a>, and a pill click must
+    // not follow the link. There they follow the element instead.
+    const outside = p.code || p.href
+    let node: ReactNode = <Words text={p.text} animate={animate} stillBefore={stillBefore - p.start} tail={outside ? undefined : pills} />
     if (p.code) node = <code className="rounded bg-fg/[0.07] px-1 py-px font-mono text-[0.86em]">{node}</code>
     if (p.del) node = <del className="decoration-muted">{node}</del>
     if (p.em) node = <em>{node}</em>
@@ -137,7 +140,7 @@ export function AnswerMarkdown({ id, segs, partial, animate, stillBefore }: Prop
     return (
       <span key={p.start}>
         {node}
-        {p.code && pills}
+        {outside && pills}
       </span>
     )
   }

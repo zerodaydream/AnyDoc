@@ -64,11 +64,11 @@ async def test_upload_ingest_ask_cite(client: Any) -> None:
     assert cite["block_id"].startswith("pdf:1:")  # alias shown to the model mapped back to the real id
     assert cite["location"]["regions"][0]["rects"]
     assert events[-1][1]["status"] == "answered"
-    tip = next(d["text"] for k, d in events if k == "suggestion")
+    asks = next(d["questions"] for k, d in events if k == "followups")
 
     hist = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
     assert [m["role"] for m in hist] == ["user", "assistant"]
-    assert hist[1]["suggestion"] == tip and hist[0]["suggestion"] is None
+    assert hist[1]["followups"] == asks and hist[0]["followups"] is None
     assert hist[1]["segments"][0]["citations"][0]["block_id"] == cite["block_id"]
 
 
@@ -746,7 +746,7 @@ async def test_stopped_answer_is_recorded_without_unverified_text(client: Any) -
     hist = (await client.get(f"/api/sessions/{doc['sid']}/messages")).json()
     assert [(m["role"], m["status"]) for m in hist] == [("user", "complete"), ("assistant", "stopped")]
     assert hist[1]["segments"] == [] and hist[1]["content"] == ""  # streamed-but-unverified text is not kept
-    assert hist[1]["suggestion"] is None
+    assert hist[1]["followups"] is None
 
 
 def test_config_json_is_valid_and_env_overrides_it(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -175,7 +175,8 @@ export type MessageOut = {
   status: string
   segments: Segment[]
   reasoning: string | null
-  suggestion?: string | null
+  suggestion?: string | null // older answers only; newer ones carry follow-ups
+  followups?: string[] | null
   web?: WebResult | null
   model: string | null
   thinking_level: string | null

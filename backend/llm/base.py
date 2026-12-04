@@ -17,9 +17,9 @@ class Segment(BaseModel):
 class AnswerOut(BaseModel):
     status: Literal["answered", "insufficient_evidence", "conflicting_evidence"]
     segments: list[Segment]
-    suggestion: str = Field(
-        default="",
-        description="optional next step for the reader (a follow-up question or where to look next); no new facts",
+    followups: list[str] = Field(
+        default_factory=list,
+        description="up to 3 short follow-up questions the reader could ask next about the document; no new facts",
     )
     web_query: str = Field(
         default="",

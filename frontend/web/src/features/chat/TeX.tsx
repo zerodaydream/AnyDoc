@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { inline } from './markdown'
-import { closeTeX, loadedKatex, loadKatex, quoteParts, quoteTeX, renderTeX, tryTeX, type Katex } from './katexRender'
+import { closeTeX, loadedKatex, loadKatex, quoteRuns, quoteTeX, renderTeX, tryTeX, type Katex } from './katexRender'
 
 function useKatex(): Katex | null {
   const [k, setK] = useState<Katex | null>(loadedKatex)
@@ -51,13 +51,20 @@ export function MathText({ text }: { text: string }) {
 /** A citation quote; raw LaTeX copied from a PDF's text layer is typeset, falling back to the text as written. */
 export function QuoteText({ quote }: { quote: string }) {
   const k = useKatex()
-  const parts = quoteParts(quote)
-  const html = k && parts ? quoteTeX(k, parts.tex) : null
-  if (!parts || !html) return <>{quote}</>
+  const runs = quoteRuns(quote)
+  if (!k || !runs) return <>{quote}</>
   return (
     <>
-      {parts.prose}
-      <span className="not-italic" dangerouslySetInnerHTML={{ __html: html }} />
+      {runs.map((r, i) => {
+        const tex = r.tex ? quoteTeX(k, r.text) : null
+        if (!tex) return <span key={i}>{r.text}</span>
+        return (
+          <span key={i}>
+            <span className="not-italic" dangerouslySetInnerHTML={{ __html: tex.html }} />
+            {tex.rest}{' '}
+          </span>
+        )
+      })}
     </>
   )
 }

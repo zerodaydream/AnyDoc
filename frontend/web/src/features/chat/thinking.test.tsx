@@ -20,6 +20,15 @@ describe('thinking in the answer stream', () => {
   })
 })
 
+describe('follow-ups in the answer stream', () => {
+  it('keeps the latest follow-ups and drops them on reset', () => {
+    let a = applyEvent(startAnswer('q'), { event: 'followups', data: { questions: ['What next?', 'Why?'] } })
+    expect(a.followups).toEqual(['What next?', 'Why?'])
+    a = applyEvent(a, { event: 'reset', data: {} })
+    expect(a.followups).toEqual([])
+  })
+})
+
 describe('ThinkingBlock', () => {
   it('shows a live state, then a collapsed summary that expands to the reasoning', { timeout: 20_000 }, async () => {
     const { rerender } = render(<ThinkingBlock text={'Step one.\nStep two.'} live startedAt={Date.now()} />)

@@ -2,7 +2,7 @@ import { render, waitFor } from '@testing-library/react'
 import katex from 'katex'
 import { describe, expect, it } from 'vitest'
 import { inline, joinSegments, parse, type Run } from './markdown'
-import { closeTeX, quoteParts, quoteTeX, renderTeX, stripLabels, tryTeX } from './katexRender'
+import { closeTeX, quoteRuns, quoteTeX, renderTeX, stripLabels, tryTeX } from './katexRender'
 import { MathText, QuoteText, TeX } from './TeX'
 
 const maths = (runs: Run[]) => runs.filter((r) => r.math).map((r) => [r.math, r.text])
@@ -41,6 +41,37 @@ describe('math in answers', () => {
     const runs = inline('defined as \\[ L = (a + b) / 2 \\]. Next \\[ c \\].5 and \\[ d \\], so', 0)
     expect(runs.filter((r) => r.math).map((r) => r.punct)).toEqual(['.', undefined, ','])
     expect(runs.map((r) => (r.math ? '' : r.text)).join('|')).toBe('defined as || Next ||.5 and || so')
+  })
+
+  it('links bare web addresses, without the sentence punctuation after them', () => {
+    const links = (src: string) => inline(src, 0).filter((r) => r.href).map((r) => [r.text, r.href])
+    expect(links('Released at https://github.com/jkwang28/OSDFace.')).toEqual([['https://github.com/jkwang28/OSDFace', 'https://github.com/jkwang28/OSDFace']])
+    expect(links('(see https://x.org/a_b), and https://en.wikipedia.org/wiki/Foo_(bar)!')).toEqual([
+      ['https://x.org/a_b', 'https://x.org/a_b'],
+      ['https://en.wikipedia.org/wiki/Foo_(bar)', 'https://en.wikipedia.org/wiki/Foo_(bar)'],
+    ])
+    expect(links('not a link: https://localhost or xhttps://a.com or `https://a.com`')).toEqual([])
+    expect(links('[the repo](https://github.com/a/b) here')).toEqual([['the repo', 'https://github.com/a/b']])
+    const src = 'Go to https://a.com/x now'
+    const r = inline(src, 0).find((x) => x.href)!
+    expect(src.slice(r.start, r.start + r.text.length)).toBe(r.text) // source offsets still line up
+  })
+
+  it('reads \\[ \\] that lost their backslashes as displayed math, brackets inside kept', () => {
+    const src = 'given by: [\n\\begin{aligned} L = \\left [\\log x \\right ] \\end{aligned}\n] and [ \\mathcal{L}_\\mathcal{G} = -\\mathbb{E}_t \\left[ y \\right] ].'
+    expect(maths(inline(src, 0))).toEqual([
+      ['display', '\n\\begin{aligned} L = \\left [\\log x \\right ] \\end{aligned}\n'],
+      ['display', ' \\mathcal{L}_\\mathcal{G} = -\\mathbb{E}_t \\left[ y \\right] '],
+    ])
+    expect(maths(inline('see [the repo](https://a.com) and [1] and [ x ]', 0))).toEqual([]) // links, refs, plain brackets
+  })
+
+  it('shows a line of LaTeX written without delimiters as displayed math, never a prose line', () => {
+    const eq = '\\mathcal{L}_{\\text{total}} = \\mathcal{L}_{\\text{VQ}} + \\lambda _{\\text{assoc}} \\cdot \\mathcal{L}_{\\text{assoc}}'
+    expect(maths(inline(eq, 0))).toEqual([['display', eq]])
+    expect(maths(inline(`expressed as\n${eq}`, 0))).toEqual([['display', eq]])
+    expect(maths(inline('\\textbf is a command = it bolds text', 0))).toEqual([]) // prose words outside commands
+    expect(maths(inline('mid-line \\alpha = 1 stays text', 0))).toEqual([])
   })
 
   it('leaves prices and escaped dollars as text', () => {
@@ -109,9 +140,10 @@ describe('math in answers', () => {
   it('typesets raw LaTeX quotes from a PDF text layer, and keeps broken ones as written', async () => {
     const quote =
       'defined as \\begin {aligned} \\mathcal {L}_{\\text {CE}}^{H} &= -\\frac {1}{K} \\sum _{i=1}^K y_{i,j} \\log (p_{i,j}^h), \\\\ x &= y \\end {aligned}'
-    expect(quoteParts(quote)?.prose).toBe('defined as ')
-    expect(tryTeX(katex, quoteParts(quote)!.tex)).toContain('katex')
-    expect(quoteParts('Plain words only')).toBeNull()
+    const runs = quoteRuns(quote)!
+    expect(runs[0]).toEqual({ text: 'defined as ', tex: false })
+    expect(tryTeX(katex, runs[1].text)).toContain('katex')
+    expect(quoteRuns('Plain words only')).toBeNull()
     expect(tryTeX(katex, '\\frac {1}{')).toBeNull()
     const { container } = render(<QuoteText quote={quote} />)
     await waitFor(() => expect(container.querySelector('.katex')).not.toBeNull())
@@ -119,10 +151,28 @@ describe('math in answers', () => {
 
   it('typesets a quote cut mid-formula at both ends', async () => {
     const quote = '{L}_{\\text {CE}}^{H} &= -\\frac {1}{K} \\sum _{i=1}^K y_{i,j} \\log (p_{i,j}^h), \\\\ \\mathcal {L}_{\\text'
-    expect(quoteParts(quote)?.prose).toBe('')
-    expect(quoteTeX(katex, quoteParts(quote)!.tex)).toContain('katex')
+    const runs = quoteRuns(quote)!
+    expect(runs.map((r) => r.tex)).toEqual([true])
+    expect(quoteTeX(katex, runs[0].text)?.html).toContain('katex')
     const { container } = render(<QuoteText quote={quote} />)
     await waitFor(() => expect(container.querySelector('.katex')).not.toBeNull())
     expect(container.textContent).not.toContain('\\frac')
+  })
+
+  it('typesets each formula in a passage that mixes prose and formulas, and drops no words', async () => {
+    const quote =
+      '…{L}_{\\text {CE}}^{H} + \\mathcal {L}_{\\text {CE}}^{L} \\right ) / 2. (10) The overall loss for the VRE can be expressed as \\mathcal {L}_{\\text {total}} = \\mathcal {L}_{\\text {VQ}} + \\lambda _{\\text {assoc}} \\cdot \\mathcal {L}_{\\text {assoc}}, (11) where λassoc is set to 0.'
+    expect(quoteRuns(quote)!.map((r) => [r.tex, r.text.trim().split(' ')[0]])).toEqual([
+      [false, '…'],
+      [true, '{L}_{\\text'],
+      [false, 'The'],
+      [true, '\\mathcal'],
+      [false, 'where'],
+    ])
+    const { container } = render(<QuoteText quote={quote} />)
+    await waitFor(() => expect(container.querySelectorAll('.katex')).toHaveLength(2))
+    expect(container.textContent).toContain('The overall loss for the VRE can be expressed as')
+    expect(container.textContent).toContain('where λassoc is set to 0.')
+    expect(container.textContent).not.toMatch(/\\(mathcal|right)/) // the cut start (a \\right without its \\left) too
   })
 })

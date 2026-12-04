@@ -13,7 +13,7 @@ export type LiveAnswer = {
   route: 'full_context' | 'hybrid' | 'small_talk' | null
   blocks: number
   reasoning: string
-  suggestion: string | null
+  followups: string[]
   webSearching: string | null
   web: WebResult | null
   thinkingStartedAt: number | null
@@ -32,7 +32,7 @@ export const startAnswer = (question: string, style?: RewriteStyle): LiveAnswer 
   route: null,
   blocks: 0,
   reasoning: '',
-  suggestion: null,
+  followups: [],
   webSearching: null,
   web: null,
   thinkingStartedAt: null,
@@ -63,7 +63,7 @@ export function applyEvent(a: LiveAnswer, e: SseEvent): LiveAnswer {
         thinkingStartedAt: d.thinking ? now() : null,
       }
     case 'reset':
-      return { ...a, segments: [], status: 'streaming', reasoning: '', suggestion: null, webSearching: null, web: null, thinkingStartedAt: a.thinkingStartedAt && now(), thinkingMs: null }
+      return { ...a, segments: [], status: 'streaming', reasoning: '', followups: [], webSearching: null, web: null, thinkingStartedAt: a.thinkingStartedAt && now(), thinkingMs: null }
     case 'thinking_delta':
       return { ...a, reasoning: a.reasoning + (d.text as string), thinkingStartedAt: a.thinkingStartedAt ?? now() }
     case 'text_delta': {
@@ -84,8 +84,8 @@ export function applyEvent(a: LiveAnswer, e: SseEvent): LiveAnswer {
       segments[d.segment as number].retracted = d.reason as string
       return { ...a, segments }
     }
-    case 'suggestion':
-      return { ...a, suggestion: d.text as string }
+    case 'followups':
+      return { ...a, followups: (d.questions as string[]) ?? [] }
     case 'web_searching':
       return { ...a, webSearching: d.query as string }
     case 'web':
@@ -101,7 +101,7 @@ export function applyEvent(a: LiveAnswer, e: SseEvent): LiveAnswer {
 
 /** The reader pressed Stop: keep only verified segments (as the server records it), end the stream. */
 export function stopAnswer(a: LiveAnswer): LiveAnswer {
-  return { ...a, status: 'stopped', suggestion: null, webSearching: null, web: null, segments: a.segments.filter((s) => s.citations.length && !s.retracted) }
+  return { ...a, status: 'stopped', followups: [], webSearching: null, web: null, segments: a.segments.filter((s) => s.citations.length && !s.retracted) }
 }
 
 /** Citation numbers run across a message's segments: 1, 2, 3... */

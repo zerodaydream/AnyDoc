@@ -221,6 +221,42 @@ body {
   margin-top: 4px;
 }
 
+/* Follow-up questions (features/chat/Followups.tsx): one stem under the answer's mark, a rounded branch and arrow
+   tip to each question. The list hangs in the answer's gutter (--ad-gutter, set by AssistantMessage). */
+.ad-followups {
+  --stem: calc(1rem - var(--ad-gutter, 2.875rem)); /* the mark's centre, from the questions' left edge */
+  padding-left: var(--ad-gutter, 2.875rem);
+  color: var(--line);
+}
+.ad-followups li {
+  position: relative;
+  padding: 3px 0;
+}
+.ad-followups li::before {
+  content: '';
+  position: absolute;
+  left: var(--stem);
+  top: 0;
+  width: calc(-1 * var(--stem) - 9px);
+  height: calc(3px + 0.6875rem); /* to the middle of the first line: padding + half the 1.375rem line */
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  border-bottom-left-radius: 9px;
+}
+.ad-followups li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: var(--stem);
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid currentColor;
+}
+.ad-followup-tip {
+  position: absolute;
+  left: -9px;
+  top: calc(3px + 0.6875rem - 5px); /* centred on the first line, like the branch */
+}
+
 /* Links inside PDFs (pdf.js annotation layer): clickable, with a quiet hover. */
 .ad-viewer .annotationLayer .linkAnnotation > a:hover {
   background: color-mix(in srgb, var(--accent) 16%, transparent);

@@ -130,8 +130,9 @@ export function AnswerFeedback({
         {note === 'failed' && <span className="ad-thanks text-[0.8125rem] text-muted">Couldn’t save your feedback. Try again.</span>}
       </span>
 
-      {/* The card spans the row below the buttons (the parent wraps). Grid rows animate its height open and shut. */}
-      <div className={`grid w-full transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${asking ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!asking}>
+      {/* The card spans the row below the buttons (the parent wraps), after anything else in the row (order-last).
+          Grid rows animate its height open and shut. */}
+      <div className={`order-last grid w-full transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${asking ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} inert={!asking}>
         <div className="overflow-hidden">
           <form
             aria-label="What went wrong"

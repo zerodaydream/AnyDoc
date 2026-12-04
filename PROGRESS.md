@@ -45,6 +45,19 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Follow-up questions + answer fixes (2026-12-04, branch `feature/latex-answers`, uncommitted)
+- **Follow-ups replace the suggestion line:** `AnswerOut.followups` (up to 3 questions written as the reader would ask
+  them, at most 12 words, answerable from the document) replaces `suggestion`. The engine tidies them (whitespace,
+  empties, case-insensitive repeats, 3 max, 160 chars each), streams a `followups` event, and stores them in
+  `messages.followups` (JSONB, migration 0016, **not yet applied: run `uv run alembic upgrade head`**). Older rows keep
+  their `suggestion`, still shown with the lightbulb. UI (`Followups.tsx`): one stem with a rounded branch and arrow
+  to each question, under the latest finished answer only, dotted underline on hover, a click asks it.
+- **Equations:** whole equations written inline (relation + `\frac`/`\sum`/`\prod`/`\int`/`\lim`) are boxed as
+  displayed math (`isEquation`); prompt says inline is only for symbols and short terms. Closing punctuation after
+  `\]` goes inside the box with the citation pills. `\label{…}` is stripped (KaTeX has no cross-references).
+- **Links + layout:** bare `http(s)://` addresses in answers become links (`bareUrl`: trailing sentence punctuation
+  and unbalanced brackets dropped, host must have a dot). Chat column 70ch → 78ch, padding/gaps tightened.
+
 ## Upload screening (2026-12-04, branch `feature/upload-moderation`, committed)
 - Owner decisions: screen every upload first, under the hood (no "checking" stage). A refused file keeps nothing, and
   the user sees one dialog. Evidence D28.

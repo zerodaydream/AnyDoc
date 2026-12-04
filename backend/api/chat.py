@@ -92,7 +92,8 @@ class MessageOut(BaseModel):
     status: str
     segments: list[dict[str, Any]]
     reasoning: str | None
-    suggestion: str | None = None
+    suggestion: str | None = None  # older answers only; newer ones carry follow-ups
+    followups: list[str] | None = None
     web: dict[str, Any] | None = None
     model: str | None
     thinking_level: str | None
@@ -240,6 +241,7 @@ async def history(
             segments=m.segments,
             reasoning=m.reasoning,
             suggestion=m.suggestion,
+            followups=m.followups,
             web=m.web,
             model=m.usage.get("model"),
             thinking_level=m.usage.get("thinking_level"),

@@ -40,6 +40,15 @@ def test_tex_quote_matches_text_layer_spacing_whole() -> None:
     assert content[m[0] : m[1]] == r"\mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \sum _{i=1}^K y_{i,j}"
 
 
+def test_quote_cut_inside_a_command_widens_to_whole_tokens() -> None:
+    content = r"\begin {aligned} \mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \log (p_{i,j}^h), \\ x"
+    m = match_quote(r"mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \log (p_{i,j}^", content, 90)
+    assert m is not None
+    assert content[m[0] : m[1]] == r"\mathcal {L}_{\text {CE}}^{H} &= -\frac {1}{K} \log (p_{i,j}^h"
+    m = match_quote("ird quarter", "the third quarter", 90)  # mid-word prose too
+    assert m is not None and "the third quarter"[m[0] : m[1]] == "third quarter"
+
+
 @pytest.mark.parametrize(
     ("quote", "method"),
     [
@@ -72,6 +81,19 @@ def test_fabricated_and_foreign_citations_rejected(blocks: dict[str, EvidenceBlo
     )
     assert not v.ok and v.reason == "no_valid_evidence"
     assert {r["reason"] for r in v.rejected} == {"quote_not_found", "unknown_block"}
+
+
+def test_quote_without_words_is_not_evidence(blocks: dict[str, EvidenceBlock]) -> None:
+    # An equation number like "(7)" or a bare figure is in the block, but shows the reader nothing.
+    b = _para(blocks, "Revenue")
+    v = validate_segment(
+        "Revenue was $4.2 million.",
+        [{"block_id": b.block_id, "quote": "4.2"}, {"block_id": b.block_id, "quote": "third quarter was $4.2 million"}],
+        blocks,
+        90,
+    )
+    assert v.ok and [c.quote for c in v.citations] == ["third quarter was $4.2 million"]
+    assert v.rejected == [{"block_id": b.block_id, "reason": "quote_without_words"}]
 
 
 def test_number_not_in_evidence_retracts(blocks: dict[str, EvidenceBlock]) -> None:
@@ -153,7 +175,7 @@ def test_abstain_status(blocks: dict[str, EvidenceBlock]) -> None:
     assert status == "insufficient_evidence" and events == []
 
 
-def test_suggestion_sent_after_cited_answer(blocks: dict[str, EvidenceBlock]) -> None:
+def test_followups_sent_after_cited_answer(blocks: dict[str, EvidenceBlock]) -> None:
     good = _para(blocks, "Revenue")
     answer: dict[str, object] = {
         "status": "answered",
@@ -163,21 +185,30 @@ def test_suggestion_sent_after_cited_answer(blocks: dict[str, EvidenceBlock]) ->
                 "evidence": [{"block_id": good.block_id, "quote": "third quarter was $4.2 million"}],
             }
         ],
-        "suggestion": "  You could ask   how costs changed.  ",
+        "followups": [
+            "  How did   costs change? ",
+            "",
+            "how did costs change?",
+            "Who audited it?",
+            "What was Q2?",
+            "And Q1?",
+        ],
     }
     s = AnswerSession(blocks, 90)
     events = [e for buf in _script(answer) for e in s.feed(buf)]
-    # The last segment validates as soon as the suggestion starts, not only at the end.
+    # The last segment validates as soon as the follow-ups start, not only at the end.
     assert any(e["event"] == "citation" for e in events)
     _, tail = s.finish(json.dumps(answer))
-    assert tail[-1] == {"event": "suggestion", "data": {"text": "You could ask how costs changed."}}
-    assert s.s.suggestion == "You could ask how costs changed."
+    # Tidied: whitespace collapsed, empty and repeated (case-insensitive) ones dropped, at most 3.
+    asks = ["How did costs change?", "Who audited it?", "What was Q2?"]
+    assert tail[-1] == {"event": "followups", "data": {"questions": asks}}
+    assert s.s.followups == asks
 
 
-def test_no_suggestion_when_abstaining(blocks: dict[str, EvidenceBlock]) -> None:
+def test_no_followups_when_abstaining(blocks: dict[str, EvidenceBlock]) -> None:
     s = AnswerSession(blocks, 90)
-    status, events = s.finish('{"status": "answered", "segments": [], "suggestion": "Ask about revenue."}')
-    assert status == "insufficient_evidence" and events == [] and s.s.suggestion is None
+    status, events = s.finish('{"status": "answered", "segments": [], "followups": ["What was revenue?"]}')
+    assert status == "insufficient_evidence" and events == [] and s.s.followups == []
 
 
 def test_prompt_escapes_block_close_tag() -> None:

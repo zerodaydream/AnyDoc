@@ -5,6 +5,7 @@ import type { AnswerStatus, Citation, Closest, Feedback, RewriteStyle, Segment, 
 import { SourceQuote } from '../citations/Citations'
 import { MathText } from './TeX'
 import { numbered, type LiveAnswer } from './answerReducer'
+import { Followups } from './Followups'
 import { revealSegments, useRevealed } from './smoothReveal'
 import { AnswerMarkdown } from './AnswerMarkdown'
 import { joinSegments } from './markdown'
@@ -27,7 +28,9 @@ type Props = {
   route?: LiveAnswer['route']
   blocks?: number
   reasoning?: string | null
-  suggestion?: string | null
+  suggestion?: string | null // older answers: a one-line next-step hint
+  followups?: string[] | null
+  onAsk?: (question: string) => void // given for the latest answer only: its follow-ups can be asked
   web?: WebResult | null
   webSearching?: string | null
   thinkingStartedAt?: number | null
@@ -53,7 +56,7 @@ function abstainText(webSearching: string | null | undefined, web: WebResult | n
 const SHOWN = 3
 const HOLD_MS = 1500 // longest the answer waits for its reasoning to be shown
 
-export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite, onShare, createdAt }: Props) {
+export function AssistantMessage({ id, segments, status, closest = [], error, reasoning, suggestion, followups, onAsk, web, webSearching, thinkingStartedAt, thinkingMs, live = false, sessionId, feedback, onFeedback, onRewrite, onShare, createdAt }: Props) {
   const [expanded, setExpanded] = useState(false)
   // `streaming`: the server is still sending; `typing`: the text on screen is still catching up (smoothReveal.ts).
   const received = status === 'streaming'
@@ -90,7 +93,8 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
   const mark: MarkState = !streaming ? 'idle' : answering ? 'streaming' : 'thinking'
 
   return (
-    <div className="flex gap-3.5">
+    // --ad-gutter: the mark's column (2rem mark + 0.875rem gap). Sources hang their numerals in it, under the mark.
+    <div className="flex gap-3.5 [--ad-gutter:2.875rem]">
       {/* Claude-style: the EveryDoc mark sits beside the answer and moves while it works. */}
       <LogoMark size={32} state={mark} enter={live} className="-mt-0.5" />
       <article className="min-w-0 flex-1 font-serif text-[0.9375rem] leading-[1.8125rem] text-fg" aria-busy={streaming}>
@@ -126,14 +130,14 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
         )}
 
         {sources.length > 0 && !streaming && (
-          <div className="mt-3 font-sans">
+          <div className="-ml-[var(--ad-gutter)] mt-4 font-sans">
             {(expanded ? sources : sources.slice(0, SHOWN)).map(({ n, c }) => (
               <SourceQuote key={n} id={id} n={n} citation={c} />
             ))}
             {sources.length > SHOWN && (
               <button
                 onClick={() => setExpanded((v) => !v)}
-                className="ml-2 mt-1 flex items-center gap-1 text-[0.8125rem] text-muted hover:text-fg"
+                className="ml-[var(--ad-gutter)] mt-1 flex items-center gap-1 pl-[14px] text-[0.8125rem] text-muted hover:text-fg"
               >
                 <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} />
                 {expanded ? 'Show fewer sources' : `Show all ${sources.length} sources`}
@@ -142,9 +146,10 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
           </div>
         )}
 
-        {suggestion && hasText && !streaming && (
-          <p className="mt-3 flex gap-2 font-sans text-[0.875rem] leading-[1.375rem] text-muted">
-            <Lightbulb size={15} className="mt-[3px] shrink-0 text-accent" aria-hidden />
+        {suggestion && !followups?.length && hasText && !streaming && (
+          // The bulb hangs in the gutter like the source numerals, so the hint lines up with the answer text.
+          <p className="-ml-[var(--ad-gutter)] mt-4 grid grid-cols-[var(--ad-gutter)_minmax(0,1fr)] font-sans text-[0.875rem] leading-[1.375rem] text-muted">
+            <Lightbulb size={15} className="mr-3.5 mt-[3px] justify-self-end text-accent" aria-hidden />
             <span>
               <span className="sr-only">Suggestion: </span>
               <MathText text={suggestion} />
@@ -154,8 +159,12 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
 
         <WebAnswer web={web} searching={webSearching} />
 
+        {/* Under the whole answer (web part included), so they read as what to ask next. */}
+        {followups?.length && onAsk && hasText && !streaming ? <Followups questions={followups} onAsk={onAsk} /> : null}
+
         {hasText && !streaming && (
-          <div className="-ml-1.5 mt-2 flex flex-wrap items-center gap-0.5 font-sans">
+          // Actions and the answer's time share one row: the time sits at its far end.
+          <div className="-ml-1.5 mt-3 flex flex-wrap items-center gap-0.5 font-sans">
             {/* Order: thumbs up, thumbs down, copy, share, rewrite. Without a saved answer id only Copy shows. */}
             {sessionId ? (
               <AnswerFeedback
@@ -178,20 +187,19 @@ export function AssistantMessage({ id, segments, status, closest = [], error, re
             ) : (
               <CopyButton text={answerText(segs)} label="Copy" />
             )}
+            {createdAt && (
+              <Tooltip content={stamp(createdAt)} side="bottom" compact className="ml-auto block w-fit pl-3">
+                <time dateTime={createdAt} className="font-sans text-[0.75rem] text-muted">
+                  {messageTime(createdAt)}
+                </time>
+              </Tooltip>
+            )}
           </div>
         )}
 
-        {createdAt && hasText && !streaming && (
-          <Tooltip content={stamp(createdAt)} side="right" compact className="mt-1 block w-fit">
-            <time dateTime={createdAt} className="font-sans text-[0.75rem] text-muted">
-              {messageTime(createdAt)}
-            </time>
-          </Tooltip>
-        )}
-
         {abstained && closest.length > 0 && (
-          <div className="mt-3 font-sans">
-            <p className="mb-1 text-[0.8125rem] text-muted">Closest passages I checked:</p>
+          <div className="-ml-[var(--ad-gutter)] mt-4 font-sans">
+            <p className="mb-1 pl-[var(--ad-gutter)] text-[0.8125rem] text-muted">Closest passages I checked:</p>
             {closest.map((c, i) => (
               <SourceQuote key={c.block_id} id={`${id}:closest`} n={i + 1} citation={toCitation(c)} />
             ))}

@@ -209,7 +209,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
           stick.current = room === 0 && el.scrollHeight - el.scrollTop - el.clientHeight < 80
         }}
       >
-        <div ref={content} className="mx-auto flex max-w-[70ch] flex-col gap-7 px-6 pb-8 pt-6">
+        <div ref={content} className="mx-auto flex max-w-[78ch] flex-col gap-6 px-4 pb-6 pt-4">
           {empty && (
             <div className="pt-[12vh]">
               <span className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-2 pr-3 text-[0.8125rem] text-muted">
@@ -253,7 +253,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               )
             ) : (
               <Fragment key={m.id}>
-                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} createdAt={m.created_at} />
+                <AssistantMessage id={m.id} segments={m.segments} status={m.status} reasoning={m.reasoning} suggestion={m.suggestion} followups={m.followups} onAsk={canEdit && !showLive && i === messages.length - 1 /* only the latest answer offers follow-ups */ ? (q) => void ask(q) : undefined} web={m.web} thinkingMs={m.thinking_ms} error={m.error} sessionId={session.id} feedback={m.feedback} onFeedback={rated} onRewrite={canEdit && messages[i - 1]?.role === 'user' ? (style) => void ask(messages[i - 1].content, undefined, { of: m.id, style }) : undefined} onShare={() => setSharing(m.id)} createdAt={m.created_at} />
                 {/* Quotes are kept as answered; after the owner corrects the text they may read differently. */}
                 {doc.corrected_at && Date.parse(m.created_at) < Date.parse(doc.corrected_at) && m.segments.some((s) => s.citations.length) && (
                   <p className="-mt-5 pl-[46px] font-sans text-[0.8125rem] leading-5 text-muted">Corrected since this answer: its quotes show the earlier wording.</p>
@@ -272,7 +272,8 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               route={live.route}
               blocks={live.blocks}
               reasoning={live.reasoning}
-              suggestion={live.suggestion}
+              followups={live.followups}
+              onAsk={canEdit ? (q) => void ask(q) : undefined}
               web={live.web}
               webSearching={live.webSearching}
               thinkingStartedAt={live.thinkingStartedAt}
@@ -287,7 +288,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         </div>
       </div>
       <form
-        className="mx-auto w-full max-w-[70ch] px-4 pb-2"
+        className="mx-auto w-full max-w-[78ch] px-4 pb-2"
         onSubmit={(e) => {
           e.preventDefault()
           void ask(draft)

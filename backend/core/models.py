@@ -148,7 +148,8 @@ class Message(Owned, Base):
     segments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     usage: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     reasoning: Mapped[str | None] = mapped_column(Text)  # model thought summaries (not evidence)
-    suggestion: Mapped[str | None] = mapped_column(Text)  # uncited next-step hint (not evidence)
+    suggestion: Mapped[str | None] = mapped_column(Text)  # older answers' next-step hint (not evidence)
+    followups: Mapped[list[str] | None] = mapped_column(JSONB)  # up to 3 next questions (not evidence)
     web: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # web lookup result (not document evidence)
     rewrite: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # a question asked again in a style: {style}
     feedback: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # reader rating: {rating, reasons, note}

@@ -156,6 +156,29 @@ describe('the public page', () => {
     expect(screen.getByText(/In Q3 we saw/)).toBeInTheDocument()
   })
 
+  it('typesets LaTeX in the passage around a quote, not only in the quote', async () => {
+    const c = pub.messages[1] as Extract<(typeof pub.messages)[number], { role: 'assistant' }>
+    const cite = { ...c.segments[0].citations[0], passage: { before: 'is defined as \\mathcal {L}_1 = \\| x \\|_1, ', quote: 'revenue of $4.2M', after: '' } }
+    vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, messages: [pub.messages[0], { ...c, segments: [{ ...c.segments[0], citations: [cite] }] }] })
+    const { container } = wrap(<SharedView token="tok_abcdefghijklmnop" />)
+    await waitFor(() => expect(container.querySelector('button[aria-label^="Source 1"] .katex')).not.toBeNull())
+    expect(container.querySelector('button[aria-label^="Source 1"]')?.textContent).not.toContain('\\mathcal')
+  })
+
+  it('typesets a formula whose quote was cut inside a command (older shares)', async () => {
+    const c = pub.messages[1] as Extract<(typeof pub.messages)[number], { role: 'assistant' }>
+    const quote = 'mathcal {L}_{\\text {CE}}^{H} &= -\\frac {1}{K} \\sum _{i=1}^K y_{i,j} \\log (p_{i,j}^'
+    const passage = { before: '\\begin {aligned} \\', quote, after: 'h), \\\\ \\mathcal {L}_{\\text {CE}}^{L} &= -\\frac {1}{K} \\log (p_{i,j}^l), \\end {aligned}' }
+    const cite = { ...c.segments[0].citations[0], quote, passage }
+    vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, messages: [pub.messages[0], { ...c, segments: [{ ...c.segments[0], citations: [cite] }] }] })
+    const { container } = wrap(<SharedView token="tok_abcdefghijklmnop" />)
+    const card = () => container.querySelector('button[aria-label^="Source 1"]')!
+    await waitFor(() => expect(card().querySelector('mark .katex')).not.toBeNull())
+    const plain = card().cloneNode(true) as HTMLElement
+    plain.querySelectorAll('.katex').forEach((k) => k.remove())
+    expect(plain.textContent).not.toMatch(/mathcal|\\end|\bh\)/) // no bare command name, no stray "h)" after the mark
+  })
+
   it('opens in the theme it was shared in; a switch by the viewer lasts for that tab', async () => {
     vi.spyOn(api, 'publicShare').mockResolvedValue({ ...pub, theme: 'light' })
     document.documentElement.dataset.theme = 'dark'
