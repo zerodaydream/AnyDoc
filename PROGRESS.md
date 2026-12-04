@@ -32,6 +32,18 @@ live dictation (owner-tested with a real microphone), help page, EveryDoc brand.
    on Oracle.
 10. Load and large-file tests: not started.
 
+## Demo on 8 GB (2026-12-05, owner's request)
+- `docker-compose.demo.yml` sits on top of the prod stack. It uses project `everydoc-demo` and reads `env/demo/.env`
+  (via `!override`, which needs Compose 2.24.4+). It sets `WORKER_CONCURRENCY=1` and `MAX_VIDEO_MB=100`, sizes
+  Postgres for 8 GB (with `shm_size` 256m), and caps memory per service. The caps are first guesses.
+- `scripts/ops/measure_stack.sh` samples `docker stats` and prints each container's peak memory and CPU.
+- Runbook: `docs/runbooks/demo.md` (swap, settings, start, measure, then set the limits).
+- Checked: `docker compose config` merges as intended (demo env file, concurrency 1, caps, Sentry tag `demo` in the
+  browser). The script was run on a test container.
+- Not verified: the stack running on 8 GB, the real peaks, and whether a job killed by a memory cap is retried.
+- Owner to do: add `PUBLIC_HOST`, `IMAGE_TAG` and a 48-hex `POSTGRES_PASSWORD` to `env/demo/.env`. Set
+  `CLIENT_IP_HEADER` to `cf-connecting-ip` (the stack overrides it anyway).
+
 ## Ask about a selection (2026-12-05, owner's request, Pro; ADR-0017)
 - Drag over text in any viewer, or draw an area on a PDF page, image, slide or video frame. A floating
   "Ask about this" button by the pointer (Enter or click) puts the selection on the composer as a chip. The next

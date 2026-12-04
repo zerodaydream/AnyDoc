@@ -11,6 +11,7 @@ Tunnel. Files are in R2, auth is Supabase, and the database is Postgres in the s
 | [rotate-keys.md](rotate-keys.md) | Replacing a secret (routine, or after a leak) |
 | [incident.md](incident.md) | The site is down, slow, or something looks wrong |
 | [environments.md](environments.md) | Adding an environment (buckets, keys, env file), or starting one clean |
+| [demo.md](demo.md) | The demo on one 4 vCPU / 8 GB server: swap, the demo override, measuring memory |
 
 ## Conventions
 Every command runs on the server from the repo folder (`/opt/everydoc`), as the deploy user. Define this alias once

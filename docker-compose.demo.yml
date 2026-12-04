@@ -1,0 +1,57 @@
+# Demo on one 4 vCPU / 8 GB host (docs/runbooks/demo.md). Layered on the prod stack: same images, code and schema;
+# only resources and limits differ. Needs Docker Compose 2.24.4+ (for !override).
+#   docker compose -f docker-compose.prod.yml -f docker-compose.demo.yml --env-file env/demo/.env up -d --build
+name: everydoc-demo # its own volumes and containers: demo and prod never share a database
+
+# Settings the demo changes; the process environment overrides backend/config.json.
+x-demo-env: &demo_env
+  WORKER_CONCURRENCY: "1" # one job at a time: OCR, speech, vision and embeddings never overlap in memory
+  MAX_VIDEO_MB: "100" # Cloudflare refuses request bodies over 100 MB (Free and Pro); other files are 100 MB already
+
+# Memory limits are caps, not reservations: they stop one runaway service from taking the host. They add up to more
+# than 8 GB on purpose (not every service peaks at once). First guesses: replace them with measured peaks + 25%
+# (scripts/ops/measure_stack.sh).
+services:
+  postgres:
+    # Sized for 8 GB shared with the app. Each process holds a pool of 10 (+10 overflow); 80 covers api, worker,
+    # migrate and the job queue.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=80
+    shm_size: 256m # parallel queries use /dev/shm; Docker's default 64 MB is too small for them
+    mem_limit: 1g
+
+  clamav:
+    mem_limit: 2g # signatures ~1.2 GB; concurrent reload is off, so no doubled peak
+
+  migrate:
+    env_file: !override [env/demo/.env]
+    environment: *demo_env
+
+  api:
+    env_file: !override [env/demo/.env]
+    environment: *demo_env
+    mem_limit: 2g # holds the embedding model for query search
+
+  worker:
+    env_file: !override [env/demo/.env]
+    environment: *demo_env
+    mem_limit: 5g # embedding model + one job's sandbox (speech is capped at 3 GB, OCR at 2 GB)
+
+  web:
+    build:
+      args:
+        VITE_SENTRY_ENVIRONMENT: demo
+    mem_limit: 128m
+
+  cloudflared:
+    mem_limit: 128m
