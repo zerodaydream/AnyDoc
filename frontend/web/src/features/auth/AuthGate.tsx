@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { arrival, AuthError, authApi, onSignedOut, setToken, supabaseClient, type AuthConfig } from '../../lib/auth'
 import { useAccount } from '../../stores/account'
+import { PendingDeletion } from './PendingDeletion'
 import { AuthScreen, type Screen } from './SignIn'
 
 type Gate =
@@ -17,6 +18,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [gate, setGate] = useState<Gate>({ kind: 'loading' })
   const queryClient = useQueryClient()
   const setAccount = useAccount((s) => s.set)
+  const pendingUntil = useAccount((s) => s.me?.deletion_scheduled_for)
   const ctx = useRef<{ cfg: AuthConfig; client: SupabaseClient } | null>(null)
   const recovering = useRef(false) // opened from a reset email: stay on "new password" until the password is changed
   const finishing = useRef(arrival.type === 'invite') // opened from an invite: pick a username and password first
@@ -97,6 +99,18 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, [enter, queryClient, setAccount, show])
 
+  // Signed in to an account scheduled for deletion (at sign-in, or just now from the profile): restore or sign out.
+  if (gate.kind === 'in' && pendingUntil)
+    return (
+      <PendingDeletion
+        until={pendingUntil}
+        onSignOut={() => void signOut()}
+        onRestore={async () => {
+          await authApi.restoreAccount()
+          setAccount(await authApi.me(), signOut)
+        }}
+      />
+    )
   if (gate.kind === 'local' || gate.kind === 'in') return <>{children}</>
   if (gate.kind === 'screen')
     return <AuthScreen screen={gate.screen} cfg={gate.cfg} client={gate.client} email={gate.email} message={gate.message} onScreen={show} />

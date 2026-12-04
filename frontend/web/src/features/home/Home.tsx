@@ -3,7 +3,7 @@ import { CircleAlert, LoaderCircle, Upload } from 'lucide-react'
 import { FileIcon } from '../../components/FileIcon'
 import { useRef, useState } from 'react'
 import { api, type DocumentOut } from '../../lib/api'
-import { ago, stamp } from '../../lib/time'
+import { ago, deletesIn, stamp } from '../../lib/time'
 import { useUi } from '../../stores/ui'
 import { FormatWord } from './FormatWord'
 import { useUpload } from './upload'
@@ -140,11 +140,19 @@ export function Home() {
                         {extOf(d) && <span className="shrink-0 text-muted">{extOf(d)}</span>}
                       </span>
                       <span className="shrink-0 text-[0.8125rem] tabular-nums text-muted">
-                        {d.extent}
-                        <span aria-hidden> · </span>
-                        <time dateTime={d.created_at} aria-label={when(d)}>
-                          {ago(d.created_at)}
-                        </time>
+                        {d.deletes_at ? (
+                          <time dateTime={d.deletes_at} className="text-warn" title="Idle on the Free plan. Opening it keeps it.">
+                            {deletesIn(d.deletes_at)}
+                          </time>
+                        ) : (
+                          <>
+                            {d.extent}
+                            <span aria-hidden> · </span>
+                            <time dateTime={d.created_at} aria-label={when(d)}>
+                              {ago(d.created_at)}
+                            </time>
+                          </>
+                        )}
                       </span>
                     </span>
                   </button>

@@ -3,6 +3,7 @@ class AppError(Exception):
 
     status_code = 400
     extra: dict[str, object] = {}  # more fields for the error body (a quota's limit and reset time)
+    headers: dict[str, str] | None = None  # response headers (Retry-After)
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -33,12 +34,15 @@ class Conflict(AppError):
 
 
 class RateLimited(AppError):
-    """Too many requests from one visitor in a short time."""
+    """Too many requests in a short time: 429 with Retry-After, in seconds."""
 
     status_code = 429
 
-    def __init__(self) -> None:
-        super().__init__("rate_limited", "Too many requests. Wait a moment and try again.")
+    def __init__(self, retry_after: int = 60) -> None:
+        wait = "a moment" if retry_after < 90 else f"{-(-retry_after // 60)} minutes"
+        super().__init__("rate_limited", f"Too many requests. Try again in {wait}.")
+        self.extra = {"retry_after": retry_after}
+        self.headers = {"Retry-After": str(retry_after)}
 
 
 class InvalidFile(AppError):

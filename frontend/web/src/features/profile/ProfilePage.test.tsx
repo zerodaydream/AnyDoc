@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
@@ -53,6 +53,30 @@ describe('ProfilePage', () => {
     show()
     const link = await screen.findByRole('link', { name: 'help@x.co' })
     expect(link.getAttribute('href')).toBe('mailto:help@x.co')
+  })
+
+  it('deletes the account only after the word "delete" is typed, then marks it pending', async () => {
+    const signOut = vi.fn(async () => {})
+    useAccount.setState({ me, signOut })
+    const remove = vi.spyOn(authApi, 'deleteAccount').mockResolvedValue('2026-12-11T10:00:00Z')
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete your account?' })
+    const confirm = () => within(dialog).getByRole('button', { name: 'Delete account' }) as HTMLButtonElement
+    expect(confirm().disabled).toBe(true)
+    await userEvent.type(within(dialog).getByLabelText(/to confirm/), 'delet')
+    expect(confirm().disabled).toBe(true)
+    await userEvent.type(within(dialog).getByLabelText(/to confirm/), 'e')
+    await userEvent.click(confirm())
+    expect(remove).toHaveBeenCalledWith('delete')
+    expect(useAccount.getState().me?.deletion_scheduled_for).toBe('2026-12-11T10:00:00Z') // AuthGate takes over
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('has no danger zone in local mode (no account to delete)', () => {
+    useAccount.setState({ me: null, signOut: null })
+    show()
+    expect(screen.queryByRole('heading', { name: 'Danger zone' })).toBeNull()
   })
 
   it('Back returns to where the reader was', async () => {

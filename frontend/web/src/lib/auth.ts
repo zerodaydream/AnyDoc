@@ -7,6 +7,7 @@ export type AuthConfig = {
   supabase_anon_key: string
   signup_open: boolean
   support_email?: string // from config.json CORE.SUPPORT_EMAIL; empty hides it
+  deletion_grace_days?: number // a deleted account can be restored for this many days
 }
 /** The account's plan (backend billing/plans.py); limits null = unlimited. */
 export type Plan = {
@@ -17,7 +18,15 @@ export type Plan = {
   usage: Record<string, number>
   models: string[] | null // the only models this plan may pick; null = all
 }
-export type Me = { email: string | null; username: string | null; workspace_id: string; provider: string; plan: Plan; avatar?: string | null }
+export type Me = {
+  email: string | null
+  username: string | null
+  workspace_id: string
+  provider: string
+  plan: Plan
+  avatar?: string | null
+  deletion_scheduled_for?: string | null // set while the account is locked, pending deletion
+}
 
 /** How the page was opened, read before Supabase consumes the URL: an invite link, or a link that failed. */
 export const arrival = readArrival(typeof location === 'undefined' ? '' : location.hash)
@@ -136,6 +145,16 @@ export const authApi = {
     const res = await authFetch('/api/me')
     if (!res.ok) throw await errorOf(res)
     return res.json() as Promise<Me>
+  },
+  /** Locks the account and schedules its deletion; `confirm` must be the word the user typed. Returns the date. */
+  deleteAccount: async (confirm: string): Promise<string> => {
+    const res = await authFetch('/api/account/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm }) })
+    if (!res.ok) throw await errorOf(res)
+    return ((await res.json()) as { deletion_scheduled_for: string }).deletion_scheduled_for
+  },
+  restoreAccount: async (): Promise<void> => {
+    const res = await authFetch('/api/account/restore', { method: 'POST' })
+    if (!res.ok) throw await errorOf(res)
   },
   setUsername: async (username: string): Promise<Me> => {
     const res = await authFetch('/api/me/username', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username }) })

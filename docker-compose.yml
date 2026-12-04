@@ -33,6 +33,7 @@ services:
     environment:
       <<: *backend_env
       CORS_ORIGINS: http://localhost:8080
+      CLIENT_IP_HEADER: x-real-ip  # set by the bundled nginx, the only way in
     command: ["uvicorn", "backend.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
     volumes: [hfcache:/root/.cache/huggingface, handoff:/root/.cache/everydoc/handoff]  # handoff: uploads, API to worker
     depends_on: { migrate: { condition: service_completed_successfully } }

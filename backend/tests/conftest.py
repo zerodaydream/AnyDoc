@@ -96,7 +96,7 @@ async def client(database: str, monkeypatch: pytest.MonkeyPatch) -> AsyncIterato
 
     from backend.security import ratelimit
 
-    ratelimit.reset()  # every test starts with fresh public-route counts
+    await ratelimit.reset()  # every test starts with fresh rate-limit counts
     monkeypatch.setattr(queue, "enqueue_ingest", fake_enqueue)
     monkeypatch.setattr(queue, "cancel", fake_cancel)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:

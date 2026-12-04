@@ -42,8 +42,74 @@ Read this first every session. Update it last.
   scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
-  (10) load + large-file tests. **Part 4b (tenant isolation tests) built and tested, uncommitted.** **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
+  (10) load + large-file tests. **Part 4b (tenant isolation + RLS) committed. Parts 6 + 7 built and tested, uncommitted.** **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
+
+## M-Prod parts 6 + 7 — Rate limits, retention, account deletion (2026-12-04, D33, migration 0019, uncommitted)
+Owner decisions (2026-12-04):
+- Warnings by email: an email provider now (Resend).
+- Account deletion keeps a 7-day grace period with restore.
+- Retention is built but off by default (`RETENTION_ENABLED`).
+- The owner tested dictation with a real microphone: works.
+
+**Part 6, rate limits.**
+- `security/ratelimit.py` now counts fixed windows in Postgres (an UNLOGGED `rate_limits` table, hashed keys). The
+  count is shared by every process.
+- `RATE_LIMITS` in config.json LIMITS holds 16 named limits. Routes take `Depends(per_user(name))` or
+  `Depends(per_ip(name))`.
+- Limited per user: upload, ask, writes, share creation, corrections, avatar, feedback (20/d, replaces the old
+  hand-written count), dictation, account.
+- Limited per visitor: sign-in, recover, username check, auth session, and public share pages, files and downloads.
+- A 429 carries `Retry-After` and `retry_after`.
+- `CLIENT_IP_HEADER` sets where the visitor IP comes from. nginx now overwrites `X-Real-IP`, and compose sets
+  `CLIENT_IP_HEADER=x-real-ip`. This fixes a bug: before, every visitor behind nginx shared one IP.
+
+**Part 7, retention and deletion.** New package `backend/lifecycle/`.
+- `retention.py`:
+  - `documents.last_opened_at` is bumped at most daily when a conversation is opened, a question asked or the
+    document fetched. Opening clears any warning.
+  - One rule, `scheduled()`: Free documents go 90 days after last opening. A paid plan keeps them, plus 30 days
+    after it ends. Never sooner than 14 days after the warning.
+  - The daily sweep sends one email per owner and marks the documents warned. A failed send isn't marked, so
+    nothing is deleted without a warning.
+  - After the 14 days the sweep deletes, re-checking first that the document wasn't opened since the scan.
+  - The document list shows "Deletes in N days".
+- `account.py`:
+  - `POST /api/account/delete` with `{"confirm": "delete"}` locks the account (every route answers 423
+    `account_pending_deletion`; `/api/me`, sign-in and restore still work), hides its share links, and emails the
+    date.
+  - `POST /api/account/restore` cancels it.
+  - The daily purge deletes the Supabase identity first; a failure means retry next run, with no data touched. Then
+    it deletes every row in every table with `owner_id`, generically, so a new table can't be missed, keeping one
+    `account.purged` audit row (ids and counts only).
+  - Then it removes files no other account uses, and sends a final email.
+- `maintenance.py`: a procrastinate periodic task, daily at 03:17 UTC, on a new `maintenance` queue the worker now
+  listens to. It runs account purges, retention, expired share links, usage counters over 40 days old (daily) or a
+  year old (monthly), and old rate windows. One failing step doesn't stop the others.
+- `backend/notify/email.py`: Resend over httpx, with an idempotency key per message. It skips (and logs only the
+  kind) without `RESEND_API_KEY`.
+
+**UI.**
+- Profile danger zone: Delete account opens a dialog listing what goes; its button stays disabled until "delete" is
+  typed.
+- Afterwards, and at any sign-in while pending, a restore screen shows the date, Restore account and Sign out.
+- `/api/auth/config` sends `deletion_grace_days`.
+
+**Tests.**
+- `test_ratelimit.py` (6) and `test_lifecycle.py` (11): the date rule, warn then delete, no delete without a
+  warning, paid plans kept, lock/restore, a full purge leaving no rows while sparing another owner's shared file,
+  identity-first ordering, the daily sweeps, and step isolation.
+- Frontend: dialog, pending screen, gate flow, `deletesIn`.
+- Backend 756 passed + 1 skipped; frontend 362; ruff, eslint and tsc clean; mypy --strict clean apart from 2 errors
+  already in `test_dictation.py`.
+- Migration 0019 applied to the dev DB.
+
+**Not done / not verified.**
+- No live Resend send (needs an account, a key and a verified everydocai.com domain).
+- No real Supabase user deleted.
+- UI not checked in a browser.
+- Another tab open during a deletion request gets 423 errors until reload.
+- Limiter cost under load is untested (part 10).
 
 ## M-Prod part 4b — Tenant isolation tests (2026-12-04, branch `feature/dictation-feature`, uncommitted)
 - `backend/tests/test_isolation.py` (6 tests):

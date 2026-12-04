@@ -141,6 +141,7 @@ export type DocumentOut = {
   ingested_at: string | null // when it became ready to ask
   correctable: boolean // the owner can correct its extracted text (an audio transcript)
   corrected_at: string | null // last correction: answers given before it read the older text
+  deletes_at?: string | null // idle Free document: when it will be deleted unless opened (within the warning window)
 }
 
 /** The owner's corrections over extracted words ([start, end) word indices of the extraction) and speaker names. */

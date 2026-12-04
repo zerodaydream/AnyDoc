@@ -106,9 +106,35 @@
     "MAX_QUESTION_CHARS": 4000,
     "SHARE_TTL_DAYS": 30,
     "SHARE_DOCUMENT_TTL_DAYS": 7,
-    "SHARE_RATE_PAGES_PER_MIN": 60,
-    "SHARE_RATE_FILES_PER_MIN": 600,
-    "SHARE_RATE_DOWNLOADS_PER_HOUR": 20
+    "RATE_LIMITS": {
+      "upload": "10/m",
+      "ask": "20/m",
+      "write": "60/m",
+      "share_create": "20/m",
+      "corrections": "60/m",
+      "avatar": "10/m",
+      "feedback": "20/d",
+      "dictation": "10/m",
+      "account": "5/h",
+      "sign_in": "5/m",
+      "recover": "3/m",
+      "username_check": "30/m",
+      "auth_session": "20/m",
+      "share_page": "60/m",
+      "share_file": "600/m",
+      "share_download": "20/h"
+    }
+  },
+  "LIFECYCLE": {
+    "RETENTION_ENABLED": false,
+    "RETENTION_IDLE_DAYS": 90,
+    "RETENTION_WARN_DAYS": 14,
+    "RETENTION_GRACE_DAYS": 30,
+    "ACCOUNT_DELETION_GRACE_DAYS": 7
+  },
+  "EMAIL": {
+    "EMAIL_PROVIDER": "auto",
+    "EMAIL_FROM": "EveryDoc <noreply@everydocai.com>"
   },
   "PPTX": {
     "SOFFICE_PATH": "",

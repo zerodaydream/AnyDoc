@@ -90,6 +90,20 @@ describe('auth gate', () => {
     expect(useAccount.getState().me).toEqual(ME)
   })
 
+  it('an account pending deletion sees the restore screen; restoring opens the app', async () => {
+    routes['POST /api/auth/session'] = () => json(200, { ...ME, deletion_scheduled_for: '2026-12-11T10:00:00Z' })
+    routes['POST /api/account/restore'] = () => json(200, { deletion_scheduled_for: null })
+    routes['GET /api/me'] = () => json(200, ME)
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('SIGNED_IN', session())
+    expect(await screen.findByRole('heading', { name: 'Your account is scheduled for deletion' })).toBeInTheDocument()
+    expect(screen.queryByText('the app')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore account' }))
+    expect(await screen.findByText('the app')).toBeInTheDocument()
+    expect(useAccount.getState().me).toEqual(ME)
+  })
+
   it('an uninvited account sees the invite-only notice, not the app', async () => {
     routes['POST /api/auth/session'] = () => json(403, { error: { code: 'not_invited', message: 'no' } })
     wrap()

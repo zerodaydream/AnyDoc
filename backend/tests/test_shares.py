@@ -156,10 +156,11 @@ async def test_public_routes_are_rate_limited(client: Any, monkeypatch: pytest.M
 
     doc, _ = await _conversation(client)
     link = (await client.post("/api/shares", json={"session_id": doc["sid"], "access": "document"})).json()
-    monkeypatch.setattr(get_settings(), "share_rate_downloads_per_hour", 2)
+    limits = get_settings().rate_limits
+    monkeypatch.setitem(limits, "share_download", "2/h")
     url = f"/api/public/shares/{link['token']}/file?download=1"
     assert [(await client.get(url)).status_code for _ in range(3)] == [200, 200, 429]
-    monkeypatch.setattr(get_settings(), "share_rate_pages_per_min", 1)
+    monkeypatch.setitem(limits, "share_page", "1/m")
     statuses = [(await client.get(f"/api/public/shares/{link['token']}")).status_code for _ in range(2)]
     assert statuses == [200, 429]
 

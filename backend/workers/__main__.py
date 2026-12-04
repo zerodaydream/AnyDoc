@@ -22,7 +22,7 @@ async def main() -> None:
     try:
         async with app.open_async():
             log.info("worker_started", extra={"concurrency": s.worker_concurrency})
-            await app.run_worker_async(queues=["ingest"], concurrency=s.worker_concurrency)
+            await app.run_worker_async(queues=["ingest", "maintenance"], concurrency=s.worker_concurrency)
     finally:
         shutdown_otel()  # flush the last jobs' spans on stop
 

@@ -16,7 +16,9 @@ import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from backend.core.config import get_settings
-from backend.core.errors import Unauthorized
+from backend.core.errors import AppError, Unauthorized
+from backend.lifecycle.account import ensure_unlocked
+from backend.security import ratelimit
 from backend.security.auth import principal_from_token
 from backend.transcription.live import LiveDictation
 
@@ -53,6 +55,12 @@ async def dictation(ws: WebSocket) -> None:
         return
     if not s.dictation_enabled:
         await _fail(ws, "Dictation is turned off on this server.", 1008)
+        return
+    try:
+        await ensure_unlocked(principal)
+        await ratelimit.check("dictation", str(principal.owner_id))
+    except AppError as e:
+        await _fail(ws, e.message, 1008)
         return
     owner = principal.owner_id
     if owner in _open or len(_open) >= s.dictation_max_sessions:

@@ -4,7 +4,7 @@ from typing import Any
 
 from sqlalchemy import select
 
-from backend.api import feedback
+from backend.core.config import get_settings
 from backend.core.db import system_session
 from backend.core.models import Feedback
 
@@ -24,8 +24,8 @@ async def test_feedback_rejects_empty_and_unknown_kinds(client: Any) -> None:
 
 
 async def test_feedback_is_capped_per_day(client: Any, monkeypatch: Any) -> None:
-    monkeypatch.setattr(feedback, "DAILY_LIMIT", 2)
+    monkeypatch.setitem(get_settings().rate_limits, "feedback", "2/d")
     codes = [
-        (await client.post("/api/feedback", json={"kind": "feedback", "text": f"n{i}"})).status_code for i in range(4)
+        (await client.post("/api/feedback", json={"kind": "feedback", "text": f"n{i}"})).status_code for i in range(3)
     ]
-    assert codes[-2:] == [429, 429]  # at most 2 in a day, whatever earlier tests already sent
+    assert codes == [200, 200, 429]

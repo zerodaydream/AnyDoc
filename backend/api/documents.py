@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -15,12 +15,14 @@ from backend.billing import gates
 from backend.billing.plans import plan_for
 from backend.core.config import get_settings
 from backend.core.errors import Conflict, InvalidFile, NotFound
-from backend.core.models import AuditLog, Block, Document, DocumentVersion
+from backend.core.models import AuditLog, Block, Document, DocumentVersion, Subscription
 from backend.corrections import service as corrections
 from backend.extraction.registry import describe, detect, enabled_handlers, handler_for, upload_limit_mb
 from backend.ingestion.pipeline import set_state
+from backend.lifecycle import retention
 from backend.moderation.screen import BLOCKED
 from backend.security.auth import Principal, get_principal, session_dep
+from backend.security.ratelimit import per_user
 from backend.storage import get_storage
 from backend.workers import queue
 
@@ -47,9 +49,10 @@ class DocumentOut(BaseModel):
     ingested_at: datetime | None  # when it became ready to ask; None until then
     correctable: bool  # the owner can correct its extracted text (an audio transcript)
     corrected_at: datetime | None  # when the owner last corrected it: answers before this saw the older text
+    deletes_at: datetime | None = None  # idle-retention deletion date, once within the warning window
 
 
-def _out(d: Document, v: DocumentVersion, base: str | None = None) -> DocumentOut:
+def _out(d: Document, v: DocumentVersion, base: str | None = None, deletes_at: datetime | None = None) -> DocumentOut:
     """`base` is where its file and renditions are served (a share link's public routes); default the owner's."""
     base = base or f"/api/documents/{d.id}"
     handler = handler_for(v.detected_format) if v.detected_format else None
@@ -72,6 +75,7 @@ def _out(d: Document, v: DocumentVersion, base: str | None = None) -> DocumentOu
         ingested_at=v.updated_at if v.status == "ready" else None,  # "ready" is final: its last update
         correctable=hasattr(handler, "correctable"),
         corrected_at=(v.meta or {}).get("corrected_at"),
+        deletes_at=deletes_at,
     )
 
 
@@ -111,7 +115,7 @@ def _audit(p: Principal, action: str, target: uuid.UUID, **details: Any) -> Audi
     )
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(per_user("upload"))])
 async def upload(
     request: Request,
     filename: str = Query(min_length=1, max_length=255),
@@ -204,14 +208,26 @@ async def list_documents(
         .order_by(Document.created_at.desc())
         .limit(200)
     )
-    return [_out(d, v) for d, v in rows]
+    if not retention.active():
+        return [_out(d, v) for d, v in rows]
+    sub, now = await db.get(Subscription, p.owner_id), datetime.now(UTC)
+    return [
+        _out(
+            d,
+            v,
+            deletes_at=retention.shown(retention.scheduled(d.last_opened_at, d.retention_warned_at, sub, now), now),
+        )
+        for d, v in rows
+    ]
 
 
 @router.get("/{document_id}")
 async def get_document(
     document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DocumentOut:
-    return _out(*await _load(db, p, document_id))
+    d, v = await _load(db, p, document_id)
+    await retention.touch(db, p, d.id)  # opening it keeps it: no deletion date to show
+    return _out(d, v)
 
 
 def _disposition(filename: str, download: bool = False) -> str:
@@ -301,7 +317,7 @@ async def serve_rendition(
     )
 
 
-@router.post("/{document_id}/cancel", status_code=202)
+@router.post("/{document_id}/cancel", status_code=202, dependencies=[Depends(per_user("write"))])
 async def cancel(
     document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DocumentOut:
@@ -318,7 +334,7 @@ async def cancel(
     return _out(d, v)
 
 
-@router.post("/{document_id}/retry", status_code=202)
+@router.post("/{document_id}/retry", status_code=202, dependencies=[Depends(per_user("write"))])
 async def retry(
     document_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DocumentOut:
@@ -344,7 +360,7 @@ async def get_corrections(
     return await corrections.load(db, p, v)
 
 
-@router.post("/{document_id}/corrections")
+@router.post("/{document_id}/corrections", dependencies=[Depends(per_user("corrections"))])
 async def correct(
     document_id: uuid.UUID,
     body: corrections.CorrectionsIn,

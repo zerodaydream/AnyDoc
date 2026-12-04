@@ -20,7 +20,9 @@ from backend.core.db import tenant_session
 from backend.core.errors import Conflict, NotFound
 from backend.core.models import AuditLog, ChatSession, Document, DocumentVersion, Message
 from backend.core.purge import ensure_not_busy, purge_document
+from backend.lifecycle import retention
 from backend.security.auth import Principal, get_principal, session_dep
+from backend.security.ratelimit import per_user
 
 router = APIRouter(prefix="/api/sessions", tags=["chat"])
 
@@ -156,7 +158,7 @@ async def list_sessions(
     return [_out(r) for r in rows]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(per_user("write"))])
 async def create_session(
     body: SessionIn, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> SessionOut:
@@ -176,7 +178,7 @@ async def create_session(
     return _out(await _get(db, p, chat.id))
 
 
-@router.patch("/{session_id}")
+@router.patch("/{session_id}", dependencies=[Depends(per_user("write"))])
 async def rename_session(
     session_id: uuid.UUID,
     body: SessionPatch,
@@ -193,7 +195,7 @@ class DeletedOut(BaseModel):
     document_deleted: bool  # this was the document's last conversation, so the document went too
 
 
-@router.delete("/{session_id}")
+@router.delete("/{session_id}", dependencies=[Depends(per_user("write"))])
 async def delete_session(
     session_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DeletedOut:
@@ -225,7 +227,8 @@ async def delete_session(
 async def history(
     session_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> list[MessageOut]:
-    await _get(db, p, session_id)
+    session = (await _get(db, p, session_id))[0]
+    await retention.touch(db, p, session.document_id)  # opening a conversation opens its document
     rows = await db.scalars(
         select(Message)
         .where(Message.session_id == session_id, Message.owner_id == p.owner_id)
@@ -256,7 +259,7 @@ async def history(
     ]
 
 
-@router.put("/{session_id}/messages/{message_id}/feedback")
+@router.put("/{session_id}/messages/{message_id}/feedback", dependencies=[Depends(per_user("write"))])
 async def rate_answer(
     session_id: uuid.UUID,
     message_id: uuid.UUID,
@@ -341,7 +344,7 @@ async def _rewrite(db: AsyncSession, p: Principal, session_id: uuid.UUID, body: 
 _REFUNDED = {"not_found", "not_ready", "answer_failed", "llm_busy", "unsupported_option"}  # our failure, not a use
 
 
-@router.post("/{session_id}/messages")
+@router.post("/{session_id}/messages", dependencies=[Depends(per_user("ask"))])
 async def ask(
     session_id: uuid.UUID,
     body: AskIn,
@@ -353,6 +356,11 @@ async def ask(
     model, chosen = gates.pick(plan, body.model, body.thinking)
     taken = await gates.question(db, p.owner_id, plan, model)
     question, rewrite = body.question.strip(), None
+    document_id = await db.scalar(
+        select(ChatSession.document_id).where(ChatSession.id == session_id, ChatSession.owner_id == p.owner_id)
+    )
+    if document_id is not None:  # a missing session is reported by the answer stream
+        await retention.touch(db, p, document_id)
     try:
         if body.replace_from is not None:
             await _truncate(db, p, session_id, body.replace_from)

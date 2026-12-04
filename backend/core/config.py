@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from collections.abc import Collection
 from functools import lru_cache
 from pathlib import Path
@@ -53,6 +54,30 @@ class JsonConfigSource(PydanticBaseSettingsSource):
 
     def __call__(self) -> dict[str, Any]:
         return dict(self._data)
+
+
+# Defaults for RATE_LIMITS; config.json's RATE_LIMITS replaces the whole table.
+RATE_LIMITS = {
+    # per signed-in user
+    "upload": "10/m",
+    "ask": "20/m",
+    "write": "60/m",  # creating, renaming, deleting, cancelling, retrying, rating
+    "share_create": "20/m",
+    "corrections": "60/m",
+    "avatar": "10/m",
+    "feedback": "20/d",
+    "dictation": "10/m",
+    "account": "5/h",
+    # per visitor (IP)
+    "sign_in": "5/m",
+    "recover": "3/m",
+    "username_check": "30/m",
+    "auth_session": "20/m",
+    "share_page": "60/m",
+    "share_file": "600/m",  # video playback and pdf.js read in many Range requests
+    "share_download": "20/h",
+}
+_RATE = re.compile(r"^[1-9][0-9]{0,6}/[smhd]$")
 
 
 class Settings(BaseSettings):
@@ -184,10 +209,26 @@ class Settings(BaseSettings):
     history_turns: int = 6
     share_ttl_days: int = Field(30, ge=1, le=365)  # a public share link works this long (api/shares.py)
     share_document_ttl_days: int = Field(7, ge=1, le=365)  # ...and one that includes the whole document
-    # Per visitor (IP), per process: share pages, file/rendition reads and downloads (security/ratelimit.py).
-    share_rate_pages_per_min: int = 60
-    share_rate_files_per_min: int = 600  # video playback and pdf.js read in many Range requests
-    share_rate_downloads_per_hour: int = 20
+    # App rate limits (security/ratelimit.py): name -> "count/window" (window s, m, h or d), counted in Postgres per
+    # signed-in user or per visitor, shared by every process. Burst protection on every plan; quotas live in billing/.
+    rate_limits: dict[str, str] = Field(default_factory=lambda: dict(RATE_LIMITS))
+    # The header our own proxy overwrites with the visitor's IP (nginx: x-real-ip; Cloudflare Tunnel: cf-connecting-ip).
+    # Empty uses the socket peer. Trusted as is: set it only when the API is reachable through that proxy alone.
+    client_ip_header: str = ""
+    # Retention (backend/lifecycle/retention.py): Free documents unopened for RETENTION_IDLE_DAYS are deleted, with
+    # an email RETENTION_WARN_DAYS before; a paid plan keeps them until RETENTION_GRACE_DAYS after it ends. Off until
+    # launch.
+    retention_enabled: bool = False
+    retention_idle_days: int = Field(90, ge=7)
+    retention_warn_days: int = Field(14, ge=1)
+    retention_grace_days: int = Field(30, ge=0)
+    # A deleted account is locked at once and purged after this many days; signing in before then can restore it.
+    account_deletion_grace_days: int = Field(7, ge=0, le=30)
+    # Email (backend/notify): "auto" sends through Resend when RESEND_API_KEY (.env) is set, else skips (and logs that
+    # it skipped, never the message). The sender's domain must be verified in Resend.
+    email_provider: str = Field("auto", pattern="^(auto|resend|off)$")
+    resend_api_key: str = ""
+    email_from: str = "EveryDoc <noreply@everydocai.com>"
     intent_timeout_s: float = 5.0  # routing a message (answering/intent.py); on timeout it is a document question
     # Web lookup when the document can't answer: the answer model asks for it with `web_query`, a search engine runs
     # it (backend/websearch/), and a second call answers only from the hits, quoting them. Sends the search query
@@ -231,6 +272,15 @@ class Settings(BaseSettings):
     @classmethod
     def _split_list(cls, v: object) -> object:
         return [o.strip() for o in v.split(",") if o.strip()] if isinstance(v, str) else v
+
+    @field_validator("rate_limits")
+    @classmethod
+    def _rate_specs(cls, v: dict[str, str]) -> dict[str, str]:
+        missing = set(RATE_LIMITS) - set(v)
+        bad = [k for k, spec in v.items() if not _RATE.match(spec)]
+        if missing or bad:
+            raise ValueError(f"RATE_LIMITS needs every name with a 'count/s|m|h|d' value; missing {missing}, bad {bad}")
+        return v
 
     @property
     def providers(self) -> list[str]:

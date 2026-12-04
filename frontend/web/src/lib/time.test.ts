@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, messageTime, stamp } from './time'
+import { ago, deletesIn, messageTime, stamp } from './time'
 
 describe('ago', () => {
   const now = new Date(2026, 10, 28, 15, 0, 0).getTime()
@@ -28,5 +28,16 @@ describe('messageTime', () => {
 
   it('keeps the full stamp on a 12-hour clock with upper-case AM/PM', () => {
     expect(stamp(new Date(2026, 10, 27, 23, 5).toISOString())).toMatch(/11:05\s?PM$/)
+  })
+})
+
+describe('deletesIn', () => {
+  const now = new Date(2026, 11, 4, 12, 0, 0).getTime()
+  const plus = (days: number) => new Date(now + days * 86_400_000).toISOString()
+
+  it('counts whole days left, rounding up', () => {
+    expect(deletesIn(plus(13.2), now)).toBe('Deletes in 14 days')
+    expect(deletesIn(plus(1), now)).toBe('Deletes tomorrow')
+    expect(deletesIn(plus(-0.5), now)).toBe('Deletes today')
   })
 })

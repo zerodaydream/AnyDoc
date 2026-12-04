@@ -35,3 +35,9 @@ export function messageTime(iso: string, now = Date.now()): string {
     : (new Date(t).getFullYear() === new Date(now).getFullYear() ? dayMonth : dayMonthYear).format(t)
   return `${day}, ${upperPeriod(clock, t)}`
 }
+
+/** "Deletes in 3 days": an idle Free document inside its warning window (backend lifecycle/retention.py). */
+export function deletesIn(iso: string, now = Date.now()): string {
+  const days = Math.ceil((new Date(iso).getTime() - now) / 86_400_000)
+  return days <= 0 ? 'Deletes today' : days === 1 ? 'Deletes tomorrow' : `Deletes in ${days} days`
+}

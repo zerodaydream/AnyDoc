@@ -23,6 +23,14 @@ async def ingest_task(context: JobContext, version_id: str) -> None:
     await ingest(uuid.UUID(version_id), should_abort=context.should_abort)
 
 
+@app.periodic(cron="17 3 * * *")  # daily, 03:17 UTC (off the hour, when the queue is quiet)
+@app.task(name="maintenance", queue="maintenance", queueing_lock="maintenance")
+async def maintenance_task(timestamp: int) -> None:
+    from backend.lifecycle.maintenance import run_daily
+
+    await run_daily()
+
+
 async def enqueue_ingest(version_id: uuid.UUID) -> int:
     # queueing_lock: at most one waiting job per version (idempotent enqueue).
     return await ingest_task.configure(queueing_lock=str(version_id)).defer_async(version_id=str(version_id))

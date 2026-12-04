@@ -51,13 +51,16 @@ SYSTEM_SCOPE = {
     "core/purge.py": "shared-storage reference count across owners",
     "ingestion/pipeline.py": "worker job carries only a version id; progress updates",
     "observability/tracing.py": "shared trace-run sequence",
+    "lifecycle/retention.py": "daily idle-document scan across owners",
+    "lifecycle/account.py": "due account deletions; the identity lookup before purging",
+    "lifecycle/maintenance.py": "expired share links and old usage counters of every owner",
 }
 
 # Routes that take no other-owner id: they act on the caller's own account, are public or are global by design.
 NO_FOREIGN_ID = {
     "GET /api/health", "GET /api/formats", "GET /api/models", "GET /api/help", "GET /api/plans",
     "GET /api/documents", "POST /api/documents", "GET /api/sessions", "POST /api/feedback",
-    "GET /api/shares", "DELETE /api/shares",
+    "GET /api/shares", "DELETE /api/shares", "POST /api/account/delete", "POST /api/account/restore",
     "GET /api/profile/avatar", "PUT /api/profile/avatar", "DELETE /api/profile/avatar",
     "GET /api/auth/config", "POST /api/auth/session", "POST /api/auth/logout", "POST /api/auth/login",
     "POST /api/auth/recover", "GET /api/auth/username-available", "GET /api/me", "POST /api/me/username",

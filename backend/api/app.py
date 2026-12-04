@@ -10,7 +10,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from backend.api import admin, auth, chat, dictation, documents, feedback, help_page, models, plans, profile, shares
+from backend.api import (
+    account,
+    admin,
+    auth,
+    chat,
+    dictation,
+    documents,
+    feedback,
+    help_page,
+    models,
+    plans,
+    profile,
+    shares,
+)
 from backend.core.config import get_settings
 from backend.core.db import get_engine
 from backend.core.errors import AppError
@@ -80,7 +93,7 @@ async def with_request_id(request: Request, call_next: Callable[[Request], Await
 @app.exception_handler(AppError)
 async def app_error(_: Request, exc: AppError) -> JSONResponse:
     body = {"code": exc.code, "message": exc.message, **exc.extra}
-    return JSONResponse({"error": body}, status_code=exc.status_code)
+    return JSONResponse({"error": body}, status_code=exc.status_code, headers=exc.headers)
 
 
 @app.get("/api/health")
@@ -99,6 +112,7 @@ app.include_router(admin.router)
 app.include_router(help_page.router)
 app.include_router(feedback.router)
 app.include_router(profile.router)
+app.include_router(account.router)
 app.include_router(auth.router)
 app.include_router(plans.router)
 app.include_router(shares.router)

@@ -12,7 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.answering.engine import session_title
@@ -21,10 +21,20 @@ from backend.billing.plans import ProRequired, plan_for
 from backend.core.config import get_settings
 from backend.core.db import system_session_dep
 from backend.core.errors import NotFound
-from backend.core.models import AuditLog, Block, ChatSession, Document, DocumentVersion, Message, SharedLink
+from backend.core.models import (
+    AccountDeletion,
+    AuditLog,
+    Block,
+    ChatSession,
+    Document,
+    DocumentVersion,
+    Message,
+    SharedLink,
+)
 from backend.corrections import service as corrections
 from backend.security import ratelimit
 from backend.security.auth import Principal, get_principal, session_dep
+from backend.security.ratelimit import per_user
 
 router = APIRouter(prefix="/api/shares", tags=["shares"])
 public_router = APIRouter(prefix="/api/public/shares", tags=["shares"])
@@ -167,7 +177,7 @@ async def _snapshot(db: AsyncSession, p: Principal, rows: list[Message], located
     return out
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(per_user("share_create"))])
 async def create_share(
     body: ShareIn, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> ShareOut:
@@ -269,7 +279,7 @@ async def list_shares(p: Principal = Depends(get_principal), db: AsyncSession = 
     return [_out(r) for r in rows]
 
 
-@router.delete("/{link_id}")
+@router.delete("/{link_id}", dependencies=[Depends(per_user("write"))])
 async def delete_share(
     link_id: uuid.UUID, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DeletedOut:
@@ -286,7 +296,7 @@ async def delete_share(
     return DeletedOut(deleted=1)
 
 
-@router.delete("")
+@router.delete("", dependencies=[Depends(per_user("write"))])
 async def delete_all_shares(
     p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> DeletedOut:
@@ -299,12 +309,14 @@ async def delete_all_shares(
     return DeletedOut(deleted=gone.rowcount or 0)  # type: ignore[attr-defined]
 
 
-def _visitor(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
 async def _live(db: AsyncSession, token: str) -> SharedLink:
-    link = await db.scalar(select(SharedLink).where(SharedLink.token == token, SharedLink.expires_at > func.now()))
+    link = await db.scalar(
+        select(SharedLink).where(
+            SharedLink.token == token,
+            SharedLink.expires_at > func.now(),
+            ~exists().where(AccountDeletion.owner_id == SharedLink.owner_id),  # hidden while deletion is pending
+        )
+    )
     if link is None:
         raise NotFound("Shared link")
     return link
@@ -333,7 +345,7 @@ async def _shared_document(db: AsyncSession, link: SharedLink) -> tuple[Document
 
 
 async def _document_or_404(db: AsyncSession, request: Request, token: str) -> tuple[DocumentVersion, Principal]:
-    ratelimit.hit(f"file:{_visitor(request)}", get_settings().share_rate_files_per_min, 60)
+    await ratelimit.check("share_file", ratelimit.client_ip(request))
     shared = await _shared_document(db, await _live(db, token))
     if shared is None:
         raise NotFound()
@@ -349,7 +361,7 @@ async def open_share(
 ) -> PublicShareOut:
     """Anyone with the token reads the snapshot, until it expires or the owner deletes it. Not cached or indexed,
     so a deleted link stops at once."""
-    ratelimit.hit(f"page:{_visitor(request)}", get_settings().share_rate_pages_per_min, 60)
+    await ratelimit.check("share_page", ratelimit.client_ip(request))
     response.headers["Cache-Control"] = _PUBLIC
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     link = await _live(db, token)
@@ -379,7 +391,7 @@ async def shared_file(
     """The shared original (document links only), with Range; `download` saves it under its uploaded name."""
     v, _ = await _document_or_404(db, request, token)
     if download:
-        ratelimit.hit(f"download:{token}:{_visitor(request)}", get_settings().share_rate_downloads_per_hour, 3600)
+        await ratelimit.check("share_download", f"{token}:{ratelimit.client_ip(request)}")
     return await serve_file(v, request.headers.get("range"), download, cache=_PUBLIC)
 
 

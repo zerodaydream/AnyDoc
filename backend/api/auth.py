@@ -17,8 +17,10 @@ from backend.core.config import get_settings
 from backend.core.db import system_session_dep
 from backend.core.errors import AppError, Unauthorized
 from backend.core.models import Profile, User
+from backend.lifecycle.account import locked_until
 from backend.security import accounts, supabase
-from backend.security.auth import COOKIE, Principal, get_principal, session_dep
+from backend.security.auth import COOKIE, Principal, account_session_dep, get_principal, session_dep
+from backend.security.ratelimit import per_ip, per_user
 
 router = APIRouter(tags=["auth"])
 
@@ -41,6 +43,7 @@ class AuthConfig(BaseModel):
     supabase_anon_key: str = ""
     signup_open: bool = False
     support_email: str = ""
+    deletion_grace_days: int = 7  # how long a deleted account can still be restored
 
 
 class SignIn(BaseModel):
@@ -68,6 +71,7 @@ class Me(BaseModel):
     provider: str
     plan: PlanOut
     avatar: str | None = None  # picture version (changes with the picture); None = show the initial
+    deletion_scheduled_for: datetime | None = None  # set while the account is locked, pending deletion
 
 
 class UsernameIn(BaseModel):
@@ -78,19 +82,25 @@ class UsernameIn(BaseModel):
 async def auth_config() -> AuthConfig:
     s = get_settings()
     if s.auth_provider != "supabase":
-        return AuthConfig(provider="local", support_email=s.support_email)
+        return AuthConfig(
+            provider="local", support_email=s.support_email, deletion_grace_days=s.account_deletion_grace_days
+        )
     return AuthConfig(
         provider="supabase",
         supabase_url=s.supabase_url,
         supabase_anon_key=s.supabase_anon_key,
         signup_open=s.auth_signup_open,
         support_email=s.support_email,
+        deletion_grace_days=s.account_deletion_grace_days,
     )
 
 
-@router.post("/api/auth/session", dependencies=[Depends(_require_supabase)])
+@router.post("/api/auth/session", dependencies=[Depends(_require_supabase), Depends(per_ip("auth_session"))])
 async def start_session(
-    request: Request, response: Response, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
+    request: Request,
+    response: Response,
+    p: Principal = Depends(get_principal),
+    db: AsyncSession = Depends(account_session_dep),
 ) -> Me:
     """Copy the bearer token into an httpOnly cookie (path /api) that expires with it, for media requests."""
     header = request.headers.get("authorization", "")
@@ -119,7 +129,7 @@ async def end_session(response: Response) -> Response:
     return response
 
 
-@router.post("/api/auth/login", dependencies=[Depends(_require_supabase)])
+@router.post("/api/auth/login", dependencies=[Depends(_require_supabase), Depends(per_ip("sign_in"))])
 async def username_sign_in(body: SignIn, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     """Username + password: look up the email here (never sent to the browser) and sign in with Supabase."""
     email = await accounts.email_for(db, body.identifier)
@@ -128,7 +138,9 @@ async def username_sign_in(body: SignIn, db: AsyncSession = Depends(system_sessi
     return await supabase.password_sign_in(email, body.password)
 
 
-@router.post("/api/auth/recover", status_code=204, dependencies=[Depends(_require_supabase)])
+@router.post(
+    "/api/auth/recover", status_code=204, dependencies=[Depends(_require_supabase), Depends(per_ip("recover"))]
+)
 async def recover(body: Recover, db: AsyncSession = Depends(system_session_dep)) -> Response:
     """Send a reset email for a username or email. Always 204: the answer never says whether the account exists."""
     ident = body.identifier.strip()
@@ -138,7 +150,9 @@ async def recover(body: Recover, db: AsyncSession = Depends(system_session_dep))
     return Response(status_code=204)
 
 
-@router.get("/api/auth/username-available", dependencies=[Depends(_require_supabase)])
+@router.get(
+    "/api/auth/username-available", dependencies=[Depends(_require_supabase), Depends(per_ip("username_check"))]
+)
 async def username_available(name: str, db: AsyncSession = Depends(system_session_dep)) -> dict[str, object]:
     try:
         norm = accounts.normalise_username(name)
@@ -149,11 +163,11 @@ async def username_available(name: str, db: AsyncSession = Depends(system_sessio
 
 
 @router.get("/api/me")
-async def me(p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)) -> Me:
+async def me(p: Principal = Depends(get_principal), db: AsyncSession = Depends(account_session_dep)) -> Me:
     return await _me(db, p)
 
 
-@router.post("/api/me/username", dependencies=[Depends(_require_supabase)])
+@router.post("/api/me/username", dependencies=[Depends(_require_supabase), Depends(per_user("write"))])
 async def change_username(
     body: UsernameIn, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> Me:
@@ -172,6 +186,7 @@ async def _me(db: AsyncSession, p: Principal) -> Me:
         provider=provider,
         plan=await _plan(db, p),
         avatar=prof.avatar_key[-12:] if prof and prof.avatar_key else None,
+        deletion_scheduled_for=await locked_until(p),
     )
 
 

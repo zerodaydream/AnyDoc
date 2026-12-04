@@ -10,6 +10,7 @@ import { useToast } from '../../stores/toast'
 import { useUi } from '../../stores/ui'
 import { planLabel, usePlan, usePlansDialog } from '../plans/plan'
 import { UsageMeter } from '../plans/UsageMeter'
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 
 type Kind = 'feedback' | 'support'
 const KINDS: { kind: Kind; label: string; icon: typeof LifeBuoy; placeholder: string }[] = [
@@ -18,10 +19,10 @@ const KINDS: { kind: Kind; label: string; icon: typeof LifeBuoy; placeholder: st
 ]
 const MAX = 4000
 
-/** Profile: who is signed in, their plan, and a form to send feedback or ask for support. More settings come later. */
+/** Profile: who is signed in, their plan, a form to send feedback or ask for support, and deleting the account. */
 export function ProfilePage() {
   const openProfile = useUi((s) => s.openProfile)
-  const { me, signOut } = useAccount()
+  const { me, signOut, set: setAccount } = useAccount()
   const plan = usePlan()
   const showPlans = usePlansDialog((s) => s.show)
   const toast = useToast((s) => s.show)
@@ -40,7 +41,10 @@ export function ProfilePage() {
   const picker = useRef<HTMLInputElement>(null)
   const meQ = useQuery({ queryKey: ['me'], queryFn: authApi.me, enabled: !!me, initialData: me ?? undefined, staleTime: 30_000 })
   const hasPicture = !!meQ.data?.avatar
-  const supportEmail = useQuery({ queryKey: ['auth-config'], queryFn: authApi.config, staleTime: Infinity }).data?.support_email
+  const authConfig = useQuery({ queryKey: ['auth-config'], queryFn: authApi.config, staleTime: Infinity }).data
+  const supportEmail = authConfig?.support_email
+  const graceDays = authConfig?.deletion_grace_days ?? 7
+  const [deleting, setDeleting] = useState(false)
   const setVersion = (avatar: string | null) => qc.setQueryData<Me>(['me'], (m) => (m ? { ...m, avatar } : m))
   const picture = useMutation({
     mutationFn: async (file: File | null) => {
@@ -173,6 +177,38 @@ export function ProfilePage() {
             </p>
           )}
         </section>
+
+        {me && signOut && (
+          <section aria-labelledby="danger-title" className="mt-10">
+            <h2 id="danger-title" className="text-[1.0625rem] font-medium text-fg">
+              Danger zone
+            </h2>
+            <div className="mt-3 flex flex-col gap-3 rounded-xl border border-danger/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="text-[0.9375rem] text-fg">Delete account</div>
+                <p className="mt-0.5 text-[0.8125rem] text-muted">
+                  Removes your documents, conversations, share links and sign-in. You can restore it for {graceDays} days.
+                </p>
+              </div>
+              <button
+                onClick={() => setDeleting(true)}
+                className="h-9 shrink-0 rounded-lg border border-danger/60 px-3.5 text-[0.875rem] font-medium text-danger hover:bg-danger hover:text-white"
+              >
+                Delete account
+              </button>
+            </div>
+          </section>
+        )}
+        {deleting && (
+          <DeleteAccountDialog
+            days={graceDays}
+            onClose={() => setDeleting(false)}
+            onDeleted={(until) => {
+              setDeleting(false)
+              if (me) setAccount({ ...me, deletion_scheduled_for: until }, signOut) // AuthGate shows the restore screen
+            }}
+          />
+        )}
 
         {signOut && (
           <section className="mt-10 border-t border-line pt-6">

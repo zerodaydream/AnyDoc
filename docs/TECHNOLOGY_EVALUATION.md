@@ -1143,3 +1143,40 @@ sequence). The worker switches to the version owner's scope before it reads or w
 CURRENT_USER` (managed hosts differ; Supabase not tried). If it doesn't, create the role once as an admin before
 `alembic upgrade head`. Not measured: `EXPLAIN` of policy predicates on production-size data. The policies compare
 against `current_setting`, which is stable, so the existing `owner_id` indexes should still be usable.
+
+## D33. Rate limits in Postgres, transactional email on Resend (no new Python dependency) — added 2026-12-04
+**Rate limits (M-Prod part 6).** Fixed windows in an `UNLOGGED` Postgres table (`rate_limits`, migration 0019), one
+upsert per limited request: `INSERT … ON CONFLICT DO UPDATE SET hits = hits + 1 RETURNING hits`. Keys are SHA-256
+of `name:subject`, truncated to 16 bytes; no owner id or IP is stored. Limits are named in `RATE_LIMITS` (config.json
+LIMITS), per signed-in owner or per visitor IP.
+- *Why not in memory* (the old `security/ratelimit.py`): each process kept its own count. Behind nginx every visitor
+  also shared nginx's IP. *Why not Redis*: a new service for the same job. SUBSCRIPTION.md §5 already put counters in
+  Postgres.
+- `UNLOGGED` skips WAL. A crash forgets recent counts, which is fine for burst limits. The daily job sweeps windows
+  older than 2 days.
+- The visitor IP comes only from `CLIENT_IP_HEADER`, a header our proxy overwrites (nginx `X-Real-IP $remote_addr`,
+  or `CF-Connecting-IP` behind Cloudflare Tunnel). Without it, the socket peer is used. A test checks that a
+  client-sent header changes nothing when none is configured.
+- Not measured: the upsert's cost under load (part 10). Expect about one round trip per limited request, like the
+  D32 scope query.
+
+**Email.** Resend's HTTP API called with httpx, which is already a dependency. Sources read 2026-12-04:
+`resend.com/docs/api-reference/emails/send-email.md` and `/introduction.md`:
+- `POST https://api.resend.com/emails` with `Authorization: Bearer`; body `from`, `to` (string or array, max 50),
+  `subject`, `html`, `text`; 200 returns `{"id"}`.
+- `Idempotency-Key` header: up to 256 characters, kept 24 h. We use one key per message, e.g.
+  `retention-warning/<owner>/<date>`, so a retried job never sends twice.
+- A `User-Agent` header is required (otherwise 403). The default rate limit is 10 requests per second per team.
+- Free plan: 3,000 emails a month, 100 a day, according to third-party pricing pages that agree with each other. The
+  official pricing page was only partly read, so re-check it before launch.
+
+*Why not Amazon SES*: its free tier ended for new customers on 2026-07-21 (AWS announcement), and it needs an AWS
+account and SigV4. *Why not Supabase*: it only sends auth emails. With no key, `send` skips and logs only the kind
+of message.
+
+**Supabase identity deletion** for account purge: `DELETE {SUPABASE_URL}/auth/v1/admin/users/{id}` with the secret
+key, body `{"should_soft_delete": false}`. This is auth-js `GoTrueAdminApi.deleteUser`, read from source 2026-12-04.
+A 404 means already gone.
+
+**Not verified.** A live Resend send (needs an account, a key and a verified everydocai.com domain). Deleting a real
+Supabase user. Delivery and spam placement of the emails.

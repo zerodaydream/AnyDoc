@@ -9,6 +9,7 @@ from backend.core.errors import AppError, NotFound
 from backend.core.models import Profile
 from backend.core.purge import key_in_use
 from backend.security.auth import Principal, get_principal, session_dep
+from backend.security.ratelimit import per_user
 from backend.storage.base import get_storage
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
@@ -36,7 +37,7 @@ async def _forget(db: AsyncSession, key: str | None) -> None:
         await get_storage().delete(key)
 
 
-@router.put("/avatar")
+@router.put("/avatar", dependencies=[Depends(per_user("avatar"))])
 async def set_avatar(
     request: Request, p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)
 ) -> dict[str, str]:
@@ -73,7 +74,7 @@ async def get_avatar(
     return StreamingResponse(r.body, media_type=prof.avatar_type or "image/png", headers=headers)
 
 
-@router.delete("/avatar", status_code=204)
+@router.delete("/avatar", status_code=204, dependencies=[Depends(per_user("avatar"))])
 async def remove_avatar(p: Principal = Depends(get_principal), db: AsyncSession = Depends(session_dep)) -> Response:
     """Removes the picture; the initial shows again."""
     prof = await db.get(Profile, p.owner_id)

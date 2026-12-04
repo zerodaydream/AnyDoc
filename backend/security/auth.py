@@ -116,7 +116,17 @@ async def get_principal(request: Request) -> Principal:
     return await provider().authenticate(request)
 
 
+async def account_session_dep(p: Principal = Depends(get_principal)) -> AsyncIterator[AsyncSession]:
+    """The request's DB session, bound to the caller's owner and workspace: RLS refuses every other row. Also open
+    to an account pending deletion: only /api/me, sign-in and restore use it directly."""
+    async with tenant_session(p.owner_id, p.workspace_id) as session:
+        yield session
+
+
 async def session_dep(p: Principal = Depends(get_principal)) -> AsyncIterator[AsyncSession]:
-    """The request's DB session, bound to the caller's owner and workspace: RLS refuses every other row."""
+    """As account_session_dep, refused (423) while the account is pending deletion."""
+    from backend.lifecycle.account import ensure_unlocked
+
+    await ensure_unlocked(p)
     async with tenant_session(p.owner_id, p.workspace_id) as session:
         yield session

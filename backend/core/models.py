@@ -40,6 +40,8 @@ class Document(Owned, Base):
     title: Mapped[str] = mapped_column(String(512))
     current_version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = _now()
+    last_opened_at: Mapped[datetime] = _now()  # the retention clock (lifecycle/retention.py); bumped at most daily
+    retention_warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # cleared when opened
 
 
 class DocumentVersion(Owned, Base):
@@ -253,3 +255,12 @@ class Usage(Base):
     metric: Mapped[str] = mapped_column(String(32), primary_key=True)
     period: Mapped[str] = mapped_column(String(10), primary_key=True)
     used: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class AccountDeletion(Owned, Base):
+    """A requested account deletion: the account is locked now and purged at `purge_after` unless restored."""
+
+    __tablename__ = "account_deletions"
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    requested_at: Mapped[datetime] = _now()
+    purge_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
