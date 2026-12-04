@@ -64,7 +64,7 @@ Read this first every session. Update it last.
 - `backend/moderation/`: `samples.py` (format modules make small JPEG samples in the sandbox), `classifier.py`
   (Falconsai ViT int8 ONNX, pinned and checksummed, fetched on first use), `screen.py` (max score >=
   `MODERATION_THRESHOLD` 0.85 raises `InvalidFile("content_blocked")`; logs/traces get the verdict and top score
-  only). Config section `MODERATION` (enabled, threshold, max 300 pictures).
+  only). Config section `MODERATION` (enabled, threshold, max 32 pictures).
 - `ExtractResult.pictures` is filled by: image (each frame), PDF (`pdf/pictures.py`: largest images per page, or a
   page render), DOCX/PPTX/XLSX (`ooxml.media_pictures`), video (every kept frame).
 - Pipeline: screening runs right after extraction, before vision, renditions and indexing. On block,

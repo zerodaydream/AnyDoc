@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import tempfile
+import threading
 import uuid
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -159,8 +160,10 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             return  # idempotent: duplicate or late job
         trace_metadata(document_id=str(v.document_id), document_version=v.version, format=v.detected_format)
 
+        stopped = threading.Event()  # set when the job's task is cancelled, so the sandbox thread stops its child too
+
         def check() -> None:
-            if should_abort():
+            if stopped.is_set() or should_abort():
                 raise Cancelled
 
         # Read before any rollback expires `v`: what the upload took from the plan, given back if this fails.
@@ -206,11 +209,14 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
                         timeout_s=timeout_s,
                         mem_mb=mem_mb,
                         on_progress=on_progress,
+                        check=check,
                     )
                 # Every progress write lands before the next stage is set, so none can overwrite it.
                 await asyncio.gather(*(asyncio.wrap_future(f) for f in reports), return_exceptions=True)
                 check()
                 # Before anything leaves the machine or is kept: no vision call, rendition or index for a refused file.
+                if result.pictures and s.moderation_enabled:
+                    await set_state(db, version_id, "processing", progress=end, stage_detail="Checking pictures")
                 await screen(result.pictures)
                 blocks: list[IRBlock] = result.blocks
                 vision: dict[str, Any] = {}
@@ -273,10 +279,14 @@ async def ingest(version_id: uuid.UUID, should_abort: Callable[[], bool] = lambd
             await _give_back(db, version_id, owner_id, taken)
             if e.code == BLOCKED:
                 await forget_blocked(db, version_id)
-        except Cancelled:
+        except (Cancelled, asyncio.CancelledError) as e:
+            # procrastinate aborts an async job by cancelling its task, so a cancel usually arrives as CancelledError.
+            stopped.set()
             await db.rollback()
             await set_state(db, version_id, "cancelled", stage_detail=None)
             await _give_back(db, version_id, owner_id, taken)
+            if isinstance(e, asyncio.CancelledError):
+                raise
         except TransientError:
             await db.rollback()
             await set_state(db, version_id, "queued", stage_detail="Retrying")

@@ -155,6 +155,37 @@ async def test_abort_while_processing(client: Any) -> None:
     assert (await client.get(f"/api/documents/{doc['id']}")).json()["status"] == "cancelled"
 
 
+async def test_cancelled_job_task_marks_cancelled_and_stops_reading(
+    client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # procrastinate aborts a running async job by cancelling its task; the reader thread must stop too.
+    import threading
+    import time
+
+    from backend.ingestion import pipeline
+
+    started, stopped = threading.Event(), threading.Event()
+
+    def reading(fn: Any, *a: Any, check: Any, **kw: Any) -> Any:
+        started.set()
+        try:
+            for _ in range(1000):
+                check()
+                time.sleep(0.01)
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(pipeline, "run_sandboxed", reading)
+    doc = await _upload(client, sample_report())
+    task = asyncio.create_task(ingest(uuid.UUID(client.enqueued[-1])))
+    assert await asyncio.to_thread(started.wait, 10)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert (await client.get(f"/api/documents/{doc['id']}")).json()["status"] == "cancelled"
+    assert await asyncio.to_thread(stopped.wait, 2)
+
+
 async def test_stream_failure_retracts_unvalidated_text(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     from backend.answering import engine
     from backend.core.errors import TransientError

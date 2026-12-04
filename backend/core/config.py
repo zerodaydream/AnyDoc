@@ -172,7 +172,7 @@ class Settings(BaseSettings):
     # sent to a model or indexed; a score at or above the threshold refuses the file (backend/moderation).
     moderation_enabled: bool = True
     moderation_threshold: float = Field(0.85, gt=0, le=1)
-    moderation_max_pictures: int = 300  # per file; video frames and pages beyond this are sampled evenly
+    moderation_max_pictures: int = 32
     full_context_token_budget: int = 120_000
     retrieval_top_k: int = 8
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)

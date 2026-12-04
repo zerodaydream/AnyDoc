@@ -1040,8 +1040,9 @@ add cost and send every picture to another vendor. They stay an option if the lo
 
 **Coverage built.** Images: every frame read, plus up to 16 later frames of an animation. PDFs: the largest images per page, plus a page render when an image is
 too large or can't be decoded alone (scans included). DOCX/PPTX/XLSX: raster parts under `*/media/`. Video: every
-kept frame (1 fps scene sampling), past the scene cap too. At most `MODERATION_MAX_PICTURES` (300) samples per file,
-spread evenly.
+kept frame (1 fps scene sampling), past the scene cap too. At most `MODERATION_MAX_PICTURES` (32) samples per file,
+spread evenly. Measured on the M2 (8 GB): ~0.13 s per picture, linear, no gain from batching or 4 threads; 300 samples
+made image-heavy uploads wait ~40 s before indexing, 32 keeps it under ~4 s.
 
 **Not covered.** Text content (explicit or harmful writing), audio, vector pictures (EMF/WMF/SVG), files embedded
 inside Office files, and files that fail extraction before screening (except images-only Office files, which are

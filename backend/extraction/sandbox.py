@@ -56,9 +56,11 @@ def run_sandboxed(
     timeout_s: float,
     mem_mb: int,
     on_progress: Callable[[float, str], None] | None = None,
+    check: Callable[[], None] = lambda: None,
 ) -> Any:
     """Call fn(*args) in a fresh process. fn and its result must be picklable. Progress the child reports (see
-    extraction/progress.py) arrives on the same pipe before the result and goes to `on_progress`."""
+    extraction/progress.py) arrives on the same pipe before the result and goes to `on_progress`. `check` runs on
+    every poll; whatever it raises kills the child and propagates (a cancel)."""
     parent, child = _ctx.Pipe(duplex=False)
     proc = _ctx.Process(target=_child, args=(child, mem_mb, fn, args), daemon=True)
     proc.start()
@@ -66,6 +68,7 @@ def run_sandboxed(
     deadline = time.monotonic() + timeout_s
     try:
         while True:
+            check()
             left = deadline - time.monotonic()
             if left <= 0:
                 raise InvalidFile("parse_timeout", f"Reading this file took longer than {int(timeout_s)} s.")

@@ -107,6 +107,21 @@ def test_sandbox_timeout_and_crash() -> None:
     assert e.value.code == "parse_crashed"
 
 
+def test_sandbox_check_stops_the_child() -> None:
+    import time
+
+    class Stop(Exception):
+        pass
+
+    def stop() -> None:
+        raise Stop
+
+    t = time.monotonic()
+    with pytest.raises(Stop):
+        run_sandboxed(_sleep, None, timeout_s=30, mem_mb=512, check=stop)
+    assert time.monotonic() - t < 5  # _sleep alone takes 10 s
+
+
 def _hog(mb: int) -> int:
     import time
 
