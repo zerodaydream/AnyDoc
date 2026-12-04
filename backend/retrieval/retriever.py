@@ -12,7 +12,7 @@ from backend.observability.tracing import Content, trace_metadata, traced
 from backend.security.auth import Principal
 
 RRF_K = 60
-CANDIDATES = 30
+CANDIDATES = 100  # per search; hits are then taken best first until the token budget is full
 # OR the stemmed lexemes: websearch/plainto AND every term, which drops most natural questions.
 _OR_TSQUERY = "replace(plainto_tsquery('english', :q)::text, '&', '|')::tsquery"
 _LEXICAL_SQL = text(
@@ -24,8 +24,7 @@ _LEXICAL_SQL = text(
 @dataclass(slots=True)
 class Retrieved:
     blocks: list[Block]
-    route: str  # full_context | hybrid
-    ranked_block_ids: list[str]
+    route: str  # full_context | hybrid | cited
 
 
 def _blocks_q(principal: Principal, version_id: uuid.UUID) -> Select[Block]:
@@ -74,13 +73,12 @@ def rrf(*rankings: list[int]) -> list[int]:
 @traced(
     "retrieve",
     run_type="retriever",
-    inputs=lambda version_id, question, budget_tokens, top_k, **_: {
+    inputs=lambda version_id, question, budget_tokens, **_: {
         "document_version_id": str(version_id),
         "question": Content(question),
         "budget_tokens": budget_tokens,
-        "top_k": top_k,
     },
-    outputs=lambda r: {"route": r.route, "blocks": len(r.blocks), "ranked_block_ids": r.ranked_block_ids[:20]},
+    outputs=lambda r: {"route": r.route, "blocks": len(r.blocks)},
 )
 async def retrieve(
     session: AsyncSession,
@@ -89,8 +87,8 @@ async def retrieve(
     question: str,
     embedder: Embedder,
     budget_tokens: int,
-    top_k: int,
 ) -> Retrieved:
+    """The whole document when it fits `budget_tokens`; otherwise the best-ranked passages that fill it."""
     total = await session.scalar(
         select(func.coalesce(func.sum(Block.token_estimate), 0)).where(
             Block.version_id == version_id,
@@ -101,18 +99,43 @@ async def retrieve(
     if (total or 0) <= budget_tokens:
         blocks = list((await session.scalars(_blocks_q(principal, version_id).order_by(Block.ordinal))).all())
         trace_metadata(route="full_context", total_tokens=total, blocks=len(blocks))
-        return Retrieved(blocks, "full_context", [])
+        return Retrieved(blocks, "full_context")
 
     lex = await lexical_chunk_ids(session, principal, version_id, question, CANDIDATES)
     vec = await vector_chunk_ids(session, principal, version_id, await embedder.embed_query(question), CANDIDATES)
-    top = rrf(lex, vec)[:top_k]
-    chunks = {c.id: c for c in (await session.scalars(select(Chunk).where(Chunk.id.in_(top)))).all()}
-    ranked = [bid for cid in top if cid in chunks for bid in chunks[cid].block_ids]
+    fused = rrf(lex, vec)
+    chunks = {
+        c.id: c
+        for c in (
+            await session.scalars(
+                select(Chunk).where(
+                    Chunk.id.in_(fused),
+                    Chunk.owner_id == principal.owner_id,
+                    Chunk.workspace_id == principal.workspace_id,
+                )
+            )
+        ).all()
+    }
+    # Best hits until their text alone fills the budget; neighbours and the trim below settle the exact fit.
+    top: list[int] = []
+    used = 0
+    for cid in fused:
+        if used >= budget_tokens:
+            break
+        if cid in chunks:
+            top.append(cid)
+            used += len(chunks[cid].text) // 4
+    ranked = [bid for cid in top for bid in chunks[cid].block_ids]
 
     # Neighbour expansion: +-1 block around every hit, by ordinal. A block's rank is (best hit's rank, neighbour?),
     # so a hit outranks the neighbours that share its rank.
     rows = await session.execute(
-        select(Block.block_id, Block.ordinal).where(Block.version_id == version_id, Block.block_id.in_(ranked))
+        select(Block.block_id, Block.ordinal).where(
+            Block.version_id == version_id,
+            Block.owner_id == principal.owner_id,
+            Block.workspace_id == principal.workspace_id,
+            Block.block_id.in_(ranked),
+        )
     )
     ordinal_of = {bid: ordinal for bid, ordinal in rows}
     rank: dict[int, tuple[int, int]] = {}
@@ -129,7 +152,7 @@ async def retrieve(
             )
         ).all()
     )
-    # Small budgets (Groq's free plan) can't take every hit: keep the best-ranked blocks that fit, in reading order.
+    # Hits plus neighbours usually overshoot: keep the best-ranked blocks that fit, in reading order.
     if sum(b.token_estimate for b in blocks) > budget_tokens:
         kept: set[int] = set()
         used = 0
@@ -146,7 +169,7 @@ async def retrieve(
         chunk_ids=top,
         blocks=len(blocks),
     )
-    return Retrieved(blocks, "hybrid", ranked)
+    return Retrieved(blocks, "hybrid")
 
 
 async def closest_blocks(
@@ -156,7 +179,13 @@ async def closest_blocks(
     ids = await lexical_chunk_ids(session, principal, version_id, q, n)
     if not ids:
         return []
-    chunks = (await session.scalars(select(Chunk).where(Chunk.id.in_(ids)))).all()
+    chunks = (
+        await session.scalars(
+            select(Chunk).where(
+                Chunk.id.in_(ids), Chunk.owner_id == principal.owner_id, Chunk.workspace_id == principal.workspace_id
+            )
+        )
+    ).all()
     first_ids = [c.block_ids[0] for c in sorted(chunks, key=lambda c: ids.index(c.id))]
     by_id = {
         b.block_id: b

@@ -237,7 +237,7 @@ body {
   position: absolute;
   left: var(--stem);
   top: 0;
-  width: calc(-1 * var(--stem) - 9px);
+  width: calc(-1 * var(--stem) - 12px);
   height: calc(3px + 0.6875rem); /* to the middle of the first line: padding + half the 1.375rem line */
   border-left: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
@@ -253,7 +253,7 @@ body {
 }
 .ad-followup-tip {
   position: absolute;
-  left: -9px;
+  left: -11px; /* 4px clear of the text */
   top: calc(3px + 0.6875rem - 5px); /* centred on the first line, like the branch */
 }
 

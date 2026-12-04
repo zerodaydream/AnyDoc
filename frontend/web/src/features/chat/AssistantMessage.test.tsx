@@ -125,7 +125,6 @@ describe('AssistantMessage', () => {
         { title: 'Example reference', uri: 'https://example.org/bleu', domain: 'example.org' },
         { title: 'Unused', uri: 'https://unused.example', domain: 'unused.example' },
       ],
-      search_queries: [],
       engine: 'Tavily',
       note: null,
     }
@@ -141,7 +140,7 @@ describe('AssistantMessage', () => {
   })
 
   it('explains an unavailable web lookup', () => {
-    const web = { status: 'unavailable' as const, query: 'q', segments: [], sources: [], search_queries: [], note: 'Web search quota is used up for this API key.' }
+    const web = { status: 'unavailable' as const, query: 'q', segments: [], sources: [], note: 'Web search quota is used up for this API key.' }
     render(<AssistantMessage id="w2" status="insufficient_evidence" segments={[]} web={web} />)
     expect(screen.getByText('Web search quota is used up for this API key.')).toBeInTheDocument()
   })

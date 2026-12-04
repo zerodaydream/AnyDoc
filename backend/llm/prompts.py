@@ -43,11 +43,12 @@ Rules:
 - A document_block with origin="ai_vision" is an AI's reading of a picture, handwriting, a signature or a stamp,
   not text printed in the document. When you use one, say so in the sentence ("the picture appears to show",
   "the handwritten note appears to read"). A signature block never proves who signed; say only what it reads.
-- "web_query": when the blocks cannot fully answer, write one precise, standalone web search query that would
-  find what is missing. Typical cases: a term, acronym, method, person or dataset the document uses but never
-  defines. Add the field for context ("BLEU score machine translation full form", not "BLEU"). Leave it empty
-  when the blocks answer the question. Never put the answer itself into the query, and never use the web query
-  instead of citing the document.
+- "web_query": only when the answer needs general knowledge the document lacks: a term, acronym, method, person,
+  dataset or public fact the document uses but never explains. Write one precise, standalone web search query for
+  it, with the field for context ("BLEU score machine translation full form", not "BLEU"). Leave it empty when the
+  blocks answer the question, and when the question is about this document itself (what a section, page, table,
+  speaker or clause says; a summary; the author's view): the web can't know that. Never put the answer itself into
+  the query, and never use the web query instead of citing the document.
 - "followups": up to 3 questions the reader could ask next, based on the intent of the question and the
   conversation so far. Write each as the reader would type it to you, short (at most 12 words), ending in "?",
   and answerable from this document ("What does the GAN loss add?", not "Would you like to know about the GAN

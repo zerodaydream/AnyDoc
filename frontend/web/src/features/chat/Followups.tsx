@@ -15,7 +15,7 @@ export function Followups({ questions, onAsk }: { questions: string[]; onAsk: (q
             <button
               type="button"
               onClick={() => onAsk(q)}
-              className="text-left text-[0.875rem] leading-[1.375rem] text-muted decoration-dotted underline-offset-4 hover:text-fg hover:underline focus-visible:underline"
+              className="block text-left text-[0.875rem] leading-[1.375rem] text-muted decoration-dotted underline-offset-4 hover:text-fg hover:underline focus-visible:underline"
             >
               <MathText text={q} />
             </button>

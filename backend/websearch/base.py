@@ -14,7 +14,6 @@ class SearchHit:
     url: str
     domain: str
     content: str  # the text the engine gives for this page (snippet or extracted chunks): untrusted data
-    score: float | None = None  # engine's relevance score, when it has one
 
 
 class WebSearch(Protocol):

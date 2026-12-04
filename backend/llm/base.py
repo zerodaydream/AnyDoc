@@ -23,7 +23,7 @@ class AnswerOut(BaseModel):
     )
     web_query: str = Field(
         default="",
-        description="a precise web search query when the blocks can't fully answer; empty when they do",
+        description="a web search query for general knowledge the document lacks; empty otherwise",
     )
 
 
@@ -45,7 +45,6 @@ class WebResult(BaseModel):
     query: str
     segments: list[WebSegment] = []
     sources: list[WebSource] = []
-    search_queries: list[str] = []
     engine: str = ""  # the search engine that ran the query, for readers
     note: str | None = None  # why the lookup was unavailable (no content)
 

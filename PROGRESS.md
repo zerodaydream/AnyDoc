@@ -45,6 +45,21 @@ Read this first every session. Update it last.
   (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
 
+## Retrieval + web search review fixes (2026-12-04, branch `feature/new-chat-redesign`, uncommitted)
+- **Web search only on the model's own `web_query`:** the raw-question fallback is gone (it sent "what does section 4
+  say?" to the web). Prompt narrows `web_query` to general knowledge the document lacks. The web answer model gets
+  the follow-up's standalone question, not "and why?".
+- **Vector search exact per version:** migration 0017 drops the global HNSW index (pgvector filtered its ~40 candidates
+  after the scan, so with many documents a version's chunks were missed). **Run `uv run alembic upgrade head`.**
+- **Budget-filled hybrid:** `retrieval_top_k` removed; RRF hits (100 per search) are taken best first until
+  `FULL_CONTEXT_TOKEN_BUDGET` is full, then neighbours, then trimmed. Default budget 120k → 30k (config.json,
+  .env.example): small docs still go whole, big docs get ~30k tokens of best passages instead of ~4k.
+- **Table planner starts with routing** (no longer after routing + retrieval). Tavily reuses one HTTP client.
+- Dead fields removed: `Retrieved.ranked_block_ids`, `SearchHit.score`, `WebResult.search_queries` (+ frontend type).
+  Chunk/Block lookups in the retriever are now owner-scoped.
+- Checked, no change: Tavily `chunks_per_source` works on `basic` depth (docs.tavily.com, read 2026-12-04).
+- Not done: eval of the 30k budget (M2 still blocked); `EXPLAIN` on production-size data.
+
 ## Follow-up questions + answer fixes (2026-12-04, branch `feature/latex-answers`, uncommitted)
 - **Follow-ups replace the suggestion line:** `AnswerOut.followups` (up to 3 questions written as the reader would ask
   them, at most 12 words, answerable from the document) replaces `suggestion`. The engine tidies them (whitespace,

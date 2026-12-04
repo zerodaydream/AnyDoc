@@ -130,7 +130,7 @@ Rejected: `gemini-2.5-*` (2.5-pro and 2.5-flash shut down 2026-12-01); `gemini-3
 
 **Not stated on the pages and therefore unverified:** per-model input token limits for 3.x models; structured-output / JSON-schema support per model. **Mitigation:** the startup smoke check calls `models.get` for each configured ID, runs a tiny schema-constrained request against the answer and fast models, and fails loudly if either step fails. The context budget comes from `models.get` (`input_token_limit`), not from these docs.
 
-**Cost estimate.** Full-document routing at 120k tokens ≈ $0.09 per question at the current answer-model input price. This is why the router budget is config and measured in M2.
+**Cost estimate.** Full-document routing at 120k tokens ≈ $0.09 per question at the current answer-model input price. This is why the router budget is config and measured in M2. (Lowered to 30k on 2026-12-04, see D30.)
 
 Free tier note: free-tier content may be used to improve Google's products — do not use the free tier with private documents.
 
@@ -1081,3 +1081,17 @@ displayed.
 **Limits.** Exact equations depend on the PDF: this arXiv file carries LaTeX source in its text layer, so the model
 copies it. Most PDFs give flattened glyphs, and there the model rebuilds the math from only the symbols present. That
 rebuild is not guaranteed to be exact. Quotes in citation cards stay raw text. A `|` inside math breaks a table cell.
+
+## D30. Retrieval: exact per-version vector search, budget-filled hybrid — added 2026-12-04
+**Change.** (1) Drop the global HNSW index on `chunks.embedding` (migration 0017). (2) Replace the fixed top-8
+chunks with "RRF hits best first until the token budget is full". (3) `FULL_CONTEXT_TOKEN_BUDGET` default 120k → 30k.
+
+**Evidence.** pgvector applies `WHERE` filters after an approximate index scan, which visits about `hnsw.ef_search`
+(default 40) candidates (pgvector README, "Filtering"). Every vector query here filters to one document version, so
+with many documents that scan can return few or none of that version's chunks. Without the index, Postgres uses
+`ix_chunks_version_id` and ranks that version's chunks exactly (a few thousand 640-dim vectors per document).
+No other query orders by embedding (`grep cosine_distance`). The fixed top 8 sent about 4k tokens for any document
+over the budget, while documents under it were sent whole: a cliff at the budget.
+
+**Not verified.** `EXPLAIN ANALYZE` on production-size data; answer quality at 30k vs 120k (M2 eval set still
+blocked). The budget stays config, so it can be raised without code changes.

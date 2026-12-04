@@ -47,7 +47,7 @@ async def test_tavily_request_and_mapping() -> None:
     assert seen["url"] == URL and seen["auth"] == "Bearer tvly-test"
     assert seen["body"]["query"] == "BLEU full form" and seen["body"]["max_results"] == 5
     assert seen["body"]["search_depth"] == "basic" and seen["body"]["include_answer"] is False
-    assert hits == [SearchHit("BLEU", "https://www.example.org/bleu", "example.org", "BLEU means ...", 0.9)]
+    assert hits == [SearchHit("BLEU", "https://www.example.org/bleu", "example.org", "BLEU means ...")]
 
 
 @pytest.mark.parametrize(("code", "note"), [(401, "invalid"), (432, "quota"), (429, "quota"), (500, "(500)")])
@@ -153,7 +153,7 @@ async def test_web_lookup_answers_from_hits_and_records_usage() -> None:
     r = await web_lookup(FakeProvider(), _Engine(HITS), "What is BLEU?", "BLEU full form", "Paper", usage, "fake", None)
     assert r.status == "answered" and r.engine == "Test" and r.segments[0].sources == [0]
     assert r.segments[0].text.startswith("A web source says: BLEU (bilingual evaluation understudy)")
-    assert [s.uri for s in r.sources] == [h.url for h in HITS] and r.search_queries == ["BLEU full form"]
+    assert [s.uri for s in r.sources] == [h.url for h in HITS] and r.query == "BLEU full form"
     assert usage["web_engine"] == "Test" and "web_ms" in usage and "web_search_ms" in usage
 
 

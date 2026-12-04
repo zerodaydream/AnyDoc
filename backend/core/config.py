@@ -173,8 +173,8 @@ class Settings(BaseSettings):
     moderation_enabled: bool = True
     moderation_threshold: float = Field(0.85, gt=0, le=1)
     moderation_max_pictures: int = 32
-    full_context_token_budget: int = 120_000
-    retrieval_top_k: int = 8
+    # Documents up to this many tokens are sent whole; bigger ones send the best passages that fill it.
+    full_context_token_budget: int = 30_000
     quote_fuzzy_min: float = Field(90.0, ge=50, le=100)
     history_turns: int = 6
     share_ttl_days: int = Field(30, ge=1, le=365)  # a public share link works this long (api/shares.py)

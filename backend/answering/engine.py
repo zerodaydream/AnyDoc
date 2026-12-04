@@ -4,7 +4,7 @@ Events: meta, text_delta, citation, segment_retracted, followups, web_searching,
 Every message is first routed (answering/intent.py) while retrieval already runs: small talk gets the router's short
 uncited reply (route "small_talk"); a follow-up is searched as its standalone restatement.
 Follow-ups are uncited next questions for the reader, sent only for answers that cite something.
-When the document can't answer (or the model asks for a web query) and WEB_SEARCH_ENABLED is on, the web search
+When the model asks for a web query and WEB_SEARCH_ENABLED is on, the web search
 tool runs (answering/web.py), except for questions the table planner turned into queries over the file's rows.
 Its result is a separate `web` event, never mixed into the document answer or its citations.
 Text streams immediately; a citation is emitted only after it validates; a segment whose
@@ -323,7 +323,6 @@ async def answer_stream(
                     q,
                     get_embedder(),
                     s.context_budget(model or llm.model_id),
-                    s.retrieval_top_k,
                 )
 
         async def rewrite_blocks(r: Rewrite) -> Retrieved:
@@ -342,7 +341,7 @@ async def answer_stream(
                 ).all()
             )
             if cited and r.style != "detail":
-                return Retrieved(sorted(cited, key=lambda b: b.ordinal), "cited", [b.block_id for b in cited])
+                return Retrieved(sorted(cited, key=lambda b: b.ordinal), "cited")
             async with get_sessionmaker()() as rdb:
                 found = await retrieve(
                     rdb,
@@ -351,10 +350,9 @@ async def answer_stream(
                     f"{question}\n{r.previous}"[:2000],  # what was asked and what was found: its neighbourhood
                     get_embedder(),
                     s.context_budget(model or llm.model_id),
-                    s.retrieval_top_k * 2,
                 )
             seen = {b.block_id for b in cited}
-            return Retrieved([*cited, *(b for b in found.blocks if b.block_id not in seen)], found.route, [])
+            return Retrieved([*cited, *(b for b in found.blocks if b.block_id not in seen)], found.route)
 
         try:
             handler = handler_for(version.detected_format or "")
@@ -371,11 +369,22 @@ async def answer_stream(
             )
             # Speculative: most messages are document questions.
             searching = asyncio.create_task(search(question)) if rewrite is None else None
-            pending += [t for t in (routing, searching) if t is not None]
+            # Tabular formats: exact results computed over the whole file go first (ADR-0006). The planner reads the
+            # question and history itself, so it starts now instead of after routing and retrieval.
+            tool = query_tool(version.detected_format)
+            computing = (
+                asyncio.create_task(
+                    computed_blocks(llm, tool, version, question, history, usage, model or llm.model_id, thinking)
+                )
+                if tool and tool.wanted(version.meta or {}) and not (got and got.route == "cited")
+                else None
+            )
+            pending += [t for t in (routing, searching, computing) if t is not None]
             intent = await routing if routing is not None else intent
             if intent.kind == "small_talk":
-                if searching is not None:
-                    _drop(searching)
+                for task in (searching, computing):
+                    if task is not None:
+                        _drop(task)
                 meta_sent = True
                 yield _ev(
                     "meta", message_id=str(assistant_id), user_message_id=str(user_msg.id), route="small_talk", blocks=0
@@ -394,13 +403,7 @@ async def answer_stream(
                     pending.append(searching)
                 got = await searching
             assert got is not None
-            # Tabular formats: exact results computed over the whole file go first (ADR-0006).
-            tool = query_tool(version.detected_format)
-            computed = (
-                await computed_blocks(llm, tool, version, question, history, usage, model or llm.model_id, thinking)
-                if tool and tool.wanted(version.meta or {}) and got.route != "cited"
-                else []
-            )
+            computed = await computing if computing is not None else []
             # Model sees b0, b1, ...: it truncated long ids like pdf:8:7:38b2d058 in live tests.
             aliased = [(f"b{i}", b) for i, b in enumerate([*computed, *got.blocks])]
             session = AnswerSession({a: _evidence_block(b) for a, b in aliased}, s.quote_fuzzy_min)
@@ -476,15 +479,24 @@ async def answer_stream(
             # them, so a failed or empty computation never falls back to a web search.
             about_rows = bool((usage.get("computed") or {}).get("queries"))
             wants_web = s.web_search_enabled and not about_rows and rewrite is None  # a rewrite re-reads the file
-            wants_web = wants_web and (status == "insufficient_evidence" or bool(session.s.web_query))
+            # Only the model's own query: the reader's question is about this file, so searching it as-is finds
+            # unrelated pages ("what does section 4 say?").
+            wants_web = wants_web and bool(session.s.web_query)
             if wants_web and web_allowed is not None and not await web_allowed():
                 usage["web_limited"] = True  # the plan's daily web searches are used up: answer from the file only
                 wants_web = False
             if wants_web:
-                query = session.s.web_query or " ".join(intent.search_question.split())[:_MAX_WEB_QUERY]
+                query = session.s.web_query
                 yield _ev("web_searching", query=query)
                 web = await web_lookup(
-                    llm, get_web_search(), question, query, doc.title, usage, model or llm.model_id, thinking
+                    llm,
+                    get_web_search(),
+                    intent.search_question,  # a follow-up's standalone form: "and why?" alone can't be answered
+                    query,
+                    doc.title,
+                    usage,
+                    model or llm.model_id,
+                    thinking,
                 )
                 yield _ev("web", **web.model_dump())
             usage["total_ms"] = int((time.perf_counter() - started) * 1000)

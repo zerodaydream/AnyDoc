@@ -89,6 +89,20 @@ async def test_hybrid_route_when_over_budget(client: Any, monkeypatch: pytest.Mo
     assert events[0][1]["route"] == "hybrid" and events[0][1]["blocks"] == 1
 
 
+async def test_hybrid_fills_the_budget(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.core.config import get_settings
+
+    body = "\n\n".join(
+        f"## Part {i}\n\nZebra fact {i}: plains zebras in herd {i} graze the grassland and drink at dawn."
+        for i in range(40)
+    )
+    doc = await _ready(client, f"# Zebras\n\n{body}\n".encode(), "zebras.md", "markdown")
+    monkeypatch.setattr(get_settings(), "full_context_token_budget", 600)  # the file is about 1,000 tokens
+    events = _sse((await client.post(f"/api/sessions/{doc['sid']}/messages", json={"question": "zebra herd"})).text)
+    meta = events[0][1]
+    assert meta["route"] == "hybrid" and 30 < meta["blocks"] < 81  # many more hits than a fixed top 8, not all
+
+
 async def test_owner_scoping(client: Any) -> None:
     doc = await _ready_doc(client)
     other = Principal(uuid.uuid4(), uuid.uuid4(), "intruder")
@@ -909,6 +923,29 @@ async def test_no_web_lookup_for_questions_about_table_rows(client: Any, monkeyp
     # A question the planner doesn't turn into a query still falls back to the web.
     events = _sse((await client.post(url, json={"question": "zebra migration patterns"})).text)
     assert "web_searching" in [k for k, _ in events] and engine.queries == ["zebra migration patterns"]
+
+
+async def test_web_lookup_needs_the_models_query(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.answering import engine as answer_engine
+    from backend.answering.web import web_lookup as real
+
+    doc = await _ready_doc(client)
+    engine = _use_engine(monkeypatch, _Engine())
+    url = f"/api/sessions/{doc['sid']}/messages"
+    events = _sse((await client.post(url, json={"question": "What does section 9 say about zebras?"})).text)
+    assert events[-1][1]["status"] == "insufficient_evidence"
+    assert "web_searching" not in [k for k, _ in events] and engine.queries == []  # no web_query: no raw search
+
+    asked: list[str] = []
+
+    async def spy(llm: Any, eng: Any, question: str, *args: Any) -> Any:
+        asked.append(question)
+        return await real(llm, eng, question, *args)
+
+    monkeypatch.setattr(answer_engine, "web_lookup", spy)
+    await client.post(url, json={"question": "zebra herds"})
+    await client.post(url, json={"question": "and migration routes"})
+    assert asked[-1] == "zebra herds migration routes"  # the web answer sees the follow-up's standalone form
 
 
 async def test_web_lookup_failure_degrades(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:

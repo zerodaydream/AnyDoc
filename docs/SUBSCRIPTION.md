@@ -17,7 +17,7 @@ Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Bi
 | Speech recognition and speaker labels | audio, video (sherpa-onnx, CPU) | Up to 2 h timeout and 3 GB RAM per job. The heaviest work. |
 | OCR | scanned PDFs, images, video frames | Up to 30 min and 2 GB per job. |
 | Vision model calls | images without text, video "AI frames" | Paid LLM calls, up to 40 per document. |
-| Answer model tokens | every chat turn; full-context mode up to 120k tokens | The main cost that grows with use. |
+| Answer model tokens | every chat turn; up to 30k document tokens (full document or best passages) | The main cost that grows with use. |
 | Large models and high thinking | `MODELS_ENABLED` (Gemini 4, 3.1 Pro), `high`/`xhigh` | Several times the per-token price of flash-lite. |
 | Web search | `WEB_SEARCH_ENABLED` | Per-query API cost. |
 | Storage | R2: originals, renders, video | Grows forever unless retention applies. |
@@ -81,7 +81,7 @@ Assumptions:
 
 - flash-lite at $0.15–0.30 per million input tokens and $1.25–2.50 per million output tokens (the published figures conflict);
 - an indexed (RAG) answer uses about 8k tokens in and 500 out, which costs $0.002–0.004;
-- a full-context answer uses about 120k tokens in, which costs $0.02–0.04.
+- an answer uses at most about 30k document tokens in (before 2026-12-04: 120k, $0.02–0.04).
 
 | Usage | Light | Typical | Heavy (at caps) |
 |---|---|---|---|

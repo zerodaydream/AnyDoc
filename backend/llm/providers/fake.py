@@ -106,7 +106,8 @@ class FakeProvider:
             for piece in ("Looking for the passage ", "that answers the question."):
                 yield ("thought", piece)
         q = _QUESTION.search(prompt)
-        qwords = set(_WORD.findall((q.group(1) if q else "").lower()))
+        # A follow-up's leading "and" would match any block.
+        qwords = set(_WORD.findall((q.group(1) if q else "").lower())) - {"and"}
         best, best_score = None, 0
         for bid, content in _BLOCK.findall(prompt):
             score = len(qwords & set(_WORD.findall(content.lower())))
@@ -114,7 +115,10 @@ class FakeProvider:
                 best, best_score = (bid, content), score
         out: dict[str, Any]
         if best is None:
-            out = {"status": "insufficient_evidence", "segments": []}
+            # Asks the web for general topics, never for questions about the document itself.
+            asked = q.group(1).strip() if q else ""
+            about_doc = any(w in qwords for w in ("document", "section", "page"))
+            out = {"status": "insufficient_evidence", "segments": [], "web_query": "" if about_doc else asked}
         else:
             quote = " ".join(best[1].split()[:12])
             out = {

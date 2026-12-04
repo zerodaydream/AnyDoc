@@ -91,11 +91,11 @@ async def web_lookup(
     finally:
         usage["web_search_ms"] = int((time.perf_counter() - started) * 1000)
     sources = [WebSource(title=h.title, uri=h.url, domain=h.domain) for h in hits]
-    base = {"query": query, "sources": sources, "search_queries": [query], "engine": engine.name}
+    base = {"query": query, "sources": sources, "engine": engine.name}
     if not hits:
         return WebResult(status="not_found", **base)
 
-    clipped = [SearchHit(h.title, h.url, h.domain, h.content[:MAX_SOURCE_CHARS], h.score) for h in hits]
+    clipped = [SearchHit(h.title, h.url, h.domain, h.content[:MAX_SOURCE_CHARS]) for h in hits]
     levels, _ = s.thinking_for(model)
     web_usage: dict[str, Any] = {}
     buf = ""

@@ -91,15 +91,8 @@ class Block(Owned, Base):
 
 class Chunk(Owned, Base):
     __tablename__ = "chunks"
-    __table_args__ = (
-        Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),
-        Index(
-            "ix_chunks_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
-    )
+    # No vector index: queries are per version, and an approximate global index misses a version's chunks (0017).
+    __table_args__ = (Index("ix_chunks_tsv", "tsv", postgresql_using="gin"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"), index=True)
     ordinal: Mapped[int] = mapped_column(Integer)

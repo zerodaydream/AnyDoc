@@ -29,15 +29,13 @@ class TavilySearch:
             "include_answer": False,  # the answer is written by our model from the sources, and checked
             "include_raw_content": False,
         }
-        client = self._client or httpx.AsyncClient(timeout=self._timeout)
+        if self._client is None:  # one client for the process (get_web_search caches us): no handshake per search
+            self._client = httpx.AsyncClient(timeout=self._timeout)
         try:
-            r = await client.post(URL, json=body, headers={"Authorization": f"Bearer {self._key}"})
+            r = await self._client.post(URL, json=body, headers={"Authorization": f"Bearer {self._key}"})
         except httpx.HTTPError as e:
             log.warning("tavily_failed", extra={"error": type(e).__name__})
             raise SearchUnavailable("Web search couldn't be reached.") from e
-        finally:
-            if self._client is None:
-                await client.aclose()
         if r.status_code == 401:
             raise SearchUnavailable("The Tavily API key is missing or invalid.")
         if r.status_code in (429, 432, 433):
@@ -50,14 +48,12 @@ class TavilySearch:
             url = str(x.get("url") or "")
             if not url.startswith(("https://", "http://")) or not x.get("content"):
                 continue
-            score = x.get("score")
             hits.append(
                 SearchHit(
                     title=str(x.get("title") or urlparse(url).netloc),
                     url=url,
                     domain=urlparse(url).netloc.removeprefix("www."),
                     content=str(x["content"]),
-                    score=float(score) if isinstance(score, int | float) else None,
                 )
             )
         return hits
