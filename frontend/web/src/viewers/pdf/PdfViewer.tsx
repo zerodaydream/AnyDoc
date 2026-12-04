@@ -4,13 +4,22 @@ import { EventBus, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-di
 import { useEffect, useImperativeHandle, useRef } from 'react'
 import type { SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
-import { toCssBox } from './geometry'
+import { toCssBox, toPdfRect } from './geometry'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
 const pdfRegions = (l: SourceLocation) => (l.kind === 'pdf' ? l.regions : [])
 
-type PageView = { div: HTMLDivElement; viewport: { convertToViewportPoint(x: number, y: number): ArrayLike<number> } }
+type PageView = {
+  div: HTMLDivElement
+  viewport: {
+    width: number
+    height: number
+    convertToViewportPoint(x: number, y: number): ArrayLike<number>
+    convertToPdfPoint(x: number, y: number): ArrayLike<number>
+  }
+}
+const pageOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('.page[data-page-number]') ?? null
 
 export default function PdfViewer({ src, ref, onState }: ViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -94,6 +103,25 @@ export default function PdfViewer({ src, ref, onState }: ViewerProps) {
       if (action === 'fit-width') v.currentScaleValue = 'page-width'
       else if (action === 'fit-page') v.currentScaleValue = 'page-fit'
       else v.currentScale = Math.min(4, Math.max(0.25, v.currentScale * (action === 'in' ? 1.2 : 1 / 1.2)))
+    },
+    // Text selects as usual; a drag from anywhere else on a page draws an area over it.
+    areaSurface(target) {
+      return target.closest('.textLayer span, .annotationLayer a') ? null : pageOf(target)
+    },
+    captureArea(surface, box) {
+      const page = Number(surface.dataset.pageNumber)
+      const view = viewerRef.current?.getPageView(page - 1) as PageView | undefined
+      if (!page || !view) return null
+      return {
+        location: { kind: 'pdf', regions: [{ page, rects: [toPdfRect(view.viewport, box)] }] },
+        label: `page ${page}`,
+        source: surface.querySelector('canvas') ?? undefined,
+        crop: box,
+      }
+    },
+    selectionLabel(node) {
+      const page = pageOf(node)?.dataset.pageNumber
+      return page ? `page ${page}` : ''
     },
   }))
 

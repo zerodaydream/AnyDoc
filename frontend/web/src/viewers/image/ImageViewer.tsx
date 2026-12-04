@@ -136,6 +136,28 @@ export default function ImageViewer({ renditions, ref, onState }: ViewerProps) {
     setMode(m) {
       setMode(m as Mode)
     },
+    // In the image view a drag draws an area over the page; the Text view selects text as usual.
+    areaSurface(target) {
+      return mode === 'image' ? target.closest<HTMLElement>('.ad-img-page') : null
+    },
+    captureArea(surface, box) {
+      const page = doc?.pages.find((p) => p.page === Number(surface.dataset.page))
+      if (!page) return null
+      const turn = turnOf(page)
+      const r4 = (v: number) => Math.round(v * 10_000) / 10_000
+      const rect = turned(box, (360 - turn) % 360).map(r4) as Rect // the screen box, back in the image's own frame
+      return {
+        location: { kind: 'image', regions: [{ page: page.page, rects: [rect] }] },
+        label: count > 1 ? `page ${page.page}` : 'the image',
+        source: surface.querySelector('img') ?? undefined,
+        crop: rect,
+        turn,
+      }
+    },
+    selectionLabel(node) {
+      const page = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('[data-page]')?.dataset.page
+      return page && count > 1 ? `page ${page}` : ''
+    },
   }))
 
   // Cited rects per page, in the image frame (the Text view washes the words inside them).

@@ -184,6 +184,7 @@ export type MessageOut = {
   error?: string | null
   feedback?: Feedback | null
   rewrite?: { style: RewriteStyle } | null // a question asked again: more detail, shorter or simpler
+  selection?: { label: string; text: string; area: boolean } | null // a question about a selection in the viewer
   created_at: string
 }
 

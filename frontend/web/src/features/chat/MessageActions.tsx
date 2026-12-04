@@ -1,4 +1,6 @@
 import { Check, Copy, Pencil } from 'lucide-react'
+import { SelectionChip } from '../selection/SelectionChip'
+import type { SavedSelection } from '../selection/store'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Tooltip } from '../../components/ui/Tooltip'
 import type { RewriteStyle } from '../../lib/api'
@@ -47,11 +49,13 @@ export function UserTurn({
   ref,
   onEdit,
   style,
+  selection,
 }: {
   text: string
   ref?: Ref<HTMLDivElement>
   onEdit?: (text: string) => void
   style?: RewriteStyle
+  selection?: SavedSelection | null
 }) {
   const asked = REWRITES.find((r) => r.style === style)
   const [editing, setEditing] = useState(false)
@@ -128,11 +132,12 @@ export function UserTurn({
             <span className="sr-only">:</span>
           </span>
         )}
+        {selection && <SelectionChip saved={selection} />}
         <span className={asked ? 'text-muted' : undefined}>{text}</span>
       </p>
       <div className="mt-1 flex gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
         <CopyButton text={text} />
-        {onEdit && !asked && (
+        {onEdit && !asked && !selection && (
           <ActionButton
             label="Edit"
             onClick={() => {

@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, EyeOff, Expand, MessageSquare, PanelBottomCl
 import { Tooltip } from '../../components/ui/Tooltip'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import type { PptxRegion, SourceLocation } from '../../lib/api'
+import type { PptxRegion, Rect, SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
 import {
   citedSlides,
@@ -178,6 +178,27 @@ export default function PptxViewer({ renditions, ref, onState }: ViewerProps) {
     setMode(m) {
       setMode(m as Mode)
     },
+    // On the slide being shown, a drag draws an area (slide points, as citations use).
+    areaSurface(target) {
+      return mode === 'slides' ? target.closest<HTMLElement>('[data-ask-slide]') : null
+    },
+    captureArea(surface, box) {
+      const slide = Number(surface.dataset.askSlide)
+      if (!deck || !slide) return null
+      const r = (v: number) => Math.round(v * 100) / 100
+      const pts: Rect = [r(box[0] * deck.width), r(box[1] * deck.height), r(box[2] * deck.width), r(box[3] * deck.height)]
+      return {
+        location: { kind: 'pptx', regions: [{ slide, part: 'slide', box: pts, rects: [] }] },
+        label: `slide ${slide}`,
+        source: surface.querySelector('canvas') ?? undefined,
+        crop: box,
+      }
+    },
+    selectionLabel(node) {
+      const slide = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('[data-slide], [data-ask-slide]')
+      const n = slide?.dataset.slide ?? slide?.dataset.askSlide
+      return n ? `slide ${n}` : `slide ${current}`
+    },
   }))
 
   useEffect(() => {
@@ -247,6 +268,7 @@ export default function PptxViewer({ renditions, ref, onState }: ViewerProps) {
                   key={current}
                   className="ad-slide-in relative"
                   data-dir={dir}
+                  data-ask-slide={current}
                   style={{ width: deck.width * scale, height: deck.height * scale }}
                   role="group"
                   aria-roledescription="slide"

@@ -2,7 +2,7 @@ import { QueryClientContext } from '@tanstack/react-query'
 import { Pause, Play, RotateCcw, RotateCw, Undo2 } from 'lucide-react'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { ApiError, type Corrections, type CorrectionsChange, type SourceLocation } from '../../lib/api'
+import { ApiError, type Corrections, type CorrectionsChange, type Rect, type SourceLocation } from '../../lib/api'
 import type { Highlight, ViewerProps } from '../core/contract'
 import { useViewerSource } from '../core/source'
 import { CorrectBar } from '../audio/CorrectBar'
@@ -26,7 +26,7 @@ import {
   type View,
   videoFrames,
 } from '../audio/audio'
-import { fetchFrames, type FrameMark, type FramesDoc } from '../video/video'
+import { fetchFrames, sceneAt, type FrameMark, type FramesDoc } from '../video/video'
 import { SceneStrip, VideoStage } from '../video/VideoStage'
 import { useUiScale } from '../core/useUiScale'
 import './media.css'
@@ -273,6 +273,30 @@ export function MediaViewer({ src, renditions, ref, onState, kind }: ViewerProps
     zoom(action) {
       if (action === 'fit-width' || action === 'fit-page') setZoom(1)
       else setZoom((z) => Math.round(Math.min(1.8, Math.max(0.7, z * (action === 'in' ? 1.1 : 1 / 1.1))) * 100) / 100)
+    },
+    // A drag over the picture draws an area on the frame on screen (the transcript selects text as usual).
+    areaSurface(target) {
+      return kind === 'video' && frames ? target.closest<HTMLElement>('.ad-vid-frame') : null
+    },
+    captureArea(_surface, box) {
+      const v = audioRef.current
+      if (!frames || !(v instanceof HTMLVideoElement)) return null
+      v.pause() // the frame asked about stays on screen
+      const ms = Math.floor(v.currentTime * 1000)
+      const i = sceneAt(frames.scenes, ms)
+      const scene = frames.scenes[i]
+      if (!scene) return null
+      const r4 = (x: number) => Math.round(x * 10_000) / 10_000
+      return {
+        location: {
+          kind: 'video',
+          regions: [],
+          frames: [{ index: i + 1, start_ms: ms, end_ms: Math.max(ms + 1, scene.end), rects: [box.map(r4) as Rect] }],
+        },
+        label: clock(ms),
+        source: v,
+        crop: box,
+      }
     },
   }))
 

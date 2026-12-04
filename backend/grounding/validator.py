@@ -191,7 +191,9 @@ def validate_segment(
             flags.append("low_confidence")
         if block.format_metadata.get("origin") == "vision":  # an AI reading of a picture, not the document's text
             flags.append("ai_vision")
-        location = locate(block.kind, block.content, block.page, block.format_metadata, start, end)
+        # A reading of a region the reader selected has no IR geometry: it cites the whole region they drew.
+        fixed = block.format_metadata.get("fixed_location")
+        location = fixed or locate(block.kind, block.content, block.page, block.format_metadata, start, end)
         citations.append(
             Citation(
                 block.block_id,

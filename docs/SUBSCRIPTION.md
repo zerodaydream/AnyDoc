@@ -41,6 +41,7 @@ Status: **plans, quotas and gates are built (M-Prod part 3, see PROGRESS.md). Bi
 | Thinking level | minimal and low | All levels, including `high` and `xhigh` |
 | Web search in answers | 5 per day | 200 per day |
 | Share links | Sources only (chat + cited passages), 30 days | Sources links, or **with the whole document** (viewer + download), 7 days |
+| Ask about a selection (drag over text or an area in the viewer) | none | Yes (`ask_selection`; a text-less area is read by AI vision) |
 | Speaker labels (diarization) | none | Yes |
 | Video AI frame descriptions | none | Yes |
 | Export answers with citations (Markdown or PDF) | none | Yes |

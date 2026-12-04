@@ -148,7 +148,7 @@ function SessionView({ sessionId, wide }: { sessionId: string; wide: boolean }) 
   )
   const viewer = (
     <div className="ad-enter ad-enter-late h-full">
-      <DocumentViewer key={doc.data.id} doc={doc.data} />
+      <DocumentViewer key={doc.data.id} doc={doc.data} ask />
     </div>
   )
 

@@ -1,16 +1,18 @@
 import type { AnswerStatus, Citation, Closest, RewriteStyle, Segment, WebResult } from '../../lib/api'
 import type { SseEvent } from '../../lib/sse'
+import type { SavedSelection } from '../selection/store'
 
 export type LiveAnswer = {
   id: string | null
   userMessageId: string | null
   question: string
   style?: RewriteStyle // asked again in this style (rewrites.ts)
+  selection?: SavedSelection // asked about a selection in the viewer
   segments: Segment[]
   status: AnswerStatus | 'streaming'
   closest: Closest[]
   error: string | null
-  route: 'full_context' | 'hybrid' | 'small_talk' | null
+  route: 'full_context' | 'hybrid' | 'small_talk' | 'selection' | null
   blocks: number
   reasoning: string
   followups: string[]
@@ -20,8 +22,9 @@ export type LiveAnswer = {
   thinkingMs: number | null
 }
 
-export const startAnswer = (question: string, style?: RewriteStyle): LiveAnswer => ({
+export const startAnswer = (question: string, style?: RewriteStyle, selection?: SavedSelection): LiveAnswer => ({
   style,
+  selection,
   id: null,
   userMessageId: null,
   question,

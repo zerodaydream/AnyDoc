@@ -141,3 +141,32 @@ async def fill(tasks: list[VisionTask]) -> tuple[list[IRBlock], dict[str, Any]]:
     if stop:
         summary.update(reason="model_unsupported", detail=stop[0])
     return blocks, summary
+
+
+REGION_SYSTEM = f"""You read one region a reader selected in a document page, so a question about it can be answered.
+
+Rules:
+{_RULES}
+- "kind": what the region mainly is. Use "blank" when it shows nothing meaningful.
+- "text": first every readable word, number and label in the region, copied exactly; then a factual description of
+  what it shows (at most 150 words). For a chart: its type, axes, series, readable values and trend. For a diagram:
+  its parts and how they connect. For a table: its headers and rows. Empty for "blank"."""
+
+
+@traced("vision_region", inputs=lambda image: {"bytes": len(image)}, outputs=lambda r: {"chars": len(r)})
+async def read_region(image: bytes) -> str:
+    """The vision model's reading of a reader-selected region (JPEG), or "" when it can't run or saw nothing.
+    Model and transient errors are not raised: the answer then goes on without the reading."""
+    s = get_settings()
+    if available() is not None:
+        return ""
+    usage: dict[str, Any] = {}
+    try:
+        raw = await asyncio.wait_for(
+            get_llm().see(REGION_SYSTEM, "The selected region.", image, DescribeOut, usage, model=s.vision_model),
+            timeout=s.llm_timeout_s,
+        )
+        return _content(DescribeOut.model_validate_json(raw))
+    except (UnsupportedOption, TransientError, TimeoutError, ValidationError) as e:
+        log.warning("vision_region_failed", extra={"error": type(e).__name__})
+        return ""

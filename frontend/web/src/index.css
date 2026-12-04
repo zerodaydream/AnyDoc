@@ -945,3 +945,98 @@ body {
 .ad-help-cap svg {
   color: var(--accent);
 }
+
+/* Asking about a selection (viewers/core/SelectionLayer.tsx, features/selection/). */
+/* The area being drawn: a clay frame with a soft wash, corners marked. */
+.ad-marquee {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.ad-marquee::before,
+.ad-marquee::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.ad-marquee::before {
+  left: -4px;
+  top: -4px;
+}
+.ad-marquee::after {
+  right: -4px;
+  bottom: -4px;
+}
+/* The area asked about stays outlined on its page: it settles in with a short pulse, then breathes once. */
+.ad-ask-area {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  animation: ad-ask-settle 520ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ad-ask-settle {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+/* Selected text keeps a highlight after the browser's own selection moves to the composer. */
+::highlight(ad-ask) {
+  background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* The floating button rises from the pointer with a little spring. */
+.ad-ask-pop {
+  transform-origin: top center;
+  animation: ad-ask-pop 260ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.ad-ask-pop[data-below='false'] {
+  transform-origin: bottom center;
+}
+@keyframes ad-ask-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.86);
+  }
+}
+/* On the composer: the chip unfolds, its picture eases in after it. */
+.ad-ask-chip {
+  animation: ad-ask-chip 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ad-ask-chip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    clip-path: inset(0 0 100% 0 round 12px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 12px);
+  }
+}
+.ad-ask-thumb {
+  animation: ad-ask-thumb 420ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes ad-ask-thumb {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(-4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-ask-area,
+  .ad-ask-pop,
+  .ad-ask-chip,
+  .ad-ask-thumb {
+    animation: none;
+  }
+}

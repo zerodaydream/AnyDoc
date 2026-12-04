@@ -34,6 +34,7 @@ class Limits:
     vision: bool = True
     free_models_only: bool = False
     share_document: bool = True  # share links that include the whole document (viewer + download)
+    ask_selection: bool = True  # asking about a region the reader selected in the viewer
 
 
 DEFAULTS: dict[str, Limits] = {
@@ -54,6 +55,7 @@ DEFAULTS: dict[str, Limits] = {
         vision=False,
         free_models_only=True,
         share_document=False,
+        ask_selection=False,
     ),
     "pro": Limits(
         max_file_mb=100,

@@ -32,6 +32,24 @@ live dictation (owner-tested with a real microphone), help page, EveryDoc brand.
    on Oracle.
 10. Load and large-file tests: not started.
 
+## Ask about a selection (2026-12-05, owner's request, Pro; ADR-0017)
+- Drag over text in any viewer, or draw an area on a PDF page, image, slide or video frame. A floating
+  "Ask about this" button by the pointer (Enter or click) puts the selection on the composer as a chip. The next
+  question is sent with it; the bubble shows it after. Free accounts see a Pro badge, which opens the plans page.
+- Backend: `AskIn.selection` (`backend/answering/selection.py`), with a Pro gate (`Limits.ask_selection`). The
+  selected text picks the blocks it covers, which go first (`selected="true"`, `<reader_selection>`). The rest of
+  the document supports them. An area with under 40 chars of text is read by vision (`vision.read_region`) and
+  cites the area itself (`fixed_location`). `messages.selection` is in migration 0020. The picture is never stored.
+- Owner decisions: vision for text-less areas, selection first with the document as support, floating button,
+  one region, Pro only.
+- Tests: `backend/tests/test_selection.py` (7 tests) and `frontend/web/src/features/selection/selection.test.tsx`
+  (8 tests). Full suites: backend 822 passed; frontend 374 passed. `tsc`, `eslint`, `ruff` and `vite build` are
+  clean. mypy shows only the 2 old `test_dictation.py` errors.
+- Already failing before this work: `test_config.py::test_env_examples_list_every_secret` finds 1 env example and
+  wants ≥ 2.
+- Not verified: real browsers (drag, CSS highlight, crop from pdf.js canvas and video), a real vision model on a real
+  crop, PDF zoom while an area is outlined (pdf.js may drop the outline).
+
 ## Part 9, done (2026-12-05)
 - From the repo audit (2026-12-04):
   - nginx body limit raised to 520m;

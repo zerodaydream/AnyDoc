@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 
 from backend.answering.computed import computed_blocks
 from backend.answering.intent import Intent, route_intent
+from backend.answering.selection import MIN_TEXT, SelectionIn, area_block, selected_blocks
 from backend.answering.tex import repair_escapes
 from backend.answering.web import web_lookup
 from backend.core.config import get_settings
@@ -42,6 +43,7 @@ from backend.llm.prompts import SYSTEM, build_prompt
 from backend.observability.tracing import Content, trace_metadata, traced
 from backend.retrieval.retriever import Retrieved, closest_blocks, retrieve
 from backend.security.auth import Principal
+from backend.vision.service import read_region
 from backend.websearch.factory import get_web_search
 
 log = logging.getLogger(__name__)
@@ -74,6 +76,21 @@ def _drop(task: asyncio.Task[Any]) -> None:
 
 def _ev(event: str, **data: Any) -> Event:
     return {"event": event, "data": data}
+
+
+def _after_selection(got: Retrieved, picked: list[Block], budget: int) -> Retrieved:
+    """Supporting passages after the selected ones: no repeats, and within what is left of the token budget."""
+    seen = {b.block_id for b in picked}
+    left = budget - sum(b.token_estimate for b in picked)
+    rest: list[Block] = []
+    for b in got.blocks:
+        if b.block_id in seen:
+            continue
+        if left - b.token_estimate < 0:
+            continue
+        left -= b.token_estimate
+        rest.append(b)
+    return Retrieved(rest, "selection")
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,10 +246,11 @@ async def answer_stream(
     thinking: str | None = None,
     web_allowed: Callable[[], Awaitable[bool]] | None = None,
     rewrite: Rewrite | None = None,
+    selection: SelectionIn | None = None,
 ) -> AsyncIterator[Event]:
     """`model` / `thinking` must already be validated against the configured allow-lists. `web_allowed` (the plan's
     web-search allowance) is asked only when an answer would search the web. `rewrite` answers `question` again in
-    another style."""
+    another style. `selection` (Pro, checked by the caller) puts what the reader selected first."""
     s = get_settings()
     llm = get_llm()
     started = time.perf_counter()
@@ -281,6 +299,7 @@ async def answer_stream(
             role="user",
             content=question,
             rewrite={"style": rewrite.style} if rewrite else None,
+            selection=selection.public() if selection else None,
         )
         db.add(user_msg)
         chat.updated_at = func.now()
@@ -312,6 +331,7 @@ async def answer_stream(
         meta_sent = False
         intent = Intent("document_question", question)
         pending: list[asyncio.Task[Any]] = []
+        picked: list[Block] = []  # what the reader selected, shown to the model first
 
         async def search(q: str) -> Retrieved:
             # Its own DB session: it runs alongside routing and may be cancelled without touching `db`.
@@ -354,21 +374,36 @@ async def answer_stream(
             seen = {b.block_id for b in cited}
             return Retrieved([*cited, *(b for b in found.blocks if b.block_id not in seen)], found.route)
 
+        async def selection_blocks(sel: SelectionIn) -> list[Block]:
+            # The text the reader selected names its blocks; an area with (almost) no text is read by vision.
+            async with tenant_session(principal.owner_id, principal.workspace_id) as sdb:
+                found = await selected_blocks(sdb, principal, version.id, sel.text)
+            image = sel.image_bytes()
+            textless = sum(len(b.content) for b in found) < MIN_TEXT
+            if image and sel.location and textless and (reading := await read_region(image)):
+                usage["selection_vision"] = True
+                return [area_block(sel.location, reading), *found]
+            return found
+
         try:
             handler = handler_for(version.detected_format or "")
             extent = handler.extent(version.page_count, version.meta or {})
             about = f"a {handler.label} document" + (f", {extent}" if extent else "")
             if rewrite is not None:
                 got = await rewrite_blocks(rewrite)
+            # A question about a selection is always about the document: no small-talk routing. Its supporting
+            # passages are searched with the selected text too, so "what does this mean?" finds its neighbourhood.
             routing = (
                 asyncio.create_task(
                     route_intent(llm, question, history, doc.title, about, usage, model or llm.model_id, thinking)
                 )
-                if rewrite is None
+                if rewrite is None and selection is None
                 else None
             )
+            selecting = asyncio.create_task(selection_blocks(selection)) if selection is not None else None
+            asked = f"{question}\n{selection.text[:1000]}".strip() if selection is not None else question
             # Speculative: most messages are document questions.
-            searching = asyncio.create_task(search(question)) if rewrite is None else None
+            searching = asyncio.create_task(search(asked)) if rewrite is None else None
             # Tabular formats: exact results computed over the whole file go first (ADR-0006). The planner reads the
             # question and history itself, so it starts now instead of after routing and retrieval.
             tool = query_tool(version.detected_format)
@@ -379,7 +414,7 @@ async def answer_stream(
                 if tool and tool.wanted(version.meta or {}) and not (got and got.route == "cited")
                 else None
             )
-            pending += [t for t in (routing, searching, computing) if t is not None]
+            pending += [t for t in (routing, searching, computing, selecting) if t is not None]
             intent = await routing if routing is not None else intent
             if intent.kind == "small_talk":
                 for task in (searching, computing):
@@ -404,8 +439,11 @@ async def answer_stream(
                 got = await searching
             assert got is not None
             computed = await computing if computing is not None else []
+            if selecting is not None:
+                picked = await selecting
+                got = _after_selection(got, picked, s.context_budget(model or llm.model_id))
             # Model sees b0, b1, ...: it truncated long ids like pdf:8:7:38b2d058 in live tests.
-            aliased = [(f"b{i}", b) for i, b in enumerate([*computed, *got.blocks])]
+            aliased = [(f"b{i}", b) for i, b in enumerate([*picked, *computed, *got.blocks])]
             session = AnswerSession({a: _evidence_block(b) for a, b in aliased}, s.quote_fuzzy_min)
             meta_sent = True
             yield _ev(
@@ -420,7 +458,13 @@ async def answer_stream(
             prompt = (
                 build_prompt(question, aliased, history, rewrite.style, rewrite.previous)
                 if rewrite
-                else build_prompt(question, aliased, history)
+                else build_prompt(
+                    question,
+                    aliased,
+                    history,
+                    selected={a for a, _ in aliased[: len(picked)]},
+                    selection=(selection.label, selection.text) if selection else None,
+                )
             )
             for attempt in range(2):
                 # Thinking time = request start to first answer text (summaries often arrive in one late chunk).

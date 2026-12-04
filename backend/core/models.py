@@ -147,6 +147,7 @@ class Message(Owned, Base):
     followups: Mapped[list[str] | None] = mapped_column(JSONB)  # up to 3 next questions (not evidence)
     web: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # web lookup result (not document evidence)
     rewrite: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # a question asked again in a style: {style}
+    selection: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # a question about a selection: {label, text, area}
     feedback: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # reader rating: {rating, reasons, note}
     created_at: Mapped[datetime] = _now()
 

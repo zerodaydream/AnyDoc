@@ -16,6 +16,8 @@ import { UserTurn } from './MessageActions'
 import { starterQuestions } from './starters'
 import { DictationBar, DictationText, MicButton } from './dictation/DictationBar'
 import { dictationSupported, useDictation } from './dictation/useDictation'
+import { SelectionChip } from '../selection/SelectionChip'
+import { savedOf, selectionBody, useSelection, type Picked } from '../selection/store'
 
 const TOP_GAP = 24 // the question's distance from the top of the panel when it opens there (= the list's top padding)
 const BOTTOM_PAD = 32 // the list's bottom padding
@@ -50,6 +52,13 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
   const activate = useUi((s) => s.activate)
   const busy = live?.status === 'streaming'
   const choice = useModelChoice()
+  const attached = useSelection((s) => s.attached)
+  const focusTick = useSelection((s) => s.focus)
+  // "Ask about this" in the viewer puts the selection on the composer and the cursor in it.
+  useEffect(() => {
+    if (focusTick) input.current?.focus()
+  }, [focusTick])
+  useEffect(() => () => useSelection.getState().clear(), [session.id])
 
   /** Space needed below the latest turn for its question to reach the top of the panel. */
   const measureRoom = useCallback(() => {
@@ -125,7 +134,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
    * it are replaced, on the server and at once on screen. */
   /** Asks `question`; `replaceFrom` edits an earlier question, `rewrite` asks an earlier answer's question again in a
    * style (the server reads the saved question; `question` is only shown while it streams). */
-  async function ask(question: string, replaceFrom?: string, rewrite?: { of: string; style: RewriteStyle }) {
+  async function ask(question: string, replaceFrom?: string, rewrite?: { of: string; style: RewriteStyle }, sel?: Picked | null) {
     const q = question.trim()
     if (!q || busy || !ready) return
     if (replaceFrom) {
@@ -135,9 +144,10 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
       })
     }
     setDraft('')
+    if (sel) useSelection.getState().clear()
     stick.current = false // the new turn opens at the top; the answer grows below it without dragging the view
     anchor.current = true
-    setLive(startAnswer(q, rewrite?.style))
+    setLive(startAnswer(q, rewrite?.style, sel ? savedOf(sel) : undefined))
     abort.current = new AbortController()
     try {
       const body = {
@@ -146,6 +156,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         thinking: choice.level,
         ...(replaceFrom ? { replace_from: replaceFrom } : {}),
         ...(rewrite ? { rewrite_of: rewrite.of, style: rewrite.style } : {}),
+        ...(sel ? { selection: selectionBody(sel) } : {}),
       }
       await postSse(`/api/sessions/${session.id}/messages`, body, (e) => setLive((a) => (a ? applyEvent(a, e) : a)), abort.current.signal)
     } catch (err) {
@@ -281,11 +292,11 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               // A question with no saved reply (older failures): still answer it, so the conversation reads right.
               messages[i + 1]?.role === 'user' || (i === messages.length - 1 && !live) ? (
                 <Fragment key={m.id}>
-                  <UserTurn text={m.content} style={m.rewrite?.style} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
+                  <UserTurn text={m.content} style={m.rewrite?.style} selection={m.selection} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
                   <AssistantMessage id={`${m.id}:missing`} segments={[]} status="error" error="No answer was saved for this question. Try asking again." />
                 </Fragment>
               ) : (
-                <UserTurn key={m.id} text={m.content} style={m.rewrite?.style} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
+                <UserTurn key={m.id} text={m.content} style={m.rewrite?.style} selection={m.selection} ref={m.id === lastQuestionId ? lastQuestion : undefined} onEdit={canEdit ? (q) => void ask(q, m.id) : undefined} />
               )
             ) : (
               <Fragment key={m.id}>
@@ -297,7 +308,7 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
               </Fragment>
             ),
           )}
-          {showLive && live && !questionSaved && <UserTurn text={live.question} style={live.style} ref={lastQuestion} />}
+          {showLive && live && !questionSaved && <UserTurn text={live.question} style={live.style} selection={live.selection} ref={lastQuestion} />}
           {showLive && live && (
             <AssistantMessage
               id={live.id ?? 'live'}
@@ -327,10 +338,11 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
         className="mx-auto w-full max-w-[78ch] px-4 pb-2"
         onSubmit={(e) => {
           e.preventDefault()
-          void ask(draft)
+          void ask(draft, undefined, undefined, attached)
         }}
       >
-        <div className="rounded-2xl border border-line bg-surface px-3 pb-2.5 pt-3 transition-colors">
+        <div className={`rounded-2xl border bg-surface px-3 pb-2.5 pt-3 transition-colors duration-300 ${attached ? 'border-accent/45' : 'border-line'}`}>
+          {attached && !dictating && <SelectionChip key={attached.text + attached.label} picked={attached} onRemove={() => useSelection.getState().clear()} />}
           {dictating ? (
             <DictationText base={dictateBase} spoken={dictation.text} />
           ) : (
@@ -344,13 +356,13 @@ export function ChatPanel({ session, doc }: { session: SessionOut; doc: Document
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
-                void ask(draft)
+                void ask(draft, undefined, undefined, attached)
               }
             }}
             rows={1}
             maxLength={choice.maxChars}
             disabled={!ready}
-            placeholder={askPlaceholder(doc.format, ready)}
+            placeholder={attached ? 'Ask about the selection…' : askPlaceholder(doc.format, ready)}
             aria-label={askPlaceholder(doc.format, true)}
             className="block max-h-48 min-h-7 w-full resize-none bg-transparent px-1 text-[0.9375rem] leading-6 text-fg outline-none [field-sizing:content] placeholder:text-muted disabled:cursor-not-allowed"
           />

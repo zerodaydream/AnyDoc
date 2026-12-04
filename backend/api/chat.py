@@ -13,8 +13,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.answering.engine import Rewrite, answer_stream
+from backend.answering.selection import SelectionIn
 from backend.billing import gates
-from backend.billing.plans import plan_for
+from backend.billing.plans import ProRequired, plan_for
 from backend.core.config import clamp_level, get_settings
 from backend.core.db import tenant_session
 from backend.core.errors import Conflict, NotFound
@@ -57,11 +58,16 @@ class AskIn(BaseModel):
     replace_from: uuid.UUID | None = None  # an earlier question being edited: it and every later message are replaced
     rewrite_of: uuid.UUID | None = None  # an earlier answer: its question is answered again, in `style`, as a new turn
     style: RewriteStyle | None = None
+    selection: SelectionIn | None = None  # a region the reader selected in the viewer (Pro)
 
     @model_validator(mode="after")
     def _allowed(self) -> "AskIn":
         if (self.rewrite_of is None) != (self.style is None):
             raise ValueError("rewrite_of and style go together.")
+        if self.selection is not None and self.rewrite_of is not None:
+            raise ValueError("A rewrite uses its own question's sources, not a new selection.")
+        if self.selection is not None and not (self.selection.text.strip() or self.selection.image):
+            raise ValueError("Select some text or an area first.")
         if self.rewrite_of is not None and self.replace_from is not None:
             raise ValueError("An answer can't be rewritten while a question is edited.")
         if self.rewrite_of is None and not self.question.strip():
@@ -103,6 +109,7 @@ class MessageOut(BaseModel):
     error: str | None = None  # why an answer failed, in the reader's words
     feedback: FeedbackIn | None = None
     rewrite: dict[str, Any] | None = None  # on a question asked again in a style: {style}
+    selection: dict[str, Any] | None = None  # on a question about a selection: {label, text, area}
     created_at: datetime
 
 
@@ -253,6 +260,7 @@ async def history(
             or ("Something went wrong while answering. Try asking again." if m.status == "error" else None),
             feedback=FeedbackIn.model_validate(m.feedback) if m.feedback else None,
             rewrite=m.rewrite,
+            selection=m.selection,
             created_at=m.created_at,
         )
         for m in rows
@@ -353,6 +361,8 @@ async def ask(
 ) -> StreamingResponse:
     plan = await plan_for(db, p.owner_id)
     # Plan checks run before streaming, so a refusal is a plain 403/429 the composer can show.
+    if body.selection is not None and not plan.limits.ask_selection:
+        raise ProRequired("Asking about a selection needs Pro.")
     model, chosen = gates.pick(plan, body.model, body.thinking)
     taken = await gates.question(db, p.owner_id, plan, model)
     question, rewrite = body.question.strip(), None
@@ -384,7 +394,9 @@ async def ask(
         try:
             # None keeps the provider's own default; a model is named only when asked for or swapped by the plan.
             named = None if body.model is None and model == s.default_model else model
-            async for e in answer_stream(p, session_id, question, named, thinking, web_allowed, rewrite):
+            async for e in answer_stream(
+                p, session_id, question, named, thinking, web_allowed, rewrite, body.selection
+            ):
                 failed = failed or (e["event"] == "error" and e["data"].get("code") in _REFUNDED)
                 yield f"event: {e['event']}\ndata: {json.dumps(e['data'], separators=(',', ':'))}\n\n"
         finally:

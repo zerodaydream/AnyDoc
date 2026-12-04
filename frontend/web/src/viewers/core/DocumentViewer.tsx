@@ -8,12 +8,16 @@ import type { ViewerHandle, ViewerState } from './contract'
 import { adapters, usesRenditions } from './registry'
 import { useViewerSource } from './source'
 import { ViewerPreparing } from './ViewerPreparing'
+import { SelectionLayer } from './SelectionLayer'
+import { AskSelectionButton } from '../../features/selection/AskSelectionButton'
 
 const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-40'
 
-export function DocumentViewer({ doc }: { doc: DocumentOut }) {
+/** `ask`: a drag in the document offers "Ask about this" (off on shared, read-only pages). */
+export function DocumentViewer({ doc, ask = false }: { doc: DocumentOut; ask?: boolean }) {
   const Adapter = doc.format ? adapters[doc.format] : undefined
   const handle = useRef<ViewerHandle>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<ViewerState>({ status: 'loading' })
   // Fixed at mount (the viewer is keyed by document): did this document open while still being prepared?
   const [wasPreparing] = useState(() => usesRenditions.has(doc.format ?? '') && doc.status !== 'ready')
@@ -221,7 +225,7 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
           )}
         </div>
       </div>
-      <div className="relative min-h-0 flex-1">
+      <div ref={stage} className="relative min-h-0 flex-1">
         {state.status === 'error' && (
           <p role="alert" className="absolute inset-x-0 top-8 z-10 mx-auto max-w-md text-center text-danger">
             {state.message}
@@ -237,6 +241,12 @@ export function DocumentViewer({ doc }: { doc: DocumentOut }) {
             {/* Until the viewer has something to show (e.g. the first page image), keep the sheet on screen instead of
                 a blank page. Straight after preparing it stays put; otherwise it appears only for slow loads. */}
             {state.status === 'loading' && <ViewerPreparing doc={doc} opening delayed={!wasPreparing} />}
+            {ask && state.status === 'ready' && (
+              <>
+                <SelectionLayer root={stage} handle={handle} />
+                <AskSelectionButton />
+              </>
+            )}
           </>
         )}
       </div>
