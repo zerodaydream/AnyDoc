@@ -24,5 +24,6 @@ describe('error report scrubbing', () => {
     expect(JSON.stringify(event)).not.toContain('tok_SECRET')
     expect(event.exception?.values?.[0]).toMatchObject({ type: 'SyntaxError', value: '', stacktrace: { frames: [{ function: 'parse' }] } })
     expect(event.tags?.page).toBeDefined()
+    expect(event.user).toEqual({ ip_address: null }) // stops Sentry inferring the IP and a location
   })
 })

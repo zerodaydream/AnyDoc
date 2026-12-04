@@ -14,7 +14,7 @@ export function scrub(event: ErrorEvent): ErrorEvent {
   }
   delete event.message
   delete event.request
-  delete event.user
+  event.user = { ip_address: null } // null, not absent: Sentry then infers neither the IP nor a location
   delete event.breadcrumbs
   delete event.extra
   event.tags = { ...event.tags, page: route(location.pathname) }

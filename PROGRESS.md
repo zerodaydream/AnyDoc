@@ -43,10 +43,10 @@ Read this first every session. Update it last.
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
   (10) load + large-file tests. Parts 4b (tenant isolation + RLS), 6 and 7 committed; part 5 (ClamAV) committed; parts 8b + 8c (Sentry,
-  redaction policy) built and tested, uncommitted. **Part 1 done and pushed. Part 2 (auth) built and tested,
+  redaction policy) committed, live-verified. **Part 1 done and pushed. Part 2 (auth) built and tested,
   uncommitted, awaiting owner review.**
 
-## M-Prod parts 8b + 8c — Sentry error reports, redaction policy (2026-12-04, D35, uncommitted)
+## M-Prod parts 8b + 8c — Sentry error reports, redaction policy (2026-12-04, D35, committed: 722586e, then the live fixes)
 - **Policy**: `docs/OBSERVABILITY.md`. It lists, per destination (logs, OTel, LangSmith, Sentry backend and
   browser), what is sent and what never is. It also covers the content-tracing exception, rules for code, retention
   and deletion, regions, and what to do if content leaks.
@@ -80,10 +80,22 @@ Read this first every session. Update it last.
   - `test_tracing.py` (+4): content dropped at depth, ignored outside local, the static check, and that the check
     catches a leak.
   - Frontend `errors.test.ts` (2) and `sentry.test.ts` (1, end to end through the SDK with a stubbed fetch).
+- **Live (2026-12-04)**: the owner created the org `everydoc-ai`. Through Sentry's agent handoff I installed the
+  Sentry CLI (4.0.1, `~/.local/bin`, without its agent skills) and created `everydoc-server` and
+  `everydoc-frontend`. Their DSNs are in `.env`, and `vite.config.ts` now reads the root `.env`
+  (`envDir: '../..'`; Vite exposes only `VITE_*`).
+  - A test error from the running API (`EVERYDOC-SERVER-1`) and a frontend SDK event (`EVERYDOC-FRONTEND-2`)
+    arrived with no message, marker or token.
+  - Found and fixed live:
+    - The `role` tag is now on the global scope.
+    - Sentry derived a city from the connecting IP. Now both scrubs send `user: {ip_address: null}`, the browser has
+      `dataCollection.userInfo: false`, and both projects have IP scrubbing plus a `$user.geo.**` remove rule.
+      Re-checked: `geo: {}`.
 - Not verified:
-  - A real Sentry project; you need to create it and choose the region (US or EU), which can't be changed later.
   - The LangSmith EU endpoint.
-  - React render errors reaching Sentry in a real browser.
+  - React render errors in a real browser: no Playwright browser or Chrome here.
+  - Readable production browser stack traces: no source-map upload yet; it would need `@sentry/vite-plugin` and
+    `SENTRY_AUTH_TOKEN`.
 
 ## M-Prod part 5 — Malware scan with ClamAV (2026-12-04, D34, committed)
 - `backend/moderation/malware.py`: each upload is streamed to clamd (INSTREAM over TCP, our own ~90-line asyncio

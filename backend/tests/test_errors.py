@@ -72,7 +72,7 @@ def test_an_error_log_is_sent_as_type_frames_and_ids_only(
     assert event["logentry"] == {"message": "ingest_failed"} and event["extra"]["version_id"] == "v1"
     assert event["tags"]["request_id"] == "req-123" and event["tags"]["role"] == "worker"
     assert [c["category"] for c in event["breadcrumbs"]["values"]] == ["backend.ingestion.pipeline"]
-    assert "request" not in event and "user" not in event
+    assert "request" not in event and event["user"] == {"ip_address": None}
 
 
 def test_a_library_error_log_keeps_only_its_exception_type(sent: list[dict[str, Any]]) -> None:
@@ -111,5 +111,6 @@ async def test_a_crashing_request_is_reported_with_its_request_id(
     assert r.status_code == 500
     sentry_sdk.flush()
     [event] = [e for e in sent if e.get("logger") == "backend.api"]
-    assert event["tags"]["request_id"] == "req-9" and event["logentry"] == {"message": "unhandled_error"}
+    assert event["tags"]["request_id"] == "req-9" and event["tags"]["role"] == "worker"
+    assert event["logentry"] == {"message": "unhandled_error"}
     assert SECRET not in repr(event) and "tok_SECRET" not in repr(event)

@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  envDir: '../..', // the repo's one .env; Vite exposes only VITE_* keys to the browser (VITE_SENTRY_DSN)
   server: { proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:8000', ws: true } } }, // ws: dictation
   test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false },
 })

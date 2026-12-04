@@ -9,6 +9,7 @@ export function startErrorReports(dsn: string): void {
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     // No defaults: they add the page URL, console and click breadcrumbs, and fetch URLs holding share tokens.
     defaultIntegrations: false,
+    dataCollection: { userInfo: false },
     integrations: [globalHandlersIntegration(), linkedErrorsIntegration(), dedupeIntegration()],
     beforeSend: scrub,
     beforeBreadcrumb: () => null,

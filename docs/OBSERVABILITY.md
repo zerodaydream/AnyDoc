@@ -52,6 +52,10 @@ is ignored and the process logs `trace_content_ignored` at start. A hosted deplo
   `extend_trace_retention`, online evaluators and automation rules upgrade a trace to extended. Keep the workspace
   switch "Disable Extended Trace Retention" on for production. Single traces can be deleted with
   `POST /api/v1/runs/delete` (most within 6 hours). LangSmith says some metadata is kept for billing.
+- **Sentry project settings** (set 2026-12-04 on `everydoc-server` and `everydoc-frontend`): data scrubber and its
+  defaults on, "Prevent storing IP addresses" on, and the Advanced Data Scrubbing rule `$user.geo.**` → remove.
+  Sentry derives a city from the connecting IP even when IPs aren't stored. That's why the rule exists, and why
+  both SDK scrubs send `user: {ip_address: null}`. Keep all three for any new project.
 - **Sentry**: a 30-day lookback on Developer, up to 90 days on Team and Business. A single event can't be deleted.
   Its whole issue can be, from the issue page. Server-side data scrubbing is on by default: leave it on, as a
   second net.

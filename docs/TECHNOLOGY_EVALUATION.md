@@ -1282,6 +1282,26 @@ redaction policy"). The policy is `docs/OBSERVABILITY.md`.
 - Sentry: 30–90 day lookback by plan. US or EU storage, fixed at org creation. Server-side scrubbing on by default.
   Single events can't be deleted, only whole issues.
 
-**Not verified.** A real Sentry project receiving events (needs the owner's account and DSN; tests use a capturing
-transport and a stubbed fetch). LangSmith's EU endpoint. React render errors reaching the global handler in a real
-browser (React 19 reports uncaught errors through `reportError`; not checked in a browser).
+**Live check 2026-12-04.** Org `everydoc-ai`, projects `everydoc-server` (python-fastapi) and `everydoc-frontend`
+(javascript-react), created with the Sentry CLI 4.0.1.
+- The running API was given a temporary route that raised `SentryTestError("CONFIDENTIAL-MARKER … /s/tok_…")`. It
+  arrived as one issue (`EVERYDOC-SERVER-1`; Dedupe dropped uvicorn's copy). The exception value was empty, and the
+  frames included the throwing function, with no vars or context. Tags: `request_id`, `role=api`, `environment`.
+  The marker and token appeared nowhere in the stored event.
+- A frontend event through the real SDK and `scrub` (`EVERYDOC-FRONTEND-2`) had an empty value and `page=/s/:token`.
+- Found live: Sentry derived a city from the connecting IP even with "Prevent storing IP addresses" on. Its docs
+  say: "Geographic information is extracted from the user's IP address. This occurs even if the setting to stop
+  storing IP addresses is turned on." Fixed in three ways:
+  - both scrubs send `user: {ip_address: null}` ("If you set `ip_address: null`, the IP address won't be inferred");
+  - the browser SDK has `dataCollection.userInfo: false`;
+  - both projects have the Advanced Data Scrubbing rule `$user.geo.**` → remove, plus `scrubIPAddresses`.
+  Re-checked: `geo: {}` on both.
+- Bug found and fixed: the role tag was set on the init-time scope, so request events lacked it. It is now on the
+  global scope.
+
+**Not verified.**
+- LangSmith's EU endpoint.
+- React render errors reaching the global handler in a real browser: Playwright has no browser here and Chrome isn't
+  installed.
+- Readable production browser stack traces. Source maps aren't uploaded, which would need `@sentry/vite-plugin`
+  and a build-time auth token.

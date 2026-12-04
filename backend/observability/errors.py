@@ -62,7 +62,7 @@ def setup_errors(s: Settings, role: str, transport: Any = None) -> bool:
         before_breadcrumb=crumb,
         server_name=role,
     )
-    sentry_sdk.set_tag("role", role)
+    sentry_sdk.get_global_scope().set_tag("role", role)  # global: every request and job scope inherits it
     _ON = True
     log.info("sentry_started", extra={"role": role, "environment": s.app_env})
     return True
@@ -87,8 +87,9 @@ def scrub(sent: "Event", hint: "Hint") -> "Event | None":
         if not ours:
             event.pop("extra", None)
     event.pop("message", None)
-    for key in ("request", "user", "breadcrumbs_dropped"):
+    for key in ("request", "breadcrumbs_dropped"):
         event.pop(key, None)
+    event["user"] = {"ip_address": None}  # null, not absent: Sentry then infers neither the IP nor a location
     if rid := request_id.get():
         event.setdefault("tags", {})["request_id"] = rid
     return sent
