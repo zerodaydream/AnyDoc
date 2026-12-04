@@ -19,6 +19,7 @@ from backend.core.config import get_settings
 from backend.core.db import get_sessionmaker
 from backend.core.errors import InvalidFile, TransientError
 from backend.core.models import AuditLog, Block, Chunk, Document, DocumentVersion
+from backend.core.purge import key_in_use
 from backend.document_ir.models import ExtractLimits, ExtractResult, IRBlock
 from backend.extraction.registry import budget, handler_for, read_end
 from backend.extraction.sandbox import run_sandboxed
@@ -141,12 +142,7 @@ async def forget_blocked(db: AsyncSession, version_id: uuid.UUID) -> None:
         )
     )
     await db.commit()
-    others = (
-        select(func.count())
-        .select_from(DocumentVersion)
-        .where(DocumentVersion.storage_key == key, DocumentVersion.id != version_id)
-    )
-    if not await db.scalar(others):
+    if not await key_in_use(db, key, except_version=version_id):
         try:
             await get_storage().delete(key)
         except Exception:  # noqa: BLE001 - an orphan file is the safe failure; the row no longer points users to it

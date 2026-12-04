@@ -42,8 +42,32 @@ Read this first every session. Update it last.
   scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
-  (10) load + large-file tests. **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
+  (10) load + large-file tests. **Part 4b (tenant isolation tests) built and tested, uncommitted.** **Part 1 done and pushed. Part 2 (auth) built and tested, uncommitted, awaiting owner
   review.**
+
+## M-Prod part 4b — Tenant isolation tests (2026-12-04, branch `feature/dictation-feature`, uncommitted)
+- `backend/tests/test_isolation.py` (6 tests):
+  - **Table guard:** every table has `owner_id` + `workspace_id` unless it is listed in `UNSCOPED` with a reason
+    (invites, users, workspaces, profiles, subscriptions, usage).
+  - **Route guard:** every OpenAPI route is either in `FOREIGN_ID` (takes an owner's id) or in `NO_FOREIGN_ID`
+    (caller's own account, public token, admin-global). So a new route fails until it is classified.
+  - **Matrix:** an intruder calls every `FOREIGN_ID` route, including admin delete with the token, on another
+    owner's document, session, question, answer and share. Each reply must equal the reply for a random missing id
+    (404, no existence oracle). Foreign ids smuggled into the intruder's own session (`replace_from`, `rewrite_of`,
+    feedback, share `message_id`) are refused. The owner's view is unchanged afterwards.
+  - **Retrieval:** lexical, vector, closest-blocks and `retrieve` return nothing for another owner's version.
+  - **Same bytes from two owners:** one stored file, no index reuse across owners (`find_twin`), and one owner's
+    delete keeps the other's file.
+  - **Picture as document + avatar:** either delete keeps the other's bytes.
+- **Bug fixed (cross-tenant):** storage keys are content hashes shared across owners and tables. But
+  `api/profile.py` counted only avatars, `core/purge.py` only versions, and blocked-file deletion in
+  `ingestion/pipeline.py` only originals. So removing an avatar deleted another user's identical document file, and
+  the reverse. Now one check, `core/purge.py:key_in_use`, covers originals, renditions and avatars and is used by all
+  three. The test fails without the fix (verified). A mutation check that drops the owner filter in
+  `api/documents.py:_load` is caught by the matrix.
+- Backend 736 passed + 1 skipped; ruff clean; mypy --strict clean apart from 2 errors already in `test_dictation.py`.
+- Not done: Postgres Row Level Security as a second layer (isolation is app-level `WHERE owner_id` only), the
+  dictation socket (per-person, holds no stored resources), cross-owner checks on the arq worker beyond `ingest`.
 
 ## Live dictation in the composer (2026-12-04, branch `feature/new-chat-redesign`, uncommitted)
 - Mic button beside send. While dictating, the composer shows the live text (read-only), and its bottom row becomes

@@ -2,12 +2,13 @@
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import session_dep
 from backend.core.errors import AppError, NotFound
 from backend.core.models import Profile
+from backend.core.purge import key_in_use
 from backend.security.auth import Principal, get_principal
 from backend.storage.base import get_storage
 
@@ -31,8 +32,8 @@ def picture_type(data: bytes) -> str | None:
 
 
 async def _forget(db: AsyncSession, key: str | None) -> None:
-    """Delete a replaced picture unless another profile has the same bytes (storage keys are content hashes)."""
-    if key and not await db.scalar(select(func.count()).select_from(Profile).where(Profile.avatar_key == key)):
+    """Delete a replaced picture unless anything else uses the same bytes (storage keys are content hashes)."""
+    if key and not await key_in_use(db, key):
         await get_storage().delete(key)
 
 

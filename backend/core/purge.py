@@ -13,12 +13,22 @@ from sqlalchemy import Text, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errors import Conflict
-from backend.core.models import AuditLog, Document, DocumentVersion
+from backend.core.models import AuditLog, Document, DocumentVersion, Profile
 from backend.security.auth import Principal
 from backend.storage import get_storage
 
 log = logging.getLogger(__name__)
 BUSY = ("queued", "processing", "indexing")
+
+
+async def key_in_use(db: AsyncSession, key: str, except_version: uuid.UUID | None = None) -> bool:
+    """Whether any owner still refers to a stored file: an original, a rendition or a profile picture. Storage is
+    content-addressed across owners, so every delete path must ask this before removing bytes."""
+    versions = (DocumentVersion.storage_key == key) | cast(DocumentVersion.meta, Text).contains(key)
+    if except_version is not None:
+        versions &= DocumentVersion.id != except_version
+    n = await db.scalar(select(func.count()).select_from(DocumentVersion).where(versions))
+    return bool(n) or bool(await db.scalar(select(func.count()).select_from(Profile).where(Profile.avatar_key == key)))
 
 
 async def ensure_not_busy(db: AsyncSession, p: Principal, document_id: uuid.UUID) -> None:
@@ -64,12 +74,7 @@ async def purge_document(db: AsyncSession, p: Principal, document_id: uuid.UUID,
     # Files go after the rows are gone, so a failure here leaves an orphan file, never a document without its file.
     for key in keys | derived:
         # Storage-level reference check across all owners: the bytes are shared, nothing about them is returned.
-        uses = (
-            select(func.count())
-            .select_from(DocumentVersion)
-            .where((DocumentVersion.storage_key == key) | cast(DocumentVersion.meta, Text).contains(key))
-        )
-        if not await db.scalar(uses):
+        if not await key_in_use(db, key):
             try:
                 await get_storage().delete(key)
             except Exception:  # noqa: BLE001 - rows are gone; an orphan file is the safe failure
