@@ -42,8 +42,48 @@ Read this first every session. Update it last.
   scope: all 10 parts, one at a time — (1) Linux readiness, (2) real auth (Supabase Auth, D23), (3) tenant isolation
   tests, (4) Cloudflare R2 storage, (5) ClamAV malware scan, (6) app rate limits, (7) retention/deletion, (8) Sentry +
   OpenTelemetry + LangSmith redaction policy, (9) deploy configs/runbooks/backups (deploy-ready only, no cloud spend),
-  (10) load + large-file tests. Parts 4b (tenant isolation + RLS), 6 and 7 committed; part 5 (ClamAV) committed. **Part 1 done and pushed. Part 2 (auth) built and tested,
+  (10) load + large-file tests. Parts 4b (tenant isolation + RLS), 6 and 7 committed; part 5 (ClamAV) committed; parts 8b + 8c (Sentry,
+  redaction policy) built and tested, uncommitted. **Part 1 done and pushed. Part 2 (auth) built and tested,
   uncommitted, awaiting owner review.**
+
+## M-Prod parts 8b + 8c — Sentry error reports, redaction policy (2026-12-04, D35, uncommitted)
+- **Policy**: `docs/OBSERVABILITY.md`. It lists, per destination (logs, OTel, LangSmith, Sentry backend and
+  browser), what is sent and what never is. It also covers the content-tracing exception, rules for code, retention
+  and deletion, regions, and what to do if content leaks.
+- **LangSmith enforcement** (`observability/tracing.py`):
+  - `TRACE_CONTENT` is honoured only when `APP_ENV=local`. Elsewhere it is ignored and the process logs
+    `trace_content_ignored` at start. This matters because `backend/config.json` has `TRACE_CONTENT: true` for dev.
+  - `Content` is now dropped at any depth in a shape (it was top level only).
+  - A static test checks every `@traced` shape: a text-named value (`question`, `reply`, `filename`, …) must be
+    `Content`.
+- **Sentry backend** (`observability/errors.py`, `SENTRY_DSN`; off when empty), in the API and the worker:
+  - Default and auto integrations are off (`google_genai` would record prompts). Only Logging, Asyncio, Threading,
+    Excepthook, Dedupe and Atexit run. Every `data_collection` field is off; no frame variables or source lines.
+  - Events carry the exception type, stack frames, our log name and its id extras, request id, role, environment
+    and release. Messages, request data, user and other libraries' log text are dropped. Breadcrumbs come only from
+    `backend.*` loggers.
+  - A crashed request now logs `unhandled_error` inside the request-id middleware, so the report and the logs share
+    an id.
+  - Bug fix: `migrations/env.py` called `fileConfig()`, which by default disables every logger that already exists.
+    Any process running migrations in-process (the tests do) silently lost all `backend.*` logs and their reports.
+    Now `disable_existing_loggers=False`.
+- **Sentry browser** (`frontend/web/src/lib/errors.ts` + `sentry.ts`, `VITE_SENTRY_DSN` build arg):
+  - Loaded lazily only with a DSN (32 KB gzip chunk; none without).
+  - No default integrations: global handlers, linked errors and dedupe only.
+  - Events are scrubbed the same way, and the page path is tokenised (`/s/:token`).
+  - The web Dockerfile and compose pass the `VITE_SENTRY_*` args. Both lockfiles are updated.
+- Tests:
+  - Backend 785 passed + 1 skipped; frontend 366; ruff, tsc, eslint clean; mypy only the 2 errors already in
+    `test_dictation.py`.
+  - `test_errors.py` (5): no message, variable, share token or library text; request id on a crash; only the chosen
+    integrations run.
+  - `test_tracing.py` (+4): content dropped at depth, ignored outside local, the static check, and that the check
+    catches a leak.
+  - Frontend `errors.test.ts` (2) and `sentry.test.ts` (1, end to end through the SDK with a stubbed fetch).
+- Not verified:
+  - A real Sentry project; you need to create it and choose the region (US or EU), which can't be changed later.
+  - The LangSmith EU endpoint.
+  - React render errors reaching Sentry in a real browser.
 
 ## M-Prod part 5 — Malware scan with ClamAV (2026-12-04, D34, committed)
 - `backend/moderation/malware.py`: each upload is streamed to clamd (INSTREAM over TCP, our own ~90-line asyncio

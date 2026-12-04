@@ -264,6 +264,10 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str = ""  # OTLP/HTTP base URL, e.g. http://localhost:4318 (/v1/traces is added)
     otel_exporter_otlp_headers: str = ""  # secret: "key=value,key2=value2" (backend auth header), from .env only
     otel_traces_sampler_ratio: float = Field(default=1.0, ge=0.0, le=1.0)  # share of new traces kept
+    # Sentry error reports (D35, observability/errors.py): off without a DSN. Scrubbed to types, frames and ids.
+    sentry_dsn: str = ""  # from .env only
+    sentry_release: str = ""  # e.g. the git sha the image was built from
+    sentry_sample_rate: float = Field(default=1.0, ge=0.0, le=1.0)  # share of error events sent
 
     @model_validator(mode="after")
     def _fill_app_env(self) -> "Settings":

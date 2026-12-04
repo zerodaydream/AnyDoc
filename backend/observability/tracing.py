@@ -3,7 +3,8 @@
 @traced also opens an OpenTelemetry span (observability/otel.py) when OTel is on, so both backends see the same steps.
 
 Each traced step declares its own inputs and outputs (ids, models, counts, statuses). Text from documents or users is
-wrapped in Content and sent only when TRACE_CONTENT=true; a step that declares nothing sends nothing. Every top-level
+wrapped in Content and sent only when TRACE_CONTENT=true and APP_ENV=local (docs/OBSERVABILITY.md); a step that
+declares nothing sends nothing. Every top-level
 trace is named run_<n> from the `trace_runs` sequence, with its operation ("answer", "ingest") in metadata and tags.
 """
 
@@ -21,11 +22,15 @@ from backend.observability.otel import set_attributes, wrap_traced
 log = logging.getLogger(__name__)
 F = TypeVar("F", bound=Callable[..., Any])
 _CONFIGURED = False
+CONTENT_ENVS = frozenset({"local"})  # the only APP_ENV where TRACE_CONTENT applies: a hosted one never sends text
+_DROP = object()
 
 
 def configure_tracing_env(s: Settings) -> None:
     """Sync process env for the LangSmith SDK (agent workspace or legacy project)."""
     global _CONFIGURED
+    if s.trace_content and s.app_env not in CONTENT_ENVS:
+        log.warning("trace_content_ignored", extra={"env": s.app_env})  # the redaction policy wins over the flag
     if not (s.langsmith_tracing and s.langsmith_api_key):
         return
     os.environ["LANGSMITH_TRACING"] = "true"
@@ -91,18 +96,35 @@ def _traceable_kwargs(s: Settings, client: Any) -> dict[str, Any]:
 
 
 class Content(str):
-    """Text from a document or a user. Sent to LangSmith only when TRACE_CONTENT=true."""
+    """Text from a document or a user. Sent to LangSmith only when content_allowed()."""
 
 
 Shape = Callable[..., dict[str, Any]]
 
 
-def _clean(d: dict[str, Any]) -> dict[str, Any]:
+def content_allowed() -> bool:
+    """TRACE_CONTENT is honoured only in local development, for the owner's own test documents."""
     from backend.core.config import get_settings
 
-    if get_settings().trace_content:
-        return {k: str(v) if isinstance(v, Content) else v for k, v in d.items()}
-    return {k: v for k, v in d.items() if not isinstance(v, Content)}
+    s = get_settings()
+    return s.trace_content and s.app_env in CONTENT_ENVS
+
+
+def _clean(d: dict[str, Any]) -> dict[str, Any]:
+    """Drop Content at any depth (or unwrap it when allowed); everything else passes as declared."""
+    keep = content_allowed()
+
+    def walk(v: Any) -> Any:
+        if isinstance(v, Content):
+            return str(v) if keep else _DROP
+        if isinstance(v, dict):
+            return {k: w for k, x in v.items() if (w := walk(x)) is not _DROP}
+        if isinstance(v, list | tuple):
+            return [w for x in v if (w := walk(x)) is not _DROP]
+        return v
+
+    out: dict[str, Any] = walk(d)
+    return out
 
 
 async def _run_name() -> str | None:

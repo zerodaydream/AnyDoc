@@ -1238,3 +1238,50 @@ Supabase user. Delivery and spam placement of the emails.
 
 **Not verified.** Scan time for a real 500 MB video, large real-world Office files hitting
 `Heuristics.Limits.Exceeded`, RAM during a daily reload.
+
+## D35. Sentry error reports (sentry-sdk 3.0.2, @sentry/browser 11.23.0) and the redaction policy — added 2026-12-04
+**Need.** M-Prod part 8: Sentry for errors, and a LangSmith redaction policy (brief §9: "Production use requires a
+redaction policy"). The policy is `docs/OBSERVABILITY.md`.
+
+**Packages.** Read 2026-12-04 from the PyPI JSON and the npm registry.
+- `sentry-sdk` 3.0.2: MIT. Requires certifi and urllib3, both already present through other packages.
+- `@sentry/browser` 11.23.0: MIT. Brings `@sentry/core`, `browser-utils`, `replay`, `feedback` and `conventions`.
+  We import only `init` and three integrations.
+- No AGPL or SSPL licence in the hosted path.
+
+**Python SDK 3.x, read from the installed source and the 2.x→3.x migration guide.**
+- `send_default_pii`, `include_local_variables` and `include_source_context` are gone. The `data_collection` option
+  replaces them, and its defaults are "more permissive than `send_default_pii=False`" (frame variables are collected
+  unless turned off).
+- `_AUTO_ENABLING_INTEGRATIONS` includes `google_genai` (gen_ai inputs and outputs, our prompts), `httpx`,
+  `sqlalchemy` and `huggingface_hub`.
+- So we set `default_integrations=False` and `auto_enabling_integrations=False`. We add back only Logging (events at
+  ERROR, breadcrumbs from INFO, no Sentry Logs), Asyncio (`task_spans=False`), Threading, Excepthook, Dedupe and
+  Atexit. Everything in `data_collection` is set to off, including `stack_frame_variables` and
+  `frame_context_lines: 0`.
+- `before_send` blanks exception values. It keeps our own log name and extras, and keeps only "log error" for other
+  libraries' logs. It drops request and user data and adds the request id.
+- `before_breadcrumb` keeps only `backend.*` loggers. uvicorn's access log, for example, holds share tokens in its
+  paths.
+- No performance tracing (`traces_sample_rate=None`): traces stay in OpenTelemetry (D26).
+- A crashed request is logged inside the request-id middleware (`unhandled_error`), so the event and the logs share
+  one request id. Dedupe drops uvicorn's second report of the same exception.
+
+**Browser SDK, read from the installed types and docs.sentry.io options/integrations.**
+- `defaultIntegrations: false` ("no default integrations are added"), then `globalHandlersIntegration`,
+  `linkedErrorsIntegration` and `dedupeIntegration`. This leaves out httpContext (page URL and user agent) and
+  breadcrumbs (console, DOM, fetch URLs).
+- `beforeSend` scrubs as on the backend, with the page path tokenised. `beforeBreadcrumb` returns null.
+- Loaded with a dynamic import only when `VITE_SENTRY_DSN` is set. Measured: with no DSN, the build contains no
+  Sentry code. With one, a lazy chunk of 93 KB (32 KB gzip). A namespace import was 441 KB (149 KB gzip), because it
+  pulls in replay and feedback.
+
+**Vendor facts for the policy** (docs read 2026-12-04):
+- LangSmith retention: 14 days base, 180 extended (cloud). Datasets are kept forever. There is a delete API for
+  runs.
+- Sentry: 30–90 day lookback by plan. US or EU storage, fixed at org creation. Server-side scrubbing on by default.
+  Single events can't be deleted, only whole issues.
+
+**Not verified.** A real Sentry project receiving events (needs the owner's account and DSN; tests use a capturing
+transport and a stubbed fetch). LangSmith's EU endpoint. React render errors reaching the global handler in a real
+browser (React 19 reports uncaught errors through `reportError`; not checked in a browser).

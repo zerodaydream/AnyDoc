@@ -9,7 +9,8 @@ from backend.core.config import get_settings
 from backend.core.db import Base
 
 if context.config.config_file_name:
-    fileConfig(context.config.config_file_name)
+    # Keep the app's loggers: by default fileConfig disables every logger that already exists (and their reports).
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 target_metadata = Base.metadata
 
 

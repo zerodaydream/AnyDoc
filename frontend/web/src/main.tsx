@@ -14,6 +14,9 @@ import { ManageLinksDialog } from './features/share/ManageLinksDialog'
 import { SharedView } from './features/share/SharedView'
 import { Toaster } from './components/ui/Toaster'
 
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN
+if (sentryDsn) void import('./lib/sentry').then((m) => m.startErrorReports(sentryDsn))
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5_000, retry: 1, refetchOnWindowFocus: false } } })
 
 // A share link (/s/<token>) opens the public read-only page, outside sign-in. Moving between it and the app reloads.

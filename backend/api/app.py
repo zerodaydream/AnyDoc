@@ -31,6 +31,7 @@ from backend.core.logging import request_id, setup_logging
 from backend.extraction.registry import enabled_handlers, unknown_features
 from backend.indexing.embeddings import get_embedder
 from backend.llm.factory import get_llm
+from backend.observability.errors import flush_errors, setup_errors
 from backend.observability.otel import http_middleware, setup_otel, shutdown_otel
 from backend.observability.tracing import flush_tracing
 from backend.workers.queue import app as queue_app
@@ -48,6 +49,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     setup_logging()
     s = get_settings()
     setup_otel(s, "api")  # after logging: it adds trace ids to the log handlers
+    setup_errors(s, "api")
     log.info("startup", extra={"env": s.app_env, **_hardware(), "embed": s.embed_model, "llm": get_llm().model_id})
     log.info("formats", extra={"enabled": [h.name for h in enabled_handlers()]})
     if unknown := unknown_features():
@@ -61,6 +63,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
     flush_tracing()
     shutdown_otel()
+    flush_errors()
     await get_engine().dispose()
 
 
@@ -84,6 +87,10 @@ async def with_request_id(request: Request, call_next: Callable[[Request], Await
     token = request_id.set(rid)
     try:
         response = await call_next(request)
+    except Exception:
+        # Logged here, inside the request id, so the error report and the logs share it; then the server answers 500.
+        log.exception("unhandled_error", extra={"method": request.method})
+        raise
     finally:
         request_id.reset(token)
     response.headers["X-Request-ID"] = rid
