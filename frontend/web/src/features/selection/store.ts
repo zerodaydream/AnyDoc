@@ -9,6 +9,8 @@ type SelectionState = {
   offer: { picked: Picked; x: number; y: number } | null // the floating "Ask about this" button, at the pointer
   attached: Picked | null // on the composer, sent with the next question
   focus: number // bumped to focus the composer
+  drawing: boolean // touch: the next one-finger drag draws an area instead of scrolling (one area, then off)
+  setDrawing: (on: boolean) => void
   offerAt: (picked: Picked, x: number, y: number) => void
   dismiss: () => void
   attach: () => void
@@ -20,6 +22,8 @@ export const useSelection = create<SelectionState>((set, get) => ({
   offer: null,
   attached: null,
   focus: 0,
+  drawing: false,
+  setDrawing: (on) => set({ drawing: on }),
   offerAt: (picked, x, y) => set({ offer: { picked, x, y } }),
   dismiss: () => set({ offer: null }),
   attach: () => {

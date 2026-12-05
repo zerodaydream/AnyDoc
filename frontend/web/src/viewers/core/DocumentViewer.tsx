@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ListTree, Maximize2, Minus, Plus, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ListTree, Maximize2, Minus, Plus, Search, SquareDashedMousePointer, X } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import type { DocumentOut } from '../../lib/api'
 import { Tooltip } from '../../components/ui/Tooltip'
@@ -10,8 +10,11 @@ import { useViewerSource } from './source'
 import { ViewerPreparing } from './ViewerPreparing'
 import { SelectionLayer } from './SelectionLayer'
 import { AskSelectionButton } from '../../features/selection/AskSelectionButton'
+import { useSelection } from '../../features/selection/store'
 
 const btn = 'inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-40'
+// Touch screens: a finger drag scrolls, so drawing an area needs its own toggle. A mouse drags an area anyway.
+const coarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 
 /** `ask`: a drag in the document offers "Ask about this" (off on shared, read-only pages). */
 export function DocumentViewer({ doc, ask = false }: { doc: DocumentOut; ask?: boolean }) {
@@ -28,6 +31,13 @@ export function DocumentViewer({ doc, ask = false }: { doc: DocumentOut; ask?: b
   const [step, setStep] = useState({ seq: -1, idx: 0 })
   const region = step.seq === active?.seq ? step.idx : 0
   const source = useViewerSource(doc.id)
+  const drawing = useSelection((s) => s.drawing)
+  const setDrawing = useSelection((s) => s.setDrawing)
+  const [hasAreas, setHasAreas] = useState(false) // this format's viewer can map a drawn area (pages, slides, images)
+  useEffect(() => {
+    if (state.status === 'ready') setHasAreas(typeof handle.current?.areaSurface === 'function')
+  }, [state.status])
+  const canDraw = ask && state.status === 'ready' && hasAreas && coarse()
   const outline = useQuery({
     queryKey: ['outline', source.key],
     queryFn: source.outline,
@@ -201,6 +211,18 @@ export function DocumentViewer({ doc, ask = false }: { doc: DocumentOut; ask?: b
               <Maximize2 size={14} />
             </button>
           </Tooltip>
+          {canDraw && (
+            <Tooltip content="Select an area to ask about">
+              <button
+                className={`${btn} ${drawing ? 'bg-accent/15 text-accent' : ''}`}
+                onClick={() => setDrawing(!drawing)}
+                aria-pressed={drawing}
+                aria-label="Select an area to ask about"
+              >
+                <SquareDashedMousePointer size={15} aria-hidden />
+              </button>
+            </Tooltip>
+          )}
           <Tooltip content={`Download`}>
             <a className={btn} href={`${doc.file_url}?download=1`} download={doc.filename} aria-label={`Download ${doc.filename}`}>
               <Download size={15} aria-hidden />
@@ -245,6 +267,21 @@ export function DocumentViewer({ doc, ask = false }: { doc: DocumentOut; ask?: b
               <>
                 <SelectionLayer root={stage} handle={handle} />
                 <AskSelectionButton />
+                {drawing && (
+                  <div className="absolute inset-x-0 top-3 z-30 flex justify-center px-3">
+                    <div role="status" className="flex items-center gap-2 rounded-full border border-line bg-bg py-1 pl-3 pr-1 text-[0.8125rem] text-fg shadow-lg">
+                      Drag over the page to select an area
+                      <button
+                        type="button"
+                        onClick={() => setDrawing(false)}
+                        aria-label="Stop selecting an area"
+                        className="grid size-7 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg"
+                      >
+                        <X size={14} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </>

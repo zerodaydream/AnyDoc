@@ -947,6 +947,15 @@ body {
 }
 
 /* Asking about a selection (viewers/core/SelectionLayer.tsx, features/selection/). */
+/* Touch drawing mode: a finger drag draws an area, so nothing under it scrolls, zooms, selects or shows a callout.
+   touch-action is read on the element and its ancestors up to the scroller, hence every descendant. */
+.ad-drawing,
+.ad-drawing * {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* The area being drawn: a clay frame with a soft wash, corners marked. */
 .ad-marquee {
   position: fixed;

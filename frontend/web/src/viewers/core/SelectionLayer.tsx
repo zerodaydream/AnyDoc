@@ -7,6 +7,7 @@ import type { ViewerHandle } from './contract'
 const DRAG_START = 6 // px the pointer moves before a press becomes a drawn area
 const MIN_AREA = 14 // px: smaller areas are treated as a click
 const MAX_TEXT = 4000
+const TOUCH_SETTLE_MS = 450 // phones: offer once the native selection handles stop moving
 
 type Pin = { surface?: HTMLElement; box?: Rect; range?: Range }
 const pins = new WeakMap<Picked, Pin>()
@@ -39,13 +40,24 @@ function usePin() {
 }
 
 /** Turns a drag in the viewer into a selection to ask about: selected text anywhere, or an area drawn over a page,
- * slide, image or video frame. Format-free: each viewer maps an area through `areaSurface` / `captureArea`. */
+ * slide, image or video frame. Format-free: each viewer maps an area through `areaSurface` / `captureArea`. On touch a
+ * drag scrolls, so an area is drawn only in drawing mode (the toolbar's "Select area"), and text is offered once the
+ * phone's own selection settles. */
 export function SelectionLayer({ root, handle }: { root: RefObject<HTMLElement | null>; handle: RefObject<ViewerHandle | null> }) {
   const [band, setBand] = useState<DOMRect | null>(null)
   const drag = useRef<{ surface: HTMLElement; x: number; y: number; started: boolean } | null>(null)
   const pin = usePin()
   const offer = useSelection((s) => s.offer)
   const attached = useSelection((s) => s.attached)
+  const drawing = useSelection((s) => s.drawing)
+
+  // Drawing mode: nothing in the viewer scrolls, zooms or selects text under the finger (index.css .ad-drawing).
+  useEffect(() => {
+    const el = root.current
+    el?.classList.toggle('ad-drawing', drawing)
+    return () => el?.classList.remove('ad-drawing')
+  }, [drawing, root])
+  useEffect(() => () => useSelection.getState().setDrawing(false), [])
 
   // What stays outlined: the offered selection, else the one on the composer.
   const shown = offer?.picked ?? attached
@@ -57,7 +69,35 @@ export function SelectionLayer({ root, handle }: { root: RefObject<HTMLElement |
   useEffect(() => {
     const el = root.current
     if (!el) return
-    const { offerAt, dismiss } = useSelection.getState()
+    const { offerAt, dismiss, setDrawing } = useSelection.getState()
+    let touched = false // the last press was a finger: text selections are offered when they settle
+    let settle = 0
+    // A finger on the Ask button: phones clear the text selection on touch, before the tap becomes a click, so that
+    // collapse must not take the button away. Held a moment past the lift, until the click lands.
+    let pressing = false
+    let release = 0
+    const press = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.('[data-ask-offer]')) return awayFromArea(e)
+      window.clearTimeout(release)
+      pressing = true
+    }
+    // A press anywhere outside the offered area (and off its button) takes the area's offer back.
+    const awayFromArea = (e: PointerEvent) => {
+      const o = useSelection.getState().offer
+      const pin = o && pins.get(o.picked)
+      if (!pin?.surface || !pin.box) return
+      const s = pin.surface.getBoundingClientRect()
+      const [x0, y0, x1, y1] = pin.box
+      const inside =
+        e.clientX >= s.left + x0 * s.width &&
+        e.clientX <= s.left + x1 * s.width &&
+        e.clientY >= s.top + y0 * s.height &&
+        e.clientY <= s.top + y1 * s.height
+      if (!inside) dismiss()
+    }
+    const lift = () => {
+      if (pressing) release = window.setTimeout(() => (pressing = false), 400)
+    }
 
     const bounded = (d: NonNullable<typeof drag.current>, x: number, y: number) => {
       const s = d.surface.getBoundingClientRect()
@@ -69,7 +109,9 @@ export function SelectionLayer({ root, handle }: { root: RefObject<HTMLElement |
     }
 
     const down = (e: PointerEvent) => {
-      if (e.button !== 0 || e.pointerType === 'touch' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      touched = e.pointerType === 'touch'
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (touched && !useSelection.getState().drawing) return // a finger drag scrolls
       const t = e.target as Element
       if (t.closest('button, a, input, textarea, select, [role="slider"], [contenteditable="true"]')) return
       const surface = handle.current?.areaSurface?.(t)
@@ -99,10 +141,17 @@ export function SelectionLayer({ root, handle }: { root: RefObject<HTMLElement |
         window.addEventListener('click', eat, { capture: true, once: true })
         window.setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0)
         const area = bounded(d, e.clientX, e.clientY)
-        if (area.width >= MIN_AREA && area.height >= MIN_AREA) offerArea(d.surface, area, e.clientX, e.clientY)
+        if (area.width >= MIN_AREA && area.height >= MIN_AREA) {
+          offerArea(d.surface, area, e.clientX, e.clientY)
+          if (e.pointerType === 'touch') setDrawing(false) // one area, then the finger scrolls again
+        }
         return
       }
-      if (!d) window.setTimeout(() => offerText(e.clientX, e.clientY), 0) // after the browser settles the selection
+      if (!d && e.pointerType !== 'touch') window.setTimeout(() => offerText(e.clientX, e.clientY), 0) // after the browser settles the selection
+    }
+    const cancel = () => {
+      drag.current = null
+      setBand(null)
     }
     const offerArea = (surface: HTMLElement, area: DOMRect, x: number, y: number) => {
       const box = normalise(surface, area)
@@ -134,25 +183,44 @@ export function SelectionLayer({ root, handle }: { root: RefObject<HTMLElement |
       const r = sel?.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
       if (r) offerText(r.right, r.bottom)
     }
-    // A selection that collapses (a click elsewhere) takes back its button; drawn areas stay until dismissed.
+    // A selection that collapses (a click elsewhere) takes back its button; a drawn area goes on a press outside it.
+    // On touch there is no pointerup after the handles move, so a selection is offered once it stops changing,
+    // below it (the phone's own Copy menu sits above).
     const change = () => {
       const o = useSelection.getState().offer
       const sel = window.getSelection()
+      window.clearTimeout(settle)
+      if (touched && sel && !sel.isCollapsed && sel.rangeCount) {
+        settle = window.setTimeout(() => {
+          const r = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
+          if (r) offerText(r.left + r.width / 2, r.bottom)
+        }, TOUCH_SETTLE_MS)
+      }
       if (o && !o.picked.location && !pins.get(o.picked)?.surface && (!sel || sel.isCollapsed) && !drag.current) {
-        if (document.activeElement?.closest('[data-ask-offer]')) return
+        if (pressing || document.activeElement?.closest('[data-ask-offer]')) return
         dismiss()
       }
     }
 
     el.addEventListener('pointerdown', down, true)
+    document.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', lift)
+    window.addEventListener('pointercancel', lift)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
     el.addEventListener('keyup', key)
     document.addEventListener('selectionchange', change)
     return () => {
       el.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', lift)
+      window.removeEventListener('pointercancel', lift)
+      window.clearTimeout(release)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.clearTimeout(settle)
       el.removeEventListener('keyup', key)
       document.removeEventListener('selectionchange', change)
     }

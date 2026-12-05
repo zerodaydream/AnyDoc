@@ -52,7 +52,11 @@ export function AskSelectionButton() {
       } else return
       e.stopPropagation()
     }
-    const away = () => dismiss()
+    // Only a real width change moves things: phones fire resize whenever the address bar hides on scroll.
+    const width = window.innerWidth
+    const away = () => {
+      if (window.innerWidth !== width) dismiss()
+    }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', away)
     return () => {
