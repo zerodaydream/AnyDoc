@@ -142,4 +142,20 @@ describe('the usage meter', () => {
     expect(usePlansDialog.getState().open).toBe(true)
     usePlansDialog.setState({ open: false })
   })
+
+  it('a trial counts its total questions, not today\'s', () => {
+    const trial: Plan = {
+      plan: 'pro',
+      status: 'trialing',
+      period_end: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      limits: { questions_per_day: 100, trial_questions: 10 },
+      usage: { questions_day: 2, trial_questions: 4 },
+      models: null,
+    }
+    render(<UsageMeter plan={trial} />)
+    const meter = screen.getByTestId('plan')
+    expect(meter).toHaveTextContent('4/10 questions')
+    expect(meter).not.toHaveTextContent('today')
+    expect(meter).toHaveAccessibleName(/4 of 10 questions used in your trial/)
+  })
 })
