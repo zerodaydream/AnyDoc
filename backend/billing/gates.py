@@ -16,9 +16,14 @@ MEDIA = {"audio", "video"}
 Taken = dict[str, str]  # metric -> period it was taken in
 
 
+def _upgrade(state: PlanState) -> bool:
+    """Whether hitting a limit should offer the upgrade: on Free and during the trial, not on paid Pro."""
+    return state.plan != "pro" or state.status == "trialing"
+
+
 def _quota(state: PlanState, metric: str, limit: int, span: usage.Span, message: str, used: int | None = None) -> None:
     raise QuotaExceeded(
-        metric, limit, limit if used is None else used, usage.resets_at(span), message, upgrade=state.plan != "pro"
+        metric, limit, limit if used is None else used, usage.resets_at(span), message, upgrade=_upgrade(state)
     )
 
 
@@ -60,7 +65,7 @@ async def upload(db: AsyncSession, owner: uuid.UUID, state: PlanState, fmt: str,
                 int(stored or 0) // 2**20,
                 None,
                 f"Your files use your {lim.storage_mb} MB of storage. Delete some, or upgrade for more.",
-                upgrade=state.plan != "pro",
+                upgrade=_upgrade(state),
             )
     if fmt in MEDIA and not lim.media:
         if lim.taste_files <= 0:
@@ -100,7 +105,7 @@ async def new_session(db: AsyncSession, owner: uuid.UUID, state: PlanState) -> N
             n,
             None,
             f"Your plan keeps {cap} conversations. Delete one to start another, or upgrade.",
-            upgrade=state.plan != "pro",
+            upgrade=_upgrade(state),
         )
 
 
@@ -110,6 +115,11 @@ def pick(state: PlanState, model: str | None, thinking: str | None) -> tuple[str
     s = get_settings()
     lim = state.limits
     chosen = model or s.default_model
+    if chosen in lim.excluded_models:
+        if model is not None:
+            raise ProRequired("This model isn't part of the trial. Upgrade to Pro to use it.")
+        options = [s.fast_model_for(chosen), *s.allowed_models]
+        chosen = next((m for m in options if m not in lim.excluded_models), chosen)
     if lim.free_models_only and s.free_models and chosen not in s.free_models:
         if model is not None:
             raise ProRequired("This model needs Pro.")
@@ -128,6 +138,17 @@ def pick(state: PlanState, model: str | None, thinking: str | None) -> tuple[str
 async def question(db: AsyncSession, owner: uuid.UUID, state: PlanState, model: str) -> Taken:
     lim = state.limits
     taken: Taken = {}
+    if lim.trial_questions is not None:
+        await _take(
+            db,
+            owner,
+            state,
+            "trial_questions",
+            "life",
+            lim.trial_questions,
+            f"You've used the {lim.trial_questions} questions in your trial. Upgrade to Pro to keep asking.",
+            taken,
+        )
     if model in get_settings().large_models:
         await _take(
             db,
@@ -194,6 +215,7 @@ _SPANS: dict[str, usage.Span] = {
     "uploads": "month",
     "media_minutes": "month",
     "media_taste": "life",
+    "trial_questions": "life",
 }
 
 

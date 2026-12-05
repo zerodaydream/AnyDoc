@@ -70,6 +70,16 @@
         "taste_files": 0,
         "taste_minutes": 0,
         "vision": true
+      },
+      "trial": {
+        "trial_questions": 10,
+        "excluded_models": [
+          "gemini-4-neon",
+          "gemini-4-hydrogen",
+          "gemini-4-carbon",
+          "gemini-4-argon",
+          "gemini-3.8-flash"
+        ]
       }
     }
   },

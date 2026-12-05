@@ -29,6 +29,8 @@ x-backend-env: &backend_env  # fixed by this stack's shape; secrets and choices 
   CLAMD_ADDRESS: clamav:3310
   CLIENT_IP_HEADER: cf-connecting-ip  # Cloudflare sets it at the edge; the tunnel is the only way in
   EMBED_DEVICE: cpu
+  # One chunk per forward pass: no padding, so attention stays on its fast path. Measured on Ampere A1 (4 OCPU),
+  EMBED_BATCH_SIZE: "1"
   SENTRY_RELEASE: ${IMAGE_TAG}
 
 services:

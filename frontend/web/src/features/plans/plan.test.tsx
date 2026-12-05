@@ -51,6 +51,9 @@ describe('plan labels', () => {
     expect(planLabel({ ...free, plan: 'pro', status: 'active' })).toBe('Pro')
     expect(questionsLine(free)).toBe('3 of 15 questions today')
     expect(questionsLine({ ...free, limits: {} })).toBeNull()
+    expect(questionsLine({ ...free, limits: { trial_questions: 10, questions_per_day: 100 }, usage: { trial_questions: 4 } })).toBe(
+      '4 of 10 trial questions',
+    )
   })
 })
 

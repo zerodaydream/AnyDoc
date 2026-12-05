@@ -35,6 +35,8 @@ class Limits:
     free_models_only: bool = False
     share_document: bool = True  # share links that include the whole document (viewer + download)
     ask_selection: bool = True  # asking about a region the reader selected in the viewer
+    trial_questions: int | None = None  # questions for the whole trial (a lifetime counter); None = no such cap
+    excluded_models: tuple[str, ...] = ()  # models this plan may not use (ids from config.json only)
 
 
 DEFAULTS: dict[str, Limits] = {
@@ -73,12 +75,14 @@ DEFAULTS: dict[str, Limits] = {
 
 
 def limits_of(plan: str) -> Limits:
-    """The plan's limits: the defaults above with config.json's PLAN_LIMITS[plan] laid over them."""
-    base = DEFAULTS[plan]
+    """The plan's limits: the defaults above with config.json's PLAN_LIMITS[plan] laid over them. "trial" is Pro
+    with PLAN_LIMITS["trial"] laid over it."""
+    base = limits_of("pro") if plan == "trial" else DEFAULTS[plan]
     known = {f.name for f in fields(Limits)}
     override: dict[str, Any] = {k: v for k, v in get_settings().plan_limits.get(plan, {}).items() if k in known}
-    if isinstance(override.get("thinking"), list):
-        override["thinking"] = tuple(override["thinking"])
+    for key in ("thinking", "excluded_models"):
+        if isinstance(override.get(key), list):
+            override[key] = tuple(override[key])
     return replace(base, **override)
 
 
@@ -96,7 +100,8 @@ async def plan_for(db: AsyncSession, owner_id: uuid.UUID) -> PlanState:
         return PlanState("local", "local", None, limits_of("local"))
     sub = await db.get(Subscription, owner_id)
     if sub is not None and sub.status in PAID and sub.current_period_end > datetime.now(UTC):
-        return PlanState(sub.plan, sub.status, sub.current_period_end, limits_of(sub.plan))
+        limits = limits_of("trial" if sub.status == "trialing" else sub.plan)
+        return PlanState(sub.plan, sub.status, sub.current_period_end, limits)
     return PlanState("free", "free", None, limits_of("free"))
 
 

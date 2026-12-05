@@ -220,3 +220,51 @@ async def test_plans_page_lists_both_plans_and_the_price(client: Any, monkeypatc
     assert body["enabled"] is True and body["pro_price_usd"] == get_settings().pro_price_usd
     assert body["free"]["questions_per_day"] == 15 and body["pro"]["questions_per_day"] == 100
     assert body["free"]["media"] is False and body["pro"]["media"] is True
+
+
+async def test_trial_has_a_total_question_cap_and_no_excluded_models(
+    client: Any, free: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = get_settings()
+    blocked = next(m for m in s.allowed_models if m != s.default_model)
+    monkeypatch.setattr(s, "plan_limits", {"trial": {"trial_questions": 2, "excluded_models": [blocked]}})
+    await _pro(days=14, status="trialing")
+    me = (await client.get("/api/me")).json()["plan"]
+    assert me["limits"]["trial_questions"] == 2 and blocked not in me["models"] and s.default_model in me["models"]
+    doc = await _doc(client)
+    await ingest(uuid.UUID(client.enqueued[-1]))
+    sid = (await client.post("/api/sessions", json={"document_id": doc})).json()["id"]
+    ask = f"/api/sessions/{sid}/messages"
+    refused = await client.post(ask, json={"question": "Revenue?", "model": blocked})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "pro_required"
+    for _ in range(2):
+        ok = await client.post(ask, json={"question": "Revenue?"})
+        assert ok.status_code == 200 and "event: done" in ok.text
+    over = await client.post(ask, json={"question": "Revenue?"})
+    err = over.json()["error"]
+    assert over.status_code == 429 and err["metric"] == "trial_questions" and err["upgrade"] is True
+    assert err["resets_at"] is None  # the trial's questions don't come back
+    assert (await client.get("/api/me")).json()["plan"]["usage"]["trial_questions"] == 2
+
+
+async def test_paid_pro_has_no_trial_cap(client: Any, free: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "plan_limits", {"trial": {"trial_questions": 1, "excluded_models": ["x"]}})
+    await _pro()
+    me = (await client.get("/api/me")).json()["plan"]
+    assert me["limits"]["trial_questions"] is None and me["models"] is None
+
+
+def test_pick_swaps_an_excluded_default_for_an_allowed_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    s = get_settings()
+    monkeypatch.setattr(s, "plan_limits", {"trial": {"excluded_models": [s.default_model]}})
+    state = PlanState("pro", "trialing", None, limits_of("trial"))
+    model, _ = pick(state, None, None)
+    assert model != s.default_model and model in s.allowed_models
+
+
+@pytest.mark.usefixtures("supa")
+async def test_open_sign_up_without_an_invite_starts_on_free(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "plans_enabled", True)
+    monkeypatch.setattr(get_settings(), "auth_signup_open", True)
+    plan = (await client.get("/api/me", headers=_bearer(token(email=_email("walkin"))))).json()["plan"]
+    assert plan["plan"] == "free" and plan["status"] == "free"

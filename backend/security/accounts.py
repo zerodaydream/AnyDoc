@@ -48,10 +48,13 @@ def forget(sub: str | None = None) -> None:
         _cache.pop(sub, None)
 
 
-async def invited(db: AsyncSession, email: str) -> bool:
-    if get_settings().auth_signup_open:
-        return True
+async def on_invite_list(db: AsyncSession, email: str) -> bool:
     return await db.scalar(select(Invite.email).where(Invite.email == email)) is not None
+
+
+async def invited(db: AsyncSession, email: str) -> bool:
+    """Whether this email may create an account: anyone while sign-up is open, else only the invite list."""
+    return get_settings().auth_signup_open or await on_invite_list(db, email)
 
 
 async def username_free(db: AsyncSession, name: str) -> bool:
@@ -107,7 +110,8 @@ async def _first_sign_in(db: AsyncSession, sub: uuid.UUID, email: str, meta: dic
     db.add(ws)
     await db.flush()
     db.add(user)
-    await start_trial(db, sub)
+    if await on_invite_list(db, email):  # the Pro trial is for invited people only, even when sign-up is open
+        await start_trial(db, sub)
     try:
         await db.commit()
     except IntegrityError:  # a parallel first request won, or the username was just taken

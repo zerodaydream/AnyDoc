@@ -26,8 +26,10 @@ export function planLabel(plan: Plan, now = Date.now()): string {
   return `Pro trial · ${days} day${days === 1 ? '' : 's'} left`
 }
 
-/** "3 of 15 questions today" for the account menu, or null when the plan has no daily cap. */
+/** "3 of 10 trial questions" or "3 of 15 questions today" for the account menu, or null when there is no cap. */
 export function questionsLine(plan: Plan): string | null {
+  const trial = plan.limits.trial_questions
+  if (typeof trial === 'number') return `${plan.usage.trial_questions ?? 0} of ${trial} trial questions`
   const cap = plan.limits.questions_per_day
   if (typeof cap !== 'number') return null
   return `${plan.usage.questions_day ?? 0} of ${cap} questions today`

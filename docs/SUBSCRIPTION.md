@@ -56,6 +56,7 @@ Owner decision (2026-12-02): Pro is sold **per year only**. There is no monthly 
 - **Competitors charge $90 per year.** EveryDoc launches at **$79 per year** (about $6.58 a month). It is cheaper and offers more, because competitors rarely include audio, video or handwriting.
 - **Launch offer:** the first 500 subscribers pay $59 for year one, then $79 on renewal. This rewards early users and gathers reviews.
 - **Trial:** 14 days of Pro free, with no card. Yearly-only asks for a big commitment up front, and a trial removes that risk.
+  - **Built (2026-12-05):** the trial is for invited emails only (open sign-up without an invite starts on Free). It is Pro with `PLAN_LIMITS.trial` laid over it: `trial_questions` (10 for the whole trial, a lifetime counter) and `excluded_models` (the Gemini 4 models and `gemini-3.8-flash`), both in `backend/config.json`.
 - **Refund:** a full refund within 14 days of the first payment, no questions asked. This makes the yearly commitment safe for the buyer.
 - **Renewal:** email a reminder 7 days before renewal. This is required in some regions and builds trust.
 - **India price:** ₹4,999 per year if INR is offered (purchasing-power price; adjust to the provider's rules).

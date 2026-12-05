@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.billing import gates
-from backend.billing.plans import plan_for
+from backend.billing.plans import PlanState, plan_for
 from backend.core.config import get_settings
 from backend.core.db import system_session_dep
 from backend.core.errors import AppError, Unauthorized
@@ -190,6 +190,16 @@ async def _me(db: AsyncSession, p: Principal) -> Me:
     )
 
 
+def _models_for(state: PlanState) -> list[str] | None:
+    """The models this plan may pick, or None for all of them."""
+    s, lim = get_settings(), state.limits
+    if lim.free_models_only and s.free_models:
+        return s.free_models
+    if lim.excluded_models:
+        return [m for m in s.allowed_models if m not in lim.excluded_models]
+    return None
+
+
 async def _plan(db: AsyncSession, p: Principal) -> PlanOut:
     state = await plan_for(db, p.owner_id)
     return PlanOut(
@@ -198,5 +208,5 @@ async def _plan(db: AsyncSession, p: Principal) -> PlanOut:
         period_end=state.period_end,
         limits=asdict(state.limits),
         usage=await gates.snapshot(db, p.owner_id),
-        models=get_settings().free_models or None if state.limits.free_models_only else None,
+        models=_models_for(state),
     )
