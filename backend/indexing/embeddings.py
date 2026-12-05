@@ -53,7 +53,10 @@ class LocalEmbedder:
 
                 device = pick_device(self._device_pref)
                 # bf16, not fp16: harrier (Gemma-3 based) returns wrong rankings in fp16 on MPS (measured M1).
-                kwargs = {"torch_dtype": torch.bfloat16} if device in ("cuda", "mps") else {}
+                # CPU: fp32 explicitly. transformers 5 otherwise loads the config's bf16, which CPUs without bf16
+                # instructions (Ampere A1 / Neoverse-N1) run through a very slow fallback.
+                dtype = torch.bfloat16 if device in ("cuda", "mps") else torch.float32
+                kwargs = {"dtype": dtype}
                 self._model = SentenceTransformer(self.model_id, device=device, model_kwargs=kwargs)
                 got = self._model.get_embedding_dimension()
                 if got != self.dim:

@@ -32,6 +32,12 @@ export function App() {
   const wide = useWide()
   const { sessionId, help, profile, sidebarOpen, toggleSidebar, openSession } = useUi()
   const [drawer, setDrawer] = useState(false)
+  const menuBtn = useRef<HTMLButtonElement>(null)
+  // Focus leaves the drawer before it turns inert, so no hidden element keeps focus.
+  const closeDrawer = () => {
+    menuBtn.current?.focus()
+    setDrawer(false)
+  }
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
   const [resizing, setResizing] = useState(false)
 
@@ -53,7 +59,7 @@ export function App() {
     return (
       <div className="flex h-full flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-2">
-          <button className={iconBtn} onClick={() => setDrawer(true)} aria-label="Show conversations">
+          <button ref={menuBtn} className={iconBtn} onClick={() => setDrawer(true)} aria-label="Show conversations">
             <Menu size={18} />
           </button>
           <button type="button" onClick={() => openSession(null)} aria-label="EveryDoc AI: new conversation" className="rounded-lg px-1 py-0.5">
@@ -67,19 +73,18 @@ export function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Conversations"
-          aria-hidden={!drawer}
-          inert={!drawer}
+          inert={!drawer} // inert also hides it from assistive tech; aria-hidden on a focused subtree is refused
         >
           <button
             tabIndex={-1}
             className={`absolute inset-0 bg-black/50 transition-opacity duration-300 ease-out motion-reduce:transition-none ${drawer ? 'opacity-100' : 'opacity-0'}`}
-            onClick={() => setDrawer(false)}
+            onClick={closeDrawer}
             aria-label="Close conversations"
           />
           <div
             className={`absolute inset-y-0 left-0 w-[84vw] max-w-[300px] border-r border-line shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${drawer ? 'translate-x-0' : '-translate-x-full'}`}
           >
-            <Sidebar onNavigate={() => setDrawer(false)} onClose={() => setDrawer(false)} />
+            <Sidebar onNavigate={closeDrawer} onClose={closeDrawer} />
           </div>
         </div>
       </div>
@@ -91,7 +96,6 @@ export function App() {
       <aside
         className={`shrink-0 overflow-hidden ${resizing ? '' : 'transition-[width] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'}`}
         style={{ width: sidebarOpen ? sidebarWidth : 0 }}
-        aria-hidden={!sidebarOpen}
         inert={!sidebarOpen}
       >
         <div

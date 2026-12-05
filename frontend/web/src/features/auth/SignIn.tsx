@@ -5,7 +5,7 @@ import { Wordmark } from '../../components/Logo'
 import { AuthError, authApi, friendly, type AuthConfig } from '../../lib/auth'
 import { useUi } from '../../stores/ui'
 import { PasswordInput } from './PasswordInput'
-import { PasswordStrength } from './PasswordStrength'
+import { ConfirmMatch, PasswordStrength } from './PasswordStrength'
 import { MIN_PASSWORD, passwordRules } from './passwordRules'
 
 export type Screen = 'sign_in' | 'sign_up' | 'forgot' | 'recovery' | 'finish' | 'not_invited' | 'check_email' | 'reset_sent'
@@ -279,7 +279,7 @@ function NewPasswordFields({ label, password, confirm, onPassword, onConfirm }: 
       <Field label={label} hint={<PasswordStrength password={password} />}>
         {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => onPassword(e.target.value)} required />}
       </Field>
-      <Field label="Confirm password">
+      <Field label="Confirm password" hint={<ConfirmMatch password={password} confirm={confirm} />}>
         {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={confirm} onChange={(e) => onConfirm(e.target.value)} required />}
       </Field>
     </>

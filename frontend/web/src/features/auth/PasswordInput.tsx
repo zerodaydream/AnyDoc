@@ -20,7 +20,7 @@ export function PasswordInput({ className = '', ...props }: Omit<InputHTMLAttrib
         aria-label={shown ? 'Hide password' : 'Show password'}
         aria-pressed={shown}
         title={shown ? 'Hide password' : 'Show password'}
-        className="absolute inset-y-0 right-1 my-auto grid size-8 place-items-center rounded-md text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        className="absolute inset-y-0 right-1.5 my-auto grid size-7 place-items-center rounded-full text-muted transition-colors hover:bg-line/60 hover:text-fg focus-visible:bg-line/60 focus-visible:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         {shown ? <OpenEye /> : <ClosedEye />}
       </button>
