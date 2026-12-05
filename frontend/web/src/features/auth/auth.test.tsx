@@ -5,6 +5,8 @@ import { authFetch, setToken, supabaseClient, type AuthConfig } from '../../lib/
 import { useAccount } from '../../stores/account'
 import { useUi } from '../../stores/ui'
 import { AuthGate } from './AuthGate'
+import { PasswordStrength } from './PasswordStrength'
+import { strength } from './passwordRules'
 
 const session = (t = 'tok-1') => ({ access_token: t, refresh_token: 'r', user: { email: 'ada@example.com' } })
 
@@ -172,11 +174,20 @@ describe('auth gate', () => {
     fire('INITIAL_SESSION', session())
     expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'short' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8')
-    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'long enough pw' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8 characters, with a lowercase letter, an uppercase letter and a symbol')
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'longenough' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
-    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'long enough pw' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('uppercase')
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('The passwords don’t match.')
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
+    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'Long enough pw!' }))
     fire('USER_UPDATED', session())
     expect(await screen.findByText('the app')).toBeInTheDocument()
   })
@@ -191,17 +202,33 @@ describe('auth gate', () => {
     expect(screen.getByText(/invite-only/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'newbie' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw!' } })
     expect(await screen.findByText('Available')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     await waitFor(() =>
       expect(fake.auth.signUp).toHaveBeenCalledWith({
         email: 'new@example.com',
-        password: 'long enough pw',
+        password: 'Long enough pw!',
         options: { data: { username: 'newbie' }, emailRedirectTo: window.location.origin },
       }),
     )
     expect(await screen.findByText('new@example.com')).toBeInTheDocument()
+  })
+
+  it('a taken username stops sign-up even when submitted before the live check answers', async () => {
+    routes['GET /api/auth/username-available'] = () => json(200, { available: false, reason: 'That username is taken.' })
+    wrap()
+    await waitFor(() => expect(fake.state.listener).not.toBeNull())
+    fire('INITIAL_SESSION', null)
+    fireEvent.click(await screen.findByRole('button', { name: 'Create an account' }))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken.')
+    expect(fake.auth.signUp).not.toHaveBeenCalled()
   })
 })
 
@@ -258,9 +285,10 @@ describe('links from emails', () => {
     expect(screen.getByText('ada@example.com')).toBeInTheDocument()
     expect(screen.queryByText('the app')).toBeNull()
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'grace' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Finish and open EveryDoc' }))
-    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'long enough pw' }))
+    await waitFor(() => expect(fake.auth.updateUser).toHaveBeenCalledWith({ password: 'Long enough pw!' }))
     const set = fetchMock.mock.calls.find(([u]) => u === '/api/me/username')!
     expect(JSON.parse(set[1]!.body as string)).toEqual({ username: 'grace' })
     fire('USER_UPDATED', session())
@@ -272,10 +300,22 @@ describe('links from emails', () => {
     await freshGate('#access_token=x&type=invite')
     fire('SIGNED_IN', session())
     fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'taken' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long enough pw' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Long enough pw!' } })
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Long enough pw!' } })
     fireEvent.click(screen.getByRole('button', { name: 'Finish and open EveryDoc' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('That username is taken.')
     expect(fake.auth.updateUser).not.toHaveBeenCalled()
+  })
+
+  it('an invalid username (e.g. an autofilled email) is flagged under the username field', async () => {
+    const reason = 'Use 3–30 letters, digits, dots, dashes or underscores, starting with a letter or digit.'
+    routes['GET /api/auth/username-available'] = () => json(200, { available: false, reason })
+    await freshGate('#access_token=x&type=invite')
+    fire('SIGNED_IN', session())
+    expect(await screen.findByText('You can sign in with this or your email.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada@example.com' } })
+    const note = await screen.findByText(reason)
+    expect(note.closest('div')).toContainElement(screen.getByLabelText('Username'))
   })
 
   it('an expired link says so on the sign-in screen', async () => {
@@ -325,5 +365,27 @@ describe('password field', () => {
   it('names the email limit plainly', async () => {
     const { friendly } = await import('../../lib/auth')
     expect(friendly('email rate limit exceeded')).toMatch(/too many emails this hour/)
+  })
+})
+
+describe('password strength', () => {
+  it('climbs from Bad to Very strong, staying below Fair until every rule is met', () => {
+    expect(strength('abc')).toBe(0)
+    expect(strength('abcdefgh')).toBe(0)
+    expect(strength('Abcdefgh')).toBe(1)
+    expect(strength('Abcdefg!')).toBe(2)
+    expect(strength('Abcdefg!1')).toBe(3)
+    expect(strength('Abcdefghijk!1')).toBe(4)
+  })
+
+  it('shows the level and ticks each rule as it is met', () => {
+    const { rerender } = render(<PasswordStrength password="" />)
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuetext', 'Empty')
+    rerender(<PasswordStrength password="abc" />)
+    expect(screen.getByText('Bad')).toBeInTheDocument()
+    expect(screen.getByText('Lowercase')).toHaveClass('text-success')
+    expect(screen.getByText('Uppercase')).toHaveClass('text-muted')
+    rerender(<PasswordStrength password="Abcdefghijk!1" />)
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuetext', 'Very strong')
   })
 })

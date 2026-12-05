@@ -8,7 +8,12 @@ export function PasswordInput({ className = '', ...props }: Omit<InputHTMLAttrib
   const [shown, setShown] = useState(false)
   return (
     <div className="relative">
-      <input {...props} type={shown ? 'text' : 'password'} className={`${className} pr-11`} />
+      <input
+        {...props}
+        type={shown ? 'text' : 'password'}
+        // Hidden: Verdana draws round, evenly sized bullets; the UI font's are small and square. Placeholder unaffected.
+        className={`${className} pr-11 ${shown ? '' : 'font-[Verdana,system-ui,sans-serif] tracking-[0.22em] [&:placeholder-shown]:font-[inherit] [&:placeholder-shown]:tracking-normal'}`}
+      />
       <button
         type="button"
         onClick={() => setShown((s) => !s)}

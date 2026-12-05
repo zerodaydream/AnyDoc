@@ -285,7 +285,7 @@ Owner decisions (2026-12-04):
 - `POST /api/feedback` → `feedback` table (owner-scoped, text never logged, 20/day/user). Read with SQL for now (no
   admin screen yet). Migration `0015_profile_feedback` (tables `feedback`, `profiles`); applied to dev + demo DBs.
 - Composer no longer shows the file name chip (owner: unnecessary).
-- "You can also write to us at …" under the form: `CORE.SUPPORT_EMAIL` in config.json (everydoc.ai@gmail.com), served by
+- "You can also write to us at …" under the form: `CORE.SUPPORT_EMAIL` in config.json (everydocai@gmail.com), served by
   `/api/auth/config`; empty hides the line.
 - Tests: backend 699 + 1 skipped (6 new), frontend 316 (3 new); ruff, mypy --strict, tsc, eslint, build pass.
   Not tried on a phone: picture upload from iPhone Photos (HEIC decode is Safari's).

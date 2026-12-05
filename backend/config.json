@@ -4,7 +4,7 @@
     "CORS_ORIGINS": "http://localhost:5173",
     "LOCAL_OWNER_ID": "9105e1ea-cf1a-485a-b827-4878842be619",
     "LOCAL_WORKSPACE_ID": "62671d53-cf13-438b-84f9-02f008942491",
-    "SUPPORT_EMAIL": "everydoc.ai@gmail.com"
+    "SUPPORT_EMAIL": "everydocai@gmail.com"
   },
   "AUTH": {
     "AUTH_PROVIDER": "supabase",

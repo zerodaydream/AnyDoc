@@ -5,6 +5,8 @@ import { Wordmark } from '../../components/Logo'
 import { AuthError, authApi, friendly, type AuthConfig } from '../../lib/auth'
 import { useUi } from '../../stores/ui'
 import { PasswordInput } from './PasswordInput'
+import { PasswordStrength } from './PasswordStrength'
+import { MIN_PASSWORD, passwordRules } from './passwordRules'
 
 export type Screen = 'sign_in' | 'sign_up' | 'forgot' | 'recovery' | 'finish' | 'not_invited' | 'check_email' | 'reset_sent'
 
@@ -22,7 +24,24 @@ const input =
 const primary =
   'h-10 w-full rounded-md bg-accent text-[0.875rem] font-medium text-on-accent hover:bg-accent-strong disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const link = 'text-[0.8125rem] text-muted underline-offset-2 hover:text-fg hover:underline'
-const MIN_PASSWORD = 8
+/** Why a new password is not accepted, or null when it meets the rule and matches its confirmation. */
+function passwordProblem(password: string, confirm: string): string | null {
+  if (!passwordRules(password).every((r) => r.ok))
+    return `Use at least ${MIN_PASSWORD} characters, with a lowercase letter, an uppercase letter and a symbol.`
+  if (password !== confirm) return 'The passwords don’t match.'
+  return null
+}
+
+/** Why the username can't be used (checked now, so a fast submit can't skip the live check), or null. A failed
+ * check passes: the server refuses a taken name anyway. */
+async function usernameProblem(name: string): Promise<string | null> {
+  try {
+    const r = await authApi.usernameAvailable(name.trim())
+    return r.available ? null : (r.reason ?? 'That username is taken.')
+  } catch {
+    return null
+  }
+}
 
 /** Sign-in, sign-up, password reset and the invite-only notice: everything before the app opens. */
 export function AuthScreen({ screen, cfg, client, email, message, onScreen }: Props) {
@@ -225,16 +244,9 @@ function SignInForm({ client, onScreen, message }: { client: SupabaseClient; onS
   )
 }
 
-function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: SupabaseClient; onScreen: Props['onScreen'] }) {
-  const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+/** Whether the username is free (or why not), checked while the user types after a short pause. */
+function useUsernameNote(username: string): { ok: boolean; text: string } | null {
   const [checked, setChecked] = useState<{ name: string; ok: boolean; text: string } | null>(null)
-  const nameNote = checked && checked.name === username.trim() ? checked : null
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  // Say whether the username is free while the user types (after a short pause).
   useEffect(() => {
     const name = username.trim()
     if (!name) return
@@ -246,13 +258,55 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
     }, 350)
     return () => clearTimeout(t)
   }, [username])
+  return checked && checked.name === username.trim() ? checked : null
+}
+
+function UsernameNote({ note, fallback }: { note: { ok: boolean; text: string } | null; fallback?: string }) {
+  if (!note && !fallback) return null
+  return <p className={`text-[0.75rem] ${note && !note.ok ? 'text-danger' : 'text-muted'}`}>{note ? note.text : fallback}</p>
+}
+
+/** A new password and its confirmation, with the rule shown under the first. */
+function NewPasswordFields({ label, password, confirm, onPassword, onConfirm }: {
+  label: string
+  password: string
+  confirm: string
+  onPassword: (v: string) => void
+  onConfirm: (v: string) => void
+}) {
+  return (
+    <>
+      <Field label={label} hint={<PasswordStrength password={password} />}>
+        {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => onPassword(e.target.value)} required />}
+      </Field>
+      <Field label="Confirm password">
+        {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={confirm} onChange={(e) => onConfirm(e.target.value)} required />}
+      </Field>
+    </>
+  )
+}
+
+function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: SupabaseClient; onScreen: Props['onScreen'] }) {
+  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const nameNote = useUsernameNote(username)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters for the password.`)
     if (nameNote && !nameNote.ok) return setError(nameNote.text)
+    const bad = passwordProblem(password, confirm)
+    if (bad) return setError(bad)
     setBusy(true)
+    const nameBad = await usernameProblem(username)
+    if (nameBad) {
+      setBusy(false)
+      return setError(nameBad)
+    }
     const { data, error } = await client.auth.signUp({
       email: email.trim(),
       password,
@@ -272,17 +326,12 @@ function SignUpForm({ cfg, client, onScreen }: { cfg: AuthConfig; client: Supaba
         <Field label="Email">
           {(id) => <input id={id} type="email" className={input} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
         </Field>
-        <Field
-          label="Username"
-          hint={nameNote && <p className={`text-[0.75rem] ${nameNote.ok ? 'text-muted' : 'text-danger'}`}>{nameNote.text}</p>}
-        >
+        <Field label="Username" hint={<UsernameNote note={nameNote} />}>
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
-        <Field label="Password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
-        </Field>
+        <NewPasswordFields label="Password" password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
         <Problem message={error} />
-        <button className={primary} disabled={busy || !email.trim() || !username.trim() || !password}>
+        <button className={primary} disabled={busy || !email.trim() || !username.trim() || !password || !confirm}>
           {busy ? 'Creating account…' : 'Create account'}
         </button>
       </form>
@@ -333,12 +382,14 @@ function ForgotForm({ onScreen }: { onScreen: Props['onScreen'] }) {
 
 function NewPasswordForm({ client }: { client: SupabaseClient }) {
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters.`)
+    const bad = passwordProblem(password, confirm)
+    if (bad) return setError(bad)
     setBusy(true)
     const { error } = await client.auth.updateUser({ password })
     if (error) {
@@ -351,11 +402,9 @@ function NewPasswordForm({ client }: { client: SupabaseClient }) {
     <section>
       <Heading>Choose a new password</Heading>
       <form className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="New password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
-        </Field>
+        <NewPasswordFields label="New password" password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
         <Problem message={error} />
-        <button className={primary} disabled={busy || !password}>
+        <button className={primary} disabled={busy || !password || !confirm}>
           {busy ? 'Saving…' : 'Save password'}
         </button>
       </form>
@@ -367,14 +416,23 @@ function NewPasswordForm({ client }: { client: SupabaseClient }) {
 function FinishForm({ client, email }: { client: SupabaseClient; email?: string }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const nameNote = useUsernameNote(username)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters for the password.`)
+    if (nameNote && !nameNote.ok) return setError(nameNote.text)
+    const bad = passwordProblem(password, confirm)
+    if (bad) return setError(bad)
     setBusy(true)
+    const nameBad = await usernameProblem(username)
+    if (nameBad) {
+      setBusy(false)
+      return setError(nameBad)
+    }
     try {
       await authApi.setUsername(username.trim())
       const { error } = await client.auth.updateUser({ password })
@@ -390,14 +448,12 @@ function FinishForm({ client, email }: { client: SupabaseClient; email?: string 
     <section>
       <Heading sub={email ? <>You were invited as <b className="text-fg">{email}</b>.</> : undefined}>Finish your account</Heading>
       <form className="space-y-4" onSubmit={submit} noValidate>
-        <Field label="Username" hint={<p className="text-[0.75rem] text-muted">You can sign in with this or your email.</p>}>
+        <Field label="Username" hint={<UsernameNote note={nameNote} fallback="You can sign in with this or your email." />}>
           {(id) => <input id={id} className={input} autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
-        <Field label="Password" hint={<p className="text-[0.75rem] text-muted">At least {MIN_PASSWORD} characters.</p>}>
-          {(id) => <PasswordInput id={id} className={input} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />}
-        </Field>
+        <NewPasswordFields label="Password" password={password} confirm={confirm} onPassword={setPassword} onConfirm={setConfirm} />
         <Problem message={error} />
-        <button className={primary} disabled={busy || !username.trim() || !password}>
+        <button className={primary} disabled={busy || !username.trim() || !password || !confirm}>
           {busy ? 'Saving…' : 'Finish and open EveryDoc'}
         </button>
       </form>

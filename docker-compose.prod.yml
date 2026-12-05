@@ -20,6 +20,7 @@ x-backend: &backend
 
 x-backend-env: &backend_env  # fixed by this stack's shape; secrets and choices stay in env/prod/.env
   APP_ENV: production
+  EVERYDOC_ENV_FILE: ""
   DATABASE_URL: postgresql+psycopg://everydoc:${POSTGRES_PASSWORD:?}@postgres:5432/everydoc
   APP_URL: https://${PUBLIC_HOST:?set PUBLIC_HOST, e.g. everydocai.com}
   CORS_ORIGINS: https://${PUBLIC_HOST}
