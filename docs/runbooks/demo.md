@@ -47,6 +47,12 @@ The memory caps in `docker-compose.demo.yml` are first guesses. Replace them wit
 Read the result: if `api` + `worker` + `clamav` + `postgres` peaks add up to more than about 7 GB, or swap was used
 during normal use, 8 GB is not enough for the full product. Move to a 16 GB server; nothing else changes.
 
+## Power: stop and start the VM
+`uv run python scripts/ops/vm_power.py` opens a local page (127.0.0.1 only) with **Stop everything** and **Start**.
+Stop is Oracle's SOFTSTOP: the OS shuts down cleanly, so the containers (`restart: unless-stopped`) come back on
+Start. With the VM off, nothing calls Gemini, Groq, Tavily or Resend; files in R2 stay. It signs Oracle API calls with
+`~/.oci/config` (no OCI CLI). Options: `--name` (instance display name, default `everydoc-demo`), `--profile`.
+
 ## Limits on this setup
 - Files over 100 MB are refused (`MAX_VIDEO_MB=100`; the rest are 100 MB already). Larger files need direct-to-R2
   uploads.
